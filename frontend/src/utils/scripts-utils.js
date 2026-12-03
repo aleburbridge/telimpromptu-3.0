@@ -1,6 +1,32 @@
+import { FieldPath, runTransaction } from "firebase/firestore";
 import { getPlayersInRoom } from "./room-utils";
 import axios from "../config/axios";
 import { REGION, PROJECT_ID } from "../config/firebase";
+
+export function getPromptOwners(players) {
+  // Older rounds can have multiple claims on the same answer slot.
+  const owners = new Map();
+  for (const player of players) {
+    for (const id of player.prompts ?? []) {
+      if (!owners.has(id) || player.id < owners.get(id)) owners.set(id, player.id);
+    }
+  }
+  return owners;
+}
+
+export function hasPromptAnswer(responses, id) {
+  return typeof responses?.[id] === "string" && responses[id].trim() !== "";
+}
+
+export function savePromptAnswer(roomRef, id, answer) {
+  return runTransaction(roomRef.firestore, async transaction => {
+    const room = await transaction.get(roomRef);
+    if (!room.exists()) throw new Error("This room is no longer available.");
+    if (!hasPromptAnswer(room.data().responses, id)) {
+      transaction.update(roomRef, new FieldPath("responses", id), answer);
+    }
+  });
+}
 
 // call this every time someone answers a prompt
 // but make sure someone doesnt get served a prompt already served!!!

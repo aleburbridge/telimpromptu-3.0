@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { doc, onSnapshot, query, updateDoc, where } from "firebase/firestore";
+import { doc, onSnapshot, query, where } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
 import { playerCollectionRef, roomsCollectionRef } from "../config/firebase";
 import PlayersAndRoles from "../components/PlayersAndRoles";
 import { getRoomIdFromPlayerId } from "../utils/player-utils";
-import { fillPromptPlaceholders, getSegments } from "../utils/scripts-utils";
+import { fillPromptPlaceholders, getPromptOwners, getSegments, hasPromptAnswer, savePromptAnswer } from "../utils/scripts-utils";
 
 export default function PromptAnswering() {
   const [playerId] = useState(() => localStorage.getItem("playerId"));
@@ -71,19 +71,16 @@ export default function PromptAnswering() {
   const scriptPrompts = hasScript
     ? selectedSegments.flatMap(segment => segment.prompts.flatMap(prompt => prompt.subPrompts ?? [prompt]))
     : [];
-  const scriptPromptIds = new Set(scriptPrompts.map(prompt => prompt.id));
-  const answers = room?.responses || {};
-  const hasAnswer = id => typeof answers[id] === "string" && answers[id].trim() !== "";
+  const promptsById = new Map(scriptPrompts.map(prompt => [prompt.id, prompt]));
+  const hasAnswer = id => hasPromptAnswer(room?.responses, id);
   const player = players?.find(player => player.id === playerId);
-  const assignedIds = new Set(player?.prompts ?? []);
-  const hasAssignments = players?.some(player => player.prompts?.length);
-  const pendingPrompts = [...new Map(scriptPrompts
-    .filter(prompt => assignedIds.has(prompt.id) && !hasAnswer(prompt.id))
-    .map(prompt => [prompt.id, prompt])).values()];
+  const owners = getPromptOwners(players ?? []);
+  const pendingPrompts = [...promptsById.values()]
+    .filter(({ id }) => owners.get(id) === playerId && !hasAnswer(id));
   const availablePrompts = pendingPrompts.filter(prompt =>
     [...prompt.description.matchAll(/\{!([\w-]+)\}/g)].every(([, id]) => hasAnswer(id)),
   );
-  const readyToRead = scriptPromptIds.size > 0 && [...scriptPromptIds].every(hasAnswer);
+  const readyToRead = promptsById.size > 0 && [...promptsById.keys()].every(hasAnswer);
 
   useEffect(() => {
     if (!loadError && readyToRead) navigate("/teleprompter");
@@ -93,7 +90,7 @@ export default function PromptAnswering() {
   if (!status && selectedSegments?.length && !hasScript) {
     status = "Could not find part of the script. Refresh to try again.";
   }
-  if (!status && (!hasScript || !player || !hasAssignments)) {
+  if (!status && (!hasScript || !player || !owners.size)) {
     status = "Getting your prompts ready…";
   }
   if (!status && availablePrompts.length === 0) {
@@ -134,9 +131,7 @@ function PromptCard({ prompt, roomId }) {
     setError("");
     setSaving(true);
     try {
-      await updateDoc(doc(roomsCollectionRef, roomId), {
-        [`responses.${prompt.id}`]: answer,
-      });
+      await savePromptAnswer(doc(roomsCollectionRef, roomId), prompt.id, answer);
     } catch (error) {
       console.error("Could not submit answer:", error);
       setError("Could not save your answer. Try again.");

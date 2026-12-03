@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { playerCollectionRef } from "../config/firebase.js";
 import { doc, query, where, onSnapshot, updateDoc } from "firebase/firestore";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { getRoomIdFromPlayerId } from "../utils/player-utils.js";
 import { getRoomDataFromRoomId } from "../utils/room-utils.js";
 import {
@@ -13,7 +13,10 @@ import {
 
 export default function WaitingRoomPage() {
   const navigate = useNavigate();
-  const [roomName, setRoomName] = useState("");
+  const { state } = useLocation();
+  const playerId = localStorage.getItem("playerId");
+  const createdRoom = state?.playerId === playerId ? state : null;
+  const [roomName, setRoomName] = useState(createdRoom?.roomName ?? "");
   const [gameType, setGameType] = useState(() => {
     if (typeof window === "undefined") {
       return null;
@@ -21,7 +24,7 @@ export default function WaitingRoomPage() {
     const stored = window.localStorage.getItem("gameType");
     return stored ? normalizeGameType(stored) : null;
   });
-  const [roomId, setRoomId] = useState("");
+  const [roomId, setRoomId] = useState(createdRoom?.roomId ?? "");
   const [readyToStart, setReadyToStart] = useState(false);
   const [playerClickedStart, setPlayerClickedStart] = useState(false);
   const [playersList, setPlayersList] = useState([]);
@@ -45,8 +48,8 @@ export default function WaitingRoomPage() {
   }, [normalizedGameType]);
 
   useEffect(() => {
+    if (createdRoom || !playerId) return;
     const initializeRoom = async () => {
-      const playerId = typeof window !== "undefined" ? localStorage.getItem("playerId") : null;
       const fetchedRoomId = await getRoomIdFromPlayerId(playerId);
       if (fetchedRoomId) {
         setRoomId(fetchedRoomId);
@@ -65,7 +68,7 @@ export default function WaitingRoomPage() {
       }
     };
     initializeRoom();
-  }, []);
+  }, [createdRoom, playerId]);
 
   useEffect(() => {
     if (!roomId) return;
@@ -102,7 +105,6 @@ export default function WaitingRoomPage() {
   }, [roomId, navigate, normalizedGameType]);
 
   const handleClick = async () => {
-    const playerId = localStorage.getItem("playerId");
     const playerDocRef = doc(playerCollectionRef, playerId);
     setPlayerClickedStart(true);
     await updateDoc(playerDocRef, {
@@ -124,7 +126,7 @@ export default function WaitingRoomPage() {
             <li key={player.docId} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
               <span className="min-w-0 break-words font-medium">
                 {player.playerName || "Unnamed Player"}
-                {player.docId === localStorage.getItem("playerId") ? " (you)" : ""}
+                {player.docId === playerId ? " (you)" : ""}
               </span>
               {readyToStart && (
                 <span className={player.isReady ? "text-sm text-accent" : "text-sm text-muted"}>

@@ -2,8 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "../config/axios";
 import { generateSlug } from "random-word-slugs";
-import { REGION, PROJECT_ID, db } from "../config/firebase.js";
-import { doc, updateDoc } from "firebase/firestore";
+import { REGION, PROJECT_ID } from "../config/firebase.js";
 import GameTypeSelector from "./GameTypeSelector";
 import { DEFAULT_GAME_TYPE } from "../constants/gameTypes";
 
@@ -56,54 +55,38 @@ export default function CreateRoomForm({
   };
 
   const handleSubmit = async (e) => {
-    setIsLoading(true);
     e.preventDefault();
+    setIsLoading(true);
+    setError(false);
     const formData = new FormData(e.target);
     const payload = Object.fromEntries(formData);
-    const chosenGameType = payload.gameType || gameType;
 
     try {
-      const roomResponse = await axios.post(
+      const { data } = await axios.post(
         `https://${REGION}-${PROJECT_ID}.cloudfunctions.net/saveRoomToDb`,
         {
           roomName: payload.roomName,
           password: payload.password,
-          gameType: chosenGameType,
+          gameType: payload.gameType || gameType,
+          playerName: payload.playerName,
         },
       );
 
-      const roomResult = roomResponse.data;
-
-      if (roomResult.success) {
-        const playerResponse = await axios.post(
-          `https://${REGION}-${PROJECT_ID}.cloudfunctions.net/savePlayerToDb`,
-          {
-            playerName: payload.playerName,
-            roomId: roomResult.roomId,
-          },
-        );
-
-        const playerResult = playerResponse.data;
-
-        try {
-          await updateDoc(doc(db, "rooms", roomResult.roomId), {
-            gameType: chosenGameType,
-          });
-        } catch (updateError) {
-          console.error("Failed to persist game type on room", updateError);
-        }
-
-        localStorage.setItem("playerId", playerResult.playerId);
-        localStorage.setItem("gameType", chosenGameType);
-        navigate("/waiting-room");
-      } else {
-        setError(
-          roomResult.message || "Could not create room. Please try again.",
-        );
-        setIsLoading(false);
+      if (!data.success || !data.roomId || !data.playerId) {
+        throw new Error(data.message || "Room creation response is incomplete");
       }
+
+      localStorage.setItem("playerId", data.playerId);
+      localStorage.setItem("gameType", data.gameType);
+      navigate("/waiting-room", {
+        state: {
+          roomId: data.roomId,
+          playerId: data.playerId,
+          roomName: payload.roomName,
+        },
+      });
     } catch (e) {
-      setError("Error creating room. Check console for details.");
+      setError(e.response?.data?.message || "Could not create room. Please try again.");
       console.error("Error creating room: ", e);
       setIsLoading(false);
     }

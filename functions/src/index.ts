@@ -1,15 +1,15 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue, GrpcStatus } from "firebase-admin/firestore";
+import { createHash } from "node:crypto";
 import cors from "cors";
 import { segments } from "./segments";
+import { assignPrompts } from "./prompt-assignments";
 import {
   Segment,
   ScriptLine,
   Player,
   Script,
-  Prompt,
-  PromptObject,
   RoomData,
   GameType,
   FunniesState,
@@ -114,15 +114,6 @@ function normalizeFunniesState(value: unknown): FunniesState | null {
   };
 }
 
-function containsAny(set: Set<string>, array: string[]): boolean {
-  for (const item of array) {
-    if (set.has(item)) {
-      return true;
-    }
-  }
-  return false;
-}
-
 export const getSegments = functions.https.onRequest((req, res) => {
   corsHandler(req, res, async () => {
     try {
@@ -137,6 +128,19 @@ export const getSegments = functions.https.onRequest((req, res) => {
 });
 
 // ----------------- Player FUNCTIONS -------------------
+function newPlayerData(playerName: string, roomId: string) {
+  return {
+    playerName,
+    roomId,
+    isReady: false,
+    role: null,
+    topicVote: null,
+    prompts: [],
+    createdAt: FieldValue.serverTimestamp(),
+    lastActive: FieldValue.serverTimestamp(),
+  };
+}
+
 async function isPlayerNameAvailable(
   playerName: string,
   roomId: string,
@@ -164,16 +168,7 @@ export const savePlayerToDb = functions.https.onRequest((req, res) => {
 
       const available = await isPlayerNameAvailable(playerName, roomId);
       if (available) {
-        const docRef = await playersCollectionRef.add({
-          playerName: playerName,
-          roomId: roomId,
-          isReady: false,
-          role: null,
-          topicVote: null,
-          prompts: [],
-          createdAt: FieldValue.serverTimestamp(),
-          lastActive: FieldValue.serverTimestamp(),
-        });
+        const docRef = await playersCollectionRef.add(newPlayerData(playerName, roomId));
 
         const roomDocRef = roomsCollectionRef.doc(roomId);
         await roomDocRef.update({
@@ -204,7 +199,7 @@ const isRoomNameAvailable = async (roomName: string): Promise<boolean> => {
     "==",
     roomName.toLowerCase(),
   );
-  const docSnapshot = await q.get();
+  const docSnapshot = await q.limit(1).get();
   return docSnapshot.empty;
 };
 
@@ -236,15 +231,18 @@ export const getRoomDataFromRoomId = async (roomId: string) => {
 export const saveRoomToDb = functions.https.onRequest((req, res) => {
   corsHandler(req, res, async () => {
     try {
-      const { roomName, password, gameType } = req.body;
+      const { roomName, password, gameType, playerName } = req.body;
 
-      if (!roomName || !password) {
+      if (typeof roomName !== "string" || !roomName || typeof password !== "string" || !password) {
         return res
           .status(400)
           .send({
             success: false,
             message: "roomName and password are required",
           });
+      }
+      if (playerName !== undefined && (typeof playerName !== "string" || !playerName)) {
+        return res.status(400).send({ success: false, message: "A player name is required" });
       }
 
       const available = await isRoomNameAvailable(roomName);
@@ -256,13 +254,20 @@ export const saveRoomToDb = functions.https.onRequest((req, res) => {
 
       const resolvedGameType = normalizeGameType(gameType);
 
-      const docRef = await roomsCollectionRef.add({
-        roomName: roomName,
-        roomNameLower: roomName.toLowerCase(),
-        password: password,
+      const roomNameLower = roomName.toLowerCase();
+      // The lookup also covers older rooms with auto-generated IDs. A create
+      // precondition on the same ID protects against simultaneous submissions.
+      const roomId = createHash("sha256").update(roomNameLower).digest("hex");
+      const hostRef = playerName === undefined ? null : playersCollectionRef.doc();
+      const batch = firestore.batch();
+      batch.create(roomsCollectionRef.doc(roomId), {
+        roomName,
+        roomNameLower,
+        password,
         gameType: resolvedGameType,
         funnies: null,
-        players: [],
+        players: hostRef ? [hostRef.id] : [],
+        ...(hostRef && { hostPlayerId: hostRef.id }),
         rolesAssigned: false,
         segmentIds: null,
         responses: {},
@@ -275,11 +280,19 @@ export const saveRoomToDb = functions.https.onRequest((req, res) => {
         gamesPlayed: 0,
         createdAt: new Date(),
       });
+      if (hostRef) batch.create(hostRef, newPlayerData(playerName, roomId));
+      await batch.commit();
 
-      return res
-        .status(200)
-        .send({ success: true, roomId: docRef.id, gameType: resolvedGameType });
+      return res.status(200).send({
+        success: true,
+        roomId,
+        gameType: resolvedGameType,
+        ...(hostRef && { playerId: hostRef.id }),
+      });
     } catch (error) {
+      if ((error as { code?: number }).code === GrpcStatus.ALREADY_EXISTS) {
+        return res.status(400).send({ success: false, message: "Room name taken" });
+      }
       console.error("Could not save room", error);
       return res
         .status(500)
@@ -511,173 +524,75 @@ async function setRoomTopic(roomId: string, topic: string): Promise<void> {
   }
 }
 
-export async function randomlyAssignHeadlineWriter(roomId: string) {
-  if (roomId === null || roomId === "") {
-    return { success: false, message: `room does not exist` };
-  }
-
-  const roomData = await getRoomDataFromRoomId(roomId);
-  let players = [];
-  if (roomData && roomData.headlineWriterId && roomData.gamesPlayed < 1) {
-    return;
-  }
-
-  try {
-    if (roomData) {
-      players = roomData.players;
-      console.log("players are", players);
-    }
-    const luckyGuy = players[Math.floor(Math.random() * players.length)];
-    const roomDocRef = roomsCollectionRef.doc(roomId);
-    await roomDocRef.update({ headlineWriterId: luckyGuy });
-
-    return {
-      success: true,
-      message: `Headline writer assigned as ${luckyGuy.id}`,
-    };
-  } catch (error) {
-    console.error("Error in assigning headline writer:", error);
-    return { success: false, message: `Headline writer not assigned` };
-  }
-}
-
 export const onTopicAssigned = functions.firestore
   .document("rooms/{roomId}")
   .onUpdate(async (change, context) => {
+    const topic = change.after.data().topic;
+    if (!topic || change.before.data().topic === topic) return;
+
     const roomId = context.params.roomId;
-    console.log('🔍 [onTopicAssigned] Triggered for roomId:', roomId);
+    const roomRef = roomsCollectionRef.doc(roomId);
+    await firestore.runTransaction(async (transaction) => {
+      const room = await transaction.get(roomRef);
+      const roomData = room.data();
+      if (!roomData || roomData.topic !== topic || roomData.segmentIds?.length) return;
 
-    const beforeData = change.before.data();
-    const afterData = change.after.data();
+      const snapshot = await transaction.get(playersCollectionRef.where("roomId", "==", roomId));
+      const players = assignRoles(topic, snapshot.docs.map((doc) => ({
+        ...doc.data(), id: doc.id,
+      }) as Player));
+      if (!players.length) throw new Error(`No players in room ${roomId}`);
 
-    const topic = afterData.topic;
-    if (!topic || beforeData.topic === topic) return null;
-
-    try {
-      const roomRef = roomsCollectionRef.doc(roomId);
-      const room = await roomRef.get();
-      if (!room.exists || room.data()?.segmentIds?.length) return null;
-      await randomlyAssignHeadlineWriter(roomId);
-      await assignRoles(roomId);
-
-      const players = await readRoomPlayers(roomId);
-      const roles = players.flatMap((player) => player.role ? [player.role] : []);
-      if (!roles.length || roles.length !== players.length) {
-        throw new Error(`Roles are missing for room ID ${roomId}`);
-      }
-
-      const segmentIds = generateListOfSegmentIds(topic, roles);
+      const segmentIds = generateListOfSegmentIds(topic, players.map((player) => player.role));
       const script = aggregateScriptData(segmentIds);
-      const assignedPrompts = assignPrompts(script.lines, script.prompts, players);
-      const batch = firestore.batch();
-      for (const [player, assignment] of assignedPrompts.entries()) {
-        const promptIds = assignment.flatMap(getPrompts).map((prompt) => prompt.id);
-        batch.update(playersCollectionRef.doc(player), { prompts: promptIds });
+      const prompts = assignPrompts(script.lines, script.prompts, players);
+      for (const player of players) {
+        transaction.update(playersCollectionRef.doc(player.id), {
+          role: player.role,
+          lastName: getRandomLastName(player.role),
+          prompts: prompts.get(player.id),
+        });
       }
-      // Open the headline page once the whole cast has its prompts.
-      batch.update(roomRef, { segmentIds, rolesAssigned: true });
-      await batch.commit();
-    } catch (error) {
-      console.error("🔍 [onTopicAssigned] Error in API calls: ", error);
-    }
 
-    return null;
+      const mother = players.find((player) => player.role === "mother");
+      const motherOf = mother && getRandomElement(players.filter((player) => player.id !== mother.id));
+      const headlineWriterId = roomData.headlineWriterId && roomData.gamesPlayed < 1
+        ? roomData.headlineWriterId
+        : getRandomElement(players).id;
+      transaction.update(roomRef, {
+        segmentIds,
+        headlineWriterId,
+        rolesAssigned: true,
+        ...(motherOf && { motherOf: motherOf.playerName }),
+      });
+    });
   });
 
-const assignRoles = async (roomId: string) => {
-  try {
-    const roomData = await getRoomDataFromRoomId(roomId);
-    if (!roomData || !roomData.topic) {
-      throw new Error("Room data is incomplete or topic is missing");
-    }
+function assignRoles(topic: string, players: Player[]) {
+  const specificRoles = topicToRolesMap.get(topic.toLowerCase()) || [];
+  const anyRoles = topicToRolesMap.get(Topics.Any.toLowerCase()) || [];
+  const roles = [...new Set([...specificRoles, ...anyRoles])].filter((role) =>
+    segments.some((segment) =>
+      segment.tag === segmentTags.segment &&
+      segmentHasTopic(segment, topic) &&
+      segmentContainsOnlyTheseRoles(segment, ["host", "cohost", role]) &&
+      segment.lines.some((line) => line.speaker.toLowerCase() === role),
+    ),
+  );
 
-    const topic = roomData.topic as Topics;
-    const specificRoles = topicToRolesMap.get(topic.toLowerCase()) || [];
-    const anyRoles = topicToRolesMap.get(Topics.Any.toLowerCase()) || [];
-    const roles = [...new Set([...specificRoles, ...anyRoles])].filter((role) =>
-      segments.some((segment) =>
-        segment.tag === segmentTags.segment &&
-        segmentHasTopic(segment, topic) &&
-        segmentContainsOnlyTheseRoles(segment, ["host", "cohost", role]) &&
-        segment.lines.some((line) => line.speaker.toLowerCase() === role),
-      ),
-    );
-
-    // Shuffle roles
-    for (let i = roles.length - 1; i > 0; i--) {
-      const randomIndex = Math.floor(Math.random() * (i + 1));
-      [roles[i], roles[randomIndex]] = [roles[randomIndex], roles[i]];
-    }
-
-    const roomPlayersQuery = playersCollectionRef.where("roomId", "==", roomId);
-    const querySnapshot = await roomPlayersQuery.get();
-    const players: Player[] = querySnapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...doc.data(),
-    })) as Player[];
-
-    console.log('🔍 [assignRoles] Assigning roles to', players.length, 'players');
-    console.log('🔍 [assignRoles] Available roles:', roles);
-
-    let motherPlayer: Player | null = null;
-    let randomPlayerName = "";
-
-        for (const [index, player] of players.entries()) {
-      let role = "";
-      if (index === 0) {
-        role = "host";
-      } else if (index === 1) {
-        role = "cohost";
-      } else {
-        // Ensure we cycle through available roles instead of falling back to "viewer"
-        if (roles.length > 0) {
-          const roleIndex = (index - 2) % roles.length;
-          role = roles[roleIndex];
-        } else {
-          // Emergency fallback if no roles available
-          role = "guestexpert";
-        }
-      }
-
-      console.log('🔍 [assignRoles] Assigning role', role, 'to player', player.playerName, 'at index', index);
-
-      const playerDocRef = playersCollectionRef.doc(player.id);
-      const lastName = getRandomLastName(role);
-
-      if (role === "mother") {
-        motherPlayer = player;
-      }
-
-      try {
-        await playerDocRef.update({ role: role, lastName: lastName });
-        console.log('🔍 [assignRoles] Successfully updated player', player.playerName, 'with role:', role, 'lastName:', lastName);
-      } catch (updateError) {
-        console.error('🔍 [assignRoles] Failed to update player', player.playerName, 'with role:', role, 'Error:', updateError);
-        throw updateError; // Re-throw to be caught by outer catch
-      }
-    }
-
-    console.log('🔍 [assignRoles] Successfully assigned roles to all players');
-
-    if (motherPlayer) {
-      const otherPlayers = players.filter(
-        (player) => player.id !== motherPlayer!.id,
-      );
-      const randomPlayer =
-        otherPlayers[Math.floor(Math.random() * otherPlayers.length)];
-      randomPlayerName = randomPlayer ? randomPlayer.playerName : "";
-
-      if (randomPlayerName) {
-        const roomDocRef = roomsCollectionRef.doc(roomId);
-        await roomDocRef.update({ motherOf: randomPlayerName });
-      }
-    }
-  } catch (error) {
-    console.error("Error assigning roles:", error);
+  for (let i = roles.length - 1; i > 0; i--) {
+    const randomIndex = Math.floor(Math.random() * (i + 1));
+    [roles[i], roles[randomIndex]] = [roles[randomIndex], roles[i]];
   }
-};
 
-export default assignRoles;
+  const anchors = ["host", "cohost"];
+  const guests = roles.length ? roles : ["guestexpert"];
+  return players.map((player, index) => ({
+    ...player,
+    role: anchors[index] ?? guests[(index - anchors.length) % guests.length],
+  }));
+}
+
 const getRandomLastName = (role: string) => {
   const roleEntry = roleToLastNameList.find((entry) => entry.role === role);
   if (roleEntry) {
@@ -688,71 +603,6 @@ const getRandomLastName = (role: string) => {
   return "Unknown"; // Fallback last name instead of empty string
 };
 
-function assignPrompts(
-  scriptLines: ScriptLine[],
-  promptObjects: PromptObject[],
-  players: Player[],
-): Map<string, PromptObject[]> {
-  const speakerToReferencedVariables =
-    mapSpeakersToPromptsReferenced(scriptLines);
-
-  const playerToAssignedPrompts = new Map<string, PromptObject[]>();
-  for (const player of players) {
-    playerToAssignedPrompts.set(player.id, []);
-  }
-
-  for (const promptObject of promptObjects) {
-    const prompts = getPrompts(promptObject);
-    console.log('🔍 [assignPrompts] Processing prompt object:', promptObject.id || promptObject.groupId);
-
-    let curMinPrompts = Infinity;
-    let eligiblePlayerIds: string[] = [];
-    for (const player of players) {
-      // todo this should error or something
-      const playerRole = player.role?.toLowerCase() ?? "";
-      const playerId = player.id;
-      const promptIds = prompts.map((p) => p.id!);
-      const playerSpeaksPromptValue =
-        speakerToReferencedVariables[playerRole] &&
-        containsAny(speakerToReferencedVariables[playerRole], promptIds);
-      const isPlayerEligibleForPrompt = !playerSpeaksPromptValue;
-      console.log('🔍 [assignPrompts] Player', player.playerName, '(', playerRole, ') eligible for prompt?', isPlayerEligibleForPrompt, 'speaks prompt?', playerSpeaksPromptValue);
-      if (!isPlayerEligibleForPrompt) {
-        continue;
-      }
-
-      const numPromptsAssignedToPlayer =
-        playerToAssignedPrompts.get(playerId)?.length ?? 0;
-      if (numPromptsAssignedToPlayer <= curMinPrompts) {
-        if (numPromptsAssignedToPlayer < curMinPrompts) {
-          curMinPrompts = numPromptsAssignedToPlayer;
-          eligiblePlayerIds = [];
-        }
-        eligiblePlayerIds.push(playerId);
-      }
-    }
-
-    console.log('🔍 [assignPrompts] Eligible players for prompt:', eligiblePlayerIds);
-    if (eligiblePlayerIds.length === 0) {
-      console.warn(`No eligible players for prompt ${promptObject.id}, assigning to random player`);
-      eligiblePlayerIds = players.map(p => p.id);
-    }
-
-    const playerIdToAssign = getRandomElement(eligiblePlayerIds);
-    console.log('🔍 [assignPrompts] Assigned prompt to player:', playerIdToAssign);
-    const assignedPrompts = playerToAssignedPrompts.get(playerIdToAssign)!;
-
-    if (promptObject.groupId) {
-      if (!assignedPrompts.some((p) => p.groupId === promptObject.groupId)) {
-        assignedPrompts.push(promptObject);
-      }
-    } else {
-      assignedPrompts.push(promptObject);
-    }
-  }
-  return playerToAssignedPrompts;
-}
-
 // ----------- SCRIPT FUNCTIONS -----------------
 
 const segmentTags = {
@@ -761,7 +611,7 @@ const segmentTags = {
   closing: "closing",
 };
 
-const getRandomElement = (array: any[]) => {
+const getRandomElement = <T>(array: T[]): T => {
   return array[Math.floor(Math.random() * array.length)];
 };
 
@@ -848,7 +698,6 @@ function generateListOfSegmentIds(
 
 function aggregateScriptData(segmentIds: string[]): Script {
   const script: Script = { lines: [], prompts: [] };
-  const seenPromptIds = new Set<string>();
   for (const segmentId of segmentIds) {
     const eligibleSegments = segments.filter(
       (s) => s.id.toLowerCase() === segmentId.toLowerCase(),
@@ -857,50 +706,7 @@ function aggregateScriptData(segmentIds: string[]): Script {
       throw new Error(`CAN'T BUILD THE SCRIPT, ${segmentId} does not exist`);
     }
     script.lines.push(...eligibleSegments[0].lines);
-    for (const prompt of eligibleSegments[0].prompts) {
-      // Recurring bits can share an answer across more than one segment.
-      if (prompt.id) {
-        if (seenPromptIds.has(prompt.id)) continue;
-        seenPromptIds.add(prompt.id);
-      }
-      script.prompts.push(prompt);
-    }
+    script.prompts.push(...eligibleSegments[0].prompts);
   }
   return script;
-}
-
-function mapSpeakersToPromptsReferenced(
-  scriptLines: ScriptLine[],
-): Record<string, Set<string>> {
-  const speakerToReferencedVariables: Record<string, Set<string>> = {};
-  for (const line of scriptLines) {
-    const lineSpeaker = line.speaker.toLowerCase();
-    if (!(lineSpeaker in speakerToReferencedVariables)) {
-      speakerToReferencedVariables[lineSpeaker] = new Set<string>();
-    }
-
-    const promptIdsReferenced = getReferencedPrompts(line.content);
-    for (const promptId of promptIdsReferenced) {
-      speakerToReferencedVariables[lineSpeaker].add(promptId);
-    }
-  }
-  return speakerToReferencedVariables;
-}
-
-function getReferencedPrompts(scriptText: string) {
-  // match against {!TOKEN}
-  const promptIdRegex = /{!([^\s{}]+)}/g;
-  const promptIds = [];
-  let match;
-
-  // Loop through all matches and extract tokens
-  while ((match = promptIdRegex.exec(scriptText)) !== null) {
-    promptIds.push(match[1]); // Add the matched token to the tokens array
-  }
-  return promptIds;
-}
-
-function getPrompts(promptObject: PromptObject): Prompt[] {
-  // guaranteed every prompt object has subprompts or is itself a prompt
-  return promptObject.subPrompts ?? [promptObject];
 }

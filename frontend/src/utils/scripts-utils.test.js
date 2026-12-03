@@ -1,8 +1,20 @@
-import { fillPromptPlaceholders } from "./scripts-utils";
+import { fillPromptPlaceholders, getPromptOwners } from "./scripts-utils";
 
 jest.mock("../config/firebase", () => ({}));
 jest.mock("../config/axios", () => ({}));
 jest.mock("./room-utils", () => ({}));
+
+test("only one player owns a duplicate prompt in an older room", () => {
+  const players = [
+    { id: "b", prompts: ["shared", "b-only"] },
+    { id: "a", prompts: ["a-only", "shared", "shared"] },
+    { id: "c" },
+  ];
+  const expected = new Map([["shared", "a"], ["a-only", "a"], ["b-only", "b"]]);
+
+  expect(getPromptOwners(players)).toEqual(expected);
+  expect(getPromptOwners([...players].reverse())).toEqual(expected);
+});
 
 test("keeps one ending when a player supplies punctuation next to a scripted mark", () => {
   const lines = [
