@@ -78,7 +78,7 @@ export default function HeadlinePage() {
     };
 
     return isLoading ? (
-        <div className="flex-center">
+        <div className="page-frame page-frame--small flex-center" role="status">
             <p className='text-xl'>Setting things up</p>
             <div className="lds-spinner">
                 <div></div><div></div><div></div><div></div><div></div>
@@ -87,34 +87,33 @@ export default function HeadlinePage() {
             </div>
         </div>
     ) : (
-        <div>
-            <p className='mt-4'>{roomName}</p>
-            <p className='mt-2'>Topic: {topicEmoji} {topic}</p>
-            <PlayersAndRoles roomId={roomId} />
+        <div className="page-frame page-frame--small space-y-6">
+            <header className="space-y-2">
+                <p className="section-label break-words">{roomName}</p>
+                <h1 className="page-title">The headline</h1>
+                <p className="text-muted">Topic: {topicEmoji} {topic}</p>
+            </header>
 
             {!isUserHeadlineWriter && (
-            <div className="flex-center mt-4">
-                <p>{headlineWriterName} is writing the headline</p>
-                <div className="typing-loader ml-3"></div>
-            </div>
+                <p className="panel text-muted" role="status">
+                    {headlineWriterName} is writing the headline…
+                </p>
             )}
 
             {isUserHeadlineWriter && (
-                <>
-                    <p className='mt-2'>You are the headline writer. Write the headline for a {topic} story.</p>
-                    <textarea
-                        type="text"
-                        placeholder=" "
-                        onChange={handleInputChange}
-                        className="text-black mt-2"
-                    />
-                    <br/>
-                    <button className='btn btn-primary mt-2' onClick={handleSubmit}>Submit</button>
-                    <br/>
-                    <button className="mt-6 text-accent" onClick={handleIdeaRequest}>💡 Want an idea?</button>
-                    {idea && <p className='mt-2'>Idea: {idea}</p>}
-                </>
+                <section className="panel space-y-4">
+                    <label className="field">
+                        <span className="field-label">Write the headline for a {topic} story.</span>
+                        <textarea className="input" onChange={handleInputChange} />
+                    </label>
+                    <div className="flex flex-wrap items-center gap-4">
+                        <button className="btn btn-primary" onClick={handleSubmit}>Submit</button>
+                        <button className="text-link" onClick={handleIdeaRequest}>Want an idea?</button>
+                    </div>
+                    {idea && <p className="text-muted">Idea: {idea}</p>}
+                </section>
             )}
+            <PlayersAndRoles roomId={roomId} />
         </div>
     );
 }

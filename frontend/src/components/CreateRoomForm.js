@@ -7,7 +7,11 @@ import { doc, updateDoc } from "firebase/firestore";
 import GameTypeSelector from "./GameTypeSelector";
 import { DEFAULT_GAME_TYPE } from "../constants/gameTypes";
 
-export default function CreateRoomForm({ selectedGameType = DEFAULT_GAME_TYPE, onGameTypeChange }) {
+export default function CreateRoomForm({
+  selectedGameType = DEFAULT_GAME_TYPE,
+  onGameTypeChange,
+  onBack,
+}) {
   const navigate = useNavigate();
   const [error, setError] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -106,84 +110,61 @@ export default function CreateRoomForm({ selectedGameType = DEFAULT_GAME_TYPE, o
   };
 
   return (
-    <form className="container-inner mx-auto" onSubmit={handleSubmit}>
-      {error && <p className="text-red-500">{error}</p>}
-      <div className="mt-2">
-        <p className="text-left text-xs font-semibold uppercase tracking-wide text-text">
-          Select a game
-        </p>
+    <form className="space-y-6" onSubmit={handleSubmit}>
+      <div className="space-y-3">
+        <button type="button" className="text-link text-sm" onClick={onBack}>
+          <span aria-hidden="true">←</span> Back to games
+        </button>
+        <h1 className="room-setup-title">Create a room</h1>
+      </div>
+
+      <div className="space-y-3">
+        <p id="create-game-label" className="section-label">Select a game</p>
         <GameTypeSelector
           selectedGame={gameType}
           onSelect={handleGameSelection}
-          className="mt-2"
+          labelledBy="create-game-label"
         />
         <input type="hidden" name="gameType" value={gameType} />
       </div>
-      <div>
-        <input
-          className="input w-full mt-1"
-          type="text"
-          name="playerName"
-          placeholder="Your Name"
-          required
-        />
+
+      <div className="form-fields">
+        <label className="field">
+          <span className="field-label">Your name</span>
+          <input className="input" type="text" name="playerName" required />
+        </label>
+        <div className="field">
+          <label className="field-label" htmlFor="create-room-name">Room name</label>
+          <div className="input-with-action">
+            <input
+              id="create-room-name"
+              className="input"
+              type="text"
+              name="roomName"
+              value={initialRoomName}
+              onChange={(e) => setInitialRoomName(e.target.value)}
+              required
+            />
+            <button
+              type="button"
+              className="input-action"
+              onClick={handleRegenerate}
+              aria-label="Randomize room name"
+              title="Randomize room name"
+            >
+              <span aria-hidden="true">🎲</span>
+            </button>
+          </div>
+        </div>
+        <label className="field">
+          <span className="field-label">Room password</span>
+          <input className="input" type="password" name="password" required />
+        </label>
       </div>
-      <div className="relative">
-        <input
-          className="input w-full mt-2"
-          type="text"
-          name="roomName"
-          value={initialRoomName}
-          onChange={(e) => setInitialRoomName(e.target.value)}
-          placeholder="Room Name"
-          required
-        />
-        <button
-          type="button"
-          onClick={handleRegenerate}
-          className="absolute top-4 right-4 text-xl text-white"
-          title="Regenerate Room Name"
-        >
-          🎲
-        </button>
-      </div>
-      <div>
-        <input
-          className="input w-full mt-2"
-          type="password"
-          name="password"
-          placeholder="Room Password"
-          required
-        />
-      </div>
-      <button
-        className="btn btn-accent btn-tall w-full mt-2 mb-6 flex items-center justify-center"
-        type="submit"
-        disabled={isLoading}
-      >
-        {isLoading ? (
-          <>
-            Creating room
-            <div className="flex items-center ml-2">
-              <div className="lds-spinner">
-                <div></div>
-                <div></div>
-                <div></div>
-                <div></div>
-                <div></div>
-                <div></div>
-                <div></div>
-                <div></div>
-                <div></div>
-                <div></div>
-                <div></div>
-                <div></div>
-              </div>
-            </div>
-          </>
-        ) : (
-          "Create Room"
-        )}
+
+      {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+      <button type="submit" className="btn btn-primary w-full sm:w-auto" disabled={isLoading}>
+        {isLoading ? "Creating room…" : "Create Room"}
       </button>
     </form>
   );

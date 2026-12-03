@@ -111,42 +111,45 @@ export default function WaitingRoomPage() {
   };
 
   return (
-    <div className="container container-md">
-      <p className="text-2xl mt-2 text-white">
-        Waiting Room for <i>{roomName}</i>
-      </p>
-      <p className="mt-1 text-white opacity-80">{gameLabel} Game</p>
-      <p className="mt-4 text-white">
-        {readyToStart
-          ? "💡 Once you start the game, you won't be able to add more players"
-          : ""}
-      </p>
-      <button
-        className="btn btn-primary mt-3 h-12"
-        disabled={playerClickedStart || !readyToStart}
-        onClick={handleClick}
-      >
-        {readyToStart
-          ? "☑︎ Ready to Start"
-          : `Need ${3 - playersList.length} more players to start`}
-      </button>
-      <div className="container-inner mt-2">
-        <p className="text-xl">
-          <u>Players</u>
-        </p>
-        {playersList.map((player) => (
-          <div key={player.docId} className="mt-1 text-white">
-            {readyToStart ? (player.isReady ? "✅  " : "⏳  ") : ""}
-            {player.playerName || "Unnamed Player"}
-            {player.docId === localStorage.getItem("playerId") ? " (you)" : ""}
-          </div>
-        ))}
-      </div>
-      <Link to="/">
-        <button className="btn btn-secondary mt-4 text-accent">
-          ← Leave Room
+    <div className="page-frame page-frame--small space-y-6">
+      <header className="space-y-2">
+        <p className="section-label">{gameLabel}</p>
+        <h1 className="page-title">Waiting room</h1>
+        <p className="text-muted break-words">{roomName}</p>
+      </header>
+      <section className="panel space-y-3" aria-labelledby="waiting-players">
+        <h2 id="waiting-players" className="section-title">Players</h2>
+        <ul className="player-list">
+          {playersList.map((player) => (
+            <li key={player.docId} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
+              <span className="min-w-0 break-words font-medium">
+                {player.playerName || "Unnamed Player"}
+                {player.docId === localStorage.getItem("playerId") ? " (you)" : ""}
+              </span>
+              {readyToStart && (
+                <span className={player.isReady ? "text-sm text-accent" : "text-sm text-muted"}>
+                  {player.isReady ? "Ready" : "Waiting"}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <div className="grid gap-3">
+        {readyToStart && (
+          <p className="text-sm text-muted">Once the game starts, the room closes to new players.</p>
+        )}
+        <button
+          className="btn btn-primary"
+          disabled={playerClickedStart || !readyToStart}
+          onClick={handleClick}
+        >
+          {readyToStart
+            ? "Ready to Start"
+            : `Need ${3 - playersList.length} more to start`}
         </button>
-      </Link>
+      </div>
+      <Link to="/" className="text-link text-sm">← Leave Room</Link>
     </div>
   );
 }

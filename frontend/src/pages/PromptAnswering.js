@@ -175,53 +175,44 @@ export default function PromptAnswering() {
   };
 
   return (
-    <>
-      <PlayersAndRoles roomId={roomId} />
-      <br />
-      <p className="font-bold">Headline: {headline}</p>
-      <div className="flex justify-center items-center">
-        <div className="w-full max-w-2xl p-4">
-          {prompts.length === 0 ? (
-            <div className="flex-center mt-4">
-              <p>Hold tight! Waiting on other players to submit answers</p>
-              <div className="typing-loader ml-3"></div>
-            </div>
-          ) : (
-            prompts.map((prompt, index) => {
-              // cache the prompt ID so if the page refreshes we remember what it is and the contents
-              if (!refreshShit[prompt.id]) {
-                refreshShit[prompt.id] = (
-                  <div
-                    className="flex flex-col items-center mt-6"
-                    key={prompt.id}
+    <div className="page-frame space-y-6">
+      <header className="space-y-2">
+        <p className="section-label">The headline</p>
+        <h1 className="page-title">{headline || "Broadcast prompts"}</h1>
+      </header>
+      <div className="grid gap-4">
+        {prompts.length === 0 ? (
+          <p className="panel text-muted" role="status">
+            Waiting for other players to submit answers…
+          </p>
+        ) : (
+          prompts.map((prompt) => {
+            // cache the prompt ID so if the page refreshes we remember what it is and the contents
+            if (!refreshShit[prompt.id]) {
+              refreshShit[prompt.id] = (
+                <div className="panel space-y-4" key={prompt.id}>
+                  <label className="field">
+                    <span className="field-label">{prompt.description}</span>
+                    <textarea
+                      value={responses[prompt.id] || ""}
+                      onChange={(e) => handleInputChange(prompt.id, e.target.value)}
+                      className="input"
+                    />
+                  </label>
+                  <button
+                    className="btn btn-primary"
+                    onClick={(e) => handleSubmit(prompt.id, e)}
                   >
-                    <p>{prompt.description}</p>
-                    <div className="w-full">
-                      <textarea
-                        type="text"
-                        placeholder=" "
-                        value={responses[prompt.id] || ""}
-                        onChange={(e) =>
-                          handleInputChange(prompt.id, e.target.value)
-                        }
-                        className="text-black w-full md:w-1/2"
-                      ></textarea>
-                      <br />
-                      <button
-                        className="btn btn-accent btn-tall mt-1 w-full md:w-1/2"
-                        onClick={(e) => handleSubmit(prompt.id, e)}
-                      >
-                        Submit
-                      </button>
-                    </div>
-                  </div>
-                );
-              }
-              return refreshShit[prompt.id];
-            })
-          )}
-        </div>
+                    Submit
+                  </button>
+                </div>
+              );
+            }
+            return refreshShit[prompt.id];
+          })
+        )}
       </div>
-    </>
+      <PlayersAndRoles roomId={roomId} />
+    </div>
   );
 }

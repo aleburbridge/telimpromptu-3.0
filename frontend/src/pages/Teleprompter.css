@@ -81,6 +81,7 @@
 
 .teleprompter-controls output {
   min-width: 3ch;
+  color: var(--yellow);
   text-align: center;
   font-variant-numeric: tabular-nums;
 }

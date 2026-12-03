@@ -21,28 +21,13 @@ function App() {
   const isTeleprompterPage = location.pathname.startsWith("/teleprompter");
   const isFunniesPage = location.pathname.startsWith("/funnies");
 
-  const headerClassName = isFunniesPage
-    ? "w-full bg-[#c1121f] py-3 flex flex-col border-b-4 border-black"
-    : "w-full bg-primary py-2 mb-4 flex flex-col";
-
-  const titleClassName = isFunniesPage ? "text-2xl font-bold text-[#f6f1e4]" : "text-2xl font-bold text-text";
-
   return (
     <div className="App flex flex-col min-h-screen">
       {!isTeleprompterPage && (
-        <header className={headerClassName}>
-          <h1 className="flex items-center justify-center">
-            <Link
-              to="/"
-              className={`no-underline flex items-center ${isFunniesPage ? "text-[#f6f1e4]" : "text-text"}`}
-            >
-              <span className="my-auto">
-                <em className={titleClassName}>
-                  {isFunniesPage ? "Telimpromptu Funnies" : "Telimpromptu"}
-                </em>
-              </span>
-            </Link>
-          </h1>
+        <header className="site-header">
+          <Link to="/" className="wordmark">
+            {isFunniesPage ? "Telimpromptu Funnies" : "Telimpromptu"}
+          </Link>
         </header>
       )}
       <main className="flex-grow">
@@ -62,7 +47,7 @@ function App() {
           <Route path="/funnies-winners" element={<FunniesWinnersPage />} />
         </Routes>
       </main>
-      {!isTeleprompterPage && <Footer isFunniesMode={isFunniesPage} />}
+      {!isTeleprompterPage && <Footer />}
     </div>
   );
 }

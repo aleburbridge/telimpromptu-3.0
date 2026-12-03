@@ -215,91 +215,78 @@ export default function FunniesWinnersPage() {
 
   if (error) {
     return (
-      <div className="funnies-paper px-4 py-10">
-        <div className="mx-auto w-full max-w-4xl funnies-sheet space-y-4 text-left">
-          <h2 className="funnies-headline text-3xl">Winners Circle</h2>
-          <p className="text-[#c1121f]">{error}</p>
-          <button type="button" className="funnies-button" onClick={goHome}>
-            Back to Home
-          </button>
-        </div>
+      <div className="page-frame space-y-4">
+        <h1 className="page-title">Winners Circle</h1>
+        <p className="text-danger" role="alert">{error}</p>
+        <button type="button" className="btn btn-secondary" onClick={goHome}>
+          Back to Home
+        </button>
       </div>
     );
   }
 
   if (isLoading) {
     return (
-      <div className="funnies-paper px-4 py-10">
-        <div className="mx-auto w-full max-w-4xl funnies-sheet space-y-4 text-left">
-          <h2 className="funnies-headline text-3xl">Winners Circle</h2>
-          <p>Setting the stage…</p>
-          <div className="typing-loader"></div>
-        </div>
+      <div className="page-frame space-y-4">
+        <h1 className="page-title">Winners Circle</h1>
+        <p className="text-muted" role="status">Setting the stage…</p>
       </div>
     );
   }
 
   return (
-    <div className="funnies-paper px-4 py-10">
-      <div className="mx-auto w-full max-w-6xl space-y-6">
-        <section className="funnies-sheet space-y-6 text-left">
-          <header className="space-y-2">
-            <p className="funnies-subhead">Victory Edition</p>
-            <h2 className="funnies-headline text-4xl">The Winners Circle</h2>
-            <p className="funnies-dek">
-              Celebrating the captions that brought the loudest laughs.
-            </p>
-          </header>
+    <div className="page-frame page-frame--wide space-y-6">
+      <section className="space-y-6">
+        <h1 className="page-title">The Winners Circle</h1>
 
-          <div className="funnies-winners-grid">
-            {winningSlides.length ? (
-              winningSlides.map((slide) => (
-                <article key={slide.imageId} className="funnies-winners-card">
-                  <p className="funnies-subhead text-sm uppercase tracking-[0.3em]">
-                    Panel {slide.displayIndex}
-                  </p>
-                  <div className="funnies-image-frame funnies-image-frame--winners">
-                    <img
-                      src={slide.imageId}
-                      alt={`Winning comic panel ${slide.displayIndex}`}
-                      className="w-full object-contain"
-                    />
-                  </div>
-                  <div className="funnies-winner-caption">
-                    {slide.winner ? (
-                      <>
-                        <p className="funnies-winner-name italic">
-                          {slide.winner.playerName}
-                        </p>
-                        <p className="funnies-winner-text">
-                          &ldquo;{slide.winner.caption}&rdquo;
-                        </p>
-                        <p className="funnies-winner-votes">
-                          {slide.winner.votes} vote{slide.winner.votes === 1 ? "" : "s"}
-                        </p>
-                      </>
-                    ) : (
-                      <p className="funnies-winner-empty">
-                        No captions were submitted for this panel.
+        <div className="funnies-winners-grid">
+          {winningSlides.length ? (
+            winningSlides.map((slide) => (
+              <article key={slide.imageId} className="panel funnies-winners-card">
+                <p className="section-label">
+                  Panel {slide.displayIndex}
+                </p>
+                <div className="funnies-image-frame">
+                  <img
+                    src={slide.imageId}
+                    alt={`Winning comic panel ${slide.displayIndex}`}
+                    className="w-full object-contain"
+                  />
+                </div>
+                <div className="space-y-2">
+                  {slide.winner ? (
+                    <>
+                      <p className="text-sm font-semibold text-muted break-words">
+                        {slide.winner.playerName}
                       </p>
-                    )}
-                  </div>
-                </article>
-              ))
-            ) : (
-              <p className="funnies-winner-empty funnies-winner-empty--full">
-                We don't have any winning captions to show yet. Check back soon!
-              </p>
-            )}
-          </div>
-        </section>
+                      <p className="funnies-caption-text">
+                        &ldquo;{slide.winner.caption}&rdquo;
+                      </p>
+                      <p className="text-sm text-accent">
+                        {slide.winner.votes} vote{slide.winner.votes === 1 ? "" : "s"}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-muted">
+                      No captions were submitted for this panel.
+                    </p>
+                  )}
+                </div>
+              </article>
+            ))
+          ) : (
+            <p className="col-span-full text-muted">
+              No winning captions yet.
+            </p>
+          )}
+        </div>
+      </section>
 
-        <nav className="flex flex-wrap gap-3">
-          <button type="button" className="funnies-nav-button" onClick={goHome}>
-            Back to Home
-          </button>
-        </nav>
-      </div>
+      <nav className="flex flex-wrap gap-3">
+        <button type="button" className="btn btn-secondary" onClick={goHome}>
+          Back to Home
+        </button>
+      </nav>
     </div>
   );
 }

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import CreateRoomForm from "../components/CreateRoomForm";
-import About from "../components/About";
 import AllRoomsList from "../components/AllRoomsList";
 import GameTypeSelector from "../components/GameTypeSelector";
 import axios from "../config/axios";
@@ -23,7 +22,6 @@ import {
 import { FUNNIES_IMAGE_PATHS } from "../constants/funniesImages";
 
 export default function HomePage() {
-  const [showCreateRoomButton, setShowCreateRoomButton] = useState(true);
   const [showCreateRoomForm, setShowCreateRoomForm] = useState(false);
   const [isCreatingTestRoom, setIsCreatingTestRoom] = useState(false);
   const [selectedGameType, setSelectedGameType] = useState(() => {
@@ -40,7 +38,6 @@ export default function HomePage() {
   const createButtonLabel = selectedGameOption
     ? `Create ${selectedGameOption.title} Room`
     : "Create Room";
-  const isBroadcastSelected = selectedGameType === GAME_TYPES.BROADCAST;
   const isFunniesSelected = selectedGameType === GAME_TYPES.FUNNIES;
   const testButtonLabel = isFunniesSelected
     ? "Test Funnies Room"
@@ -54,11 +51,6 @@ export default function HomePage() {
       );
     }
   }, [selectedGameType]);
-
-  const toggleFormVisibility = () => {
-    setShowCreateRoomForm(!showCreateRoomForm);
-    setShowCreateRoomButton(!showCreateRoomButton);
-  };
 
   const createTestRoomWith4Players = async () => {
     setIsCreatingTestRoom(true);
@@ -164,48 +156,39 @@ export default function HomePage() {
   };
 
   return (
-    <div className="max-w-md mx-auto px-4 py-6">
-      {isTestMode && (
-            <button
-              className="btn btn-primary btn-tall w-full mt-2"
-              onClick={createTestRoomWith4Players}
-              disabled={isCreatingTestRoom}
-            >
-              {isCreatingTestRoom ? (
-                <>
-                  Creating test room...
-                  <div className="typing-loader ml-2"></div>
-                </>
-              ) : (
-                testButtonLabel
-              )}
-            </button>
-          )}
-      {showCreateRoomButton && (
-        <>
-          <div className="mb-4 rounded-2xl bg-secondary p-4">
-            <p className="text-center text-lg font-semibold uppercase tracking-wide text-text">
-              Choose your game
-            </p>
-            <GameTypeSelector
-              selectedGame={selectedGameType}
-              onSelect={setSelectedGameType}
-              className="mt-3"
-            />
-            <button
-              className="btn btn-accent btn-tall w-full mt-4"
-              onClick={toggleFormVisibility}
-            >
-              {createButtonLabel}
-          </button>
-          </div>
-        </>
-      )}
-      {showCreateRoomForm && (
+    <div className="page-frame">
+      {showCreateRoomForm ? (
         <CreateRoomForm
           selectedGameType={selectedGameType}
           onGameTypeChange={setSelectedGameType}
+          onBack={() => setShowCreateRoomForm(false)}
         />
+      ) : (
+        <section className="space-y-6" aria-labelledby="choose-game">
+          <h1 id="choose-game" className="room-setup-title">Choose a game</h1>
+          <GameTypeSelector
+            selectedGame={selectedGameType}
+            onSelect={setSelectedGameType}
+            labelledBy="choose-game"
+          />
+          <button
+            type="button"
+            className="btn btn-primary w-full sm:w-auto"
+            onClick={() => setShowCreateRoomForm(true)}
+          >
+            {createButtonLabel} <span aria-hidden="true">→</span>
+          </button>
+        </section>
+      )}
+      {isTestMode && (
+        <button
+          type="button"
+          className="btn btn-secondary mt-4"
+          onClick={createTestRoomWith4Players}
+          disabled={isCreatingTestRoom}
+        >
+          {isCreatingTestRoom ? "Creating test room…" : testButtonLabel}
+        </button>
       )}
       <AllRoomsList selectedGameType={selectedGameType} />
     </div>

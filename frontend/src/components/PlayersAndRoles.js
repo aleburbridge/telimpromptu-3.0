@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { onSnapshot, query, where } from 'firebase/firestore';
-import { db, playerCollectionRef } from '../config/firebase';
+import { playerCollectionRef } from '../config/firebase';
 
 function capitalize(s)
 {
@@ -56,7 +56,8 @@ export default function PlayersAndRoles({ roomId }) {
     }, [roomId]);
 
     return (
-        <div className='bg-[rgb(52,52,92)] p-2.5 rounded-md overflow-y-auto mt-2 inline-block'>
+        <section className="panel space-y-2" aria-label="Players and roles">
+            <p className="section-label">Players and roles</p>
             {
             isLoading ?         
             <div className="flex-center">
@@ -67,12 +68,12 @@ export default function PlayersAndRoles({ roomId }) {
             </div>
             </div> 
             :             
-            <ul>
+            <ul className="player-list">
                 {players.map(player => (
-                    <li key={player.id}><span className='font-bold'>{capitalize(player.role) || ''}:</span> {player.playerName}</li>
+                    <li key={player.id} className="break-words py-2 text-sm"><span className='font-semibold'>{capitalize(player.role) || ''}:</span> {player.playerName}</li>
                 ))}
             </ul>
             }
-        </div>
+        </section>
     );
 }

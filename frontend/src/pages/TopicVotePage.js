@@ -62,7 +62,7 @@ export default function TopicVotePage() {
     };
 
     return isSettingUp ?        
-    <div className="flex-center">
+    <div className="page-frame page-frame--small flex-center" role="status">
         <p className='text-xl'>Setting things up</p>
         <div className="lds-spinner">
             <div></div><div></div><div></div><div></div><div></div>
@@ -70,22 +70,20 @@ export default function TopicVotePage() {
             <div></div><div></div>
         </div>
     </div> : (
-        <div className='container container-md'>
-               {voteSubmitted && !isSettingUp ? (
-                <div className="flex-center">
-                    <p className='text-xl'>Waiting for other players</p><div className="typing-loader ml-3"></div>
-                </div>
+        <div className="page-frame page-frame--small space-y-6">
+            <header className="space-y-2">
+                <h1 className="page-title">Vote on a story topic</h1>
+                {voteSubmitted ? (
+                    <p className="text-muted" role="status">Waiting for other players…</p>
                 ) : (
-                    <>
-                        <p className='text-xl'>Vote on a Story Topic</p>
-                        <p className='text-l'>Each vote increases its topic's chance of being randomly selected</p>
-                    </>
-                )}  
-            <div className="flex flex-col space-y-4 sm:w-full md:w-1/2 lg:w-1/3 mx-auto mt-4">
+                    <p className="text-muted">Each vote gives its topic a better chance of being picked.</p>
+                )}
+            </header>
+            <div className="grid grid-cols-2 gap-3">
                 {['Sports', 'Politics', 'Crime', 'Other'].map(topic => (
                     <button 
                         key={topic}
-                        className='btn btn-accent btn-tall w-full'
+                        className="btn btn-secondary"
                         disabled={voteSubmitted}
                         onClick={() => submitVote(topic)}
                     >

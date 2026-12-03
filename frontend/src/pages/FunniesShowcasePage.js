@@ -379,142 +379,134 @@ export default function FunniesShowcasePage() {
 
   if (error) {
     return (
-      <div className="funnies-paper px-4 py-10">
-        <div className="mx-auto w-full max-w-4xl funnies-sheet space-y-4 text-left">
-          <h2 className="funnies-headline text-3xl">Funnies Showcase</h2>
-          <p className="text-[#c1121f]">{error}</p>
-          <button className="funnies-button" onClick={handleNavigateHome}>
-            Back to Home
-          </button>
-        </div>
+      <div className="page-frame space-y-4">
+        <h1 className="page-title">Funnies Showcase</h1>
+        <p className="text-danger" role="alert">{error}</p>
+        <button type="button" className="btn btn-secondary" onClick={handleNavigateHome}>
+          Back to Home
+        </button>
       </div>
     );
   }
 
   if (isLoading || !currentGroup) {
     return (
-      <div className="funnies-paper px-4 py-10">
-        <div className="mx-auto w-full max-w-4xl funnies-sheet space-y-4 text-left">
-          <h2 className="funnies-headline text-3xl">Funnies Showcase</h2>
-          <p>Preparing your captions…</p>
-          <div className="typing-loader"></div>
-        </div>
+      <div className="page-frame space-y-4">
+        <h1 className="page-title">Funnies Showcase</h1>
+        <p className="text-muted" role="status">Preparing your captions…</p>
       </div>
     );
   }
 
   return (
-    <div className="funnies-paper px-4 py-10">
-      <div className="mx-auto w-full max-w-5xl space-y-6">
-        <section className="funnies-sheet space-y-6 text-left">
-          <header className="space-y-2">
-            <p className="funnies-subhead">
-              Image {currentIndex + 1} of {showcaseGroups.length}
-            </p>
-          </header>
+    <div className="page-frame page-frame--wide space-y-6">
+      <section className="space-y-6">
+        <header className="space-y-2">
+          <p className="section-label">
+            Image {currentIndex + 1} of {showcaseGroups.length}
+          </p>
+          <h1 className="page-title">Funnies Showcase</h1>
+        </header>
 
-          <div className="funnies-image-frame">
-            <img
-              src={currentGroup.imageId}
-              alt="Comic strip panel"
-              className="w-full max-h-[50vh] object-contain"
-            />
-          </div>
+        <div className="funnies-image-frame">
+          <img
+            src={currentGroup.imageId}
+            alt="Comic strip panel"
+            className="w-full max-h-[50vh] object-contain"
+          />
+        </div>
 
-          {revealedResponses.length ? (
-            <div className="funnies-caption-list">
-              {revealedResponses.map((response, index) => {
-                const voteCount = currentImageTallies[response.playerId] || 0;
-                const isUserVote =
-                  currentUserVote?.captionOwnerId === response.playerId;
-                return (
-                  <article key={response.playerId} className="funnies-caption-card">
-                    <p className="funnies-caption-author italic">
-                      {response.playerName}
-                    </p>
-                    <p className="funnies-caption-text">&ldquo;{response.caption}&rdquo;</p>
-                    <div className="funnies-caption-actions">
-                      <button
-                        type="button"
-                        className={`funnies-button funnies-button--vote ${
-                          isUserVote ? "funnies-button--selected" : ""
-                        }`}
-                        onClick={() => handleVote(response)}
-                      >
-                        Vote
-                      </button>
-                      <div className="funnies-vote-counter">
-                        <span className="funnies-vote-count">{voteCount}</span>
-                        <span className="funnies-subhead">Votes</span>
-                      </div>
+        {revealedResponses.length ? (
+          <div className="space-y-3">
+            {revealedResponses.map((response) => {
+              const voteCount = currentImageTallies[response.playerId] || 0;
+              const isUserVote =
+                currentUserVote?.captionOwnerId === response.playerId;
+              return (
+                <article key={response.playerId} className="funnies-caption-card">
+                  <p className="text-sm font-semibold text-muted break-words">
+                    {response.playerName}
+                  </p>
+                  <p className="funnies-caption-text">&ldquo;{response.caption}&rdquo;</p>
+                  <div className="funnies-caption-actions">
+                    <button
+                      type="button"
+                      className="btn btn-secondary funnies-vote-button"
+                      aria-pressed={isUserVote}
+                      onClick={() => handleVote(response)}
+                    >
+                      Vote
+                    </button>
+                    <div className="text-sm tabular-nums text-muted">
+                      {voteCount} {voteCount === 1 ? "vote" : "votes"}
                     </div>
-                  </article>
-                );
-              })}
-              {canRevealMore && (
-                <button
-                  type="button"
-                  className="funnies-nav-button"
-                  onClick={handleRevealNext}
-                >
-                  Reveal Next Caption
-                  {nextResponseToReveal?.playerName ? (
-                    <>
-                      {' '}
-                      (<span className="italic">{nextResponseToReveal.playerName}</span>)
-                    </>
-                  ) : null}
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="funnies-vote-panel">
-              <p>No captions were submitted for this image.</p>
-            </div>
-          )}
-
-          {shouldShowWinnersButton && (
-            <div className="funnies-victory-cta">
+                  </div>
+                </article>
+              );
+            })}
+            {canRevealMore && (
               <button
                 type="button"
-                className="funnies-button funnies-button--victory"
-                onClick={handleAcknowledgeWinners}
-                disabled={winnersButtonDisabled}
+                className="btn btn-secondary"
+                onClick={handleRevealNext}
               >
-                {isWaitingForOthers ? "Waiting for other players…" : "See Winners"}
+                Reveal Next Caption
+                {nextResponseToReveal?.playerName ? (
+                  <>
+                    {' '}
+                    (<span className="italic">{nextResponseToReveal.playerName}</span>)
+                  </>
+                ) : null}
               </button>
-              <p className="funnies-victory-meta">
-                {acknowledgedCount}/{totalPlayers || "?"} players ready
-                {isWaitingForOthers && remainingAcknowledgements > 0
-                  ? ` — waiting for ${remainingAcknowledgements} more`
-                  : ""}
-              </p>
-              {winnersError ? (
-                <p className="funnies-victory-error">{winnersError}</p>
-              ) : null}
-            </div>
-          )}
-        </section>
+            )}
+          </div>
+        ) : (
+          <div className="panel text-muted">
+            <p>No captions were submitted for this image.</p>
+          </div>
+        )}
 
-        <nav className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            className="funnies-nav-button"
-            onClick={goToPrevious}
-            disabled={currentIndex === 0}
-          >
-            Previous Image
-          </button>
-          <button
-            type="button"
-            className="funnies-nav-button"
-            onClick={goToNext}
-            disabled={currentIndex + 1 >= showcaseGroups.length}
-          >
-            Next Image
-          </button>
-        </nav>
-      </div>
+        {shouldShowWinnersButton && (
+          <div className="panel space-y-2">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleAcknowledgeWinners}
+              disabled={winnersButtonDisabled}
+            >
+              {isWaitingForOthers ? "Waiting for other players…" : "See Winners"}
+            </button>
+            <p className="text-sm text-muted">
+              {acknowledgedCount}/{totalPlayers || "?"} players ready
+              {isWaitingForOthers && remainingAcknowledgements > 0
+                ? ` — waiting for ${remainingAcknowledgements} more`
+                : ""}
+            </p>
+            {winnersError ? (
+              <p className="text-sm text-danger" role="alert">{winnersError}</p>
+            ) : null}
+          </div>
+        )}
+      </section>
+
+      <nav className="flex flex-wrap gap-3" aria-label="Showcase images">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={goToPrevious}
+          disabled={currentIndex === 0}
+        >
+          Previous Image
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={goToNext}
+          disabled={currentIndex + 1 >= showcaseGroups.length}
+        >
+          Next Image
+        </button>
+      </nav>
     </div>
   );
 }

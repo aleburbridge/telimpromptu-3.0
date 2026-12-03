@@ -446,26 +446,21 @@ export default function FunniesCaptionPage() {
 
   if (error && !roomId) {
     return (
-      <div className="funnies-paper px-4 py-10">
-        <div className="mx-auto w-full max-w-3xl funnies-sheet space-y-4 text-left">
-          <h2 className="funnies-headline text-3xl">Funnies Edition</h2>
-          <p>{error}</p>
-          <button className="funnies-button" onClick={handleNavigateHome}>
-            Back to Home
-          </button>
-        </div>
+      <div className="page-frame space-y-4">
+        <h1 className="page-title">Funnies Edition</h1>
+        <p className="text-danger" role="alert">{error}</p>
+        <button type="button" className="btn btn-secondary" onClick={handleNavigateHome}>
+          Back to Home
+        </button>
       </div>
     );
   }
 
   if (showLoader) {
     return (
-      <div className="funnies-paper px-4 py-10">
-        <div className="mx-auto w-full max-w-3xl funnies-sheet space-y-4 text-left">
-          <h2 className="funnies-headline text-3xl">Funnies Edition</h2>
-          <p>Setting up your Funnies game…</p>
-          <div className="typing-loader"></div>
-        </div>
+      <div className="page-frame space-y-4">
+        <h1 className="page-title">Funnies Edition</h1>
+        <p className="text-muted" role="status">Setting up your Funnies game…</p>
       </div>
     );
   }
@@ -474,63 +469,62 @@ export default function FunniesCaptionPage() {
     currentIndex + 1 >= displayOrder.length ? "Save & Finish" : "Save & Next";
 
   return (
-    <div className="funnies-paper px-4 py-10">
-      <div className="mx-auto w-full max-w-4xl space-y-6">
-        <section className="funnies-sheet space-y-6 text-left">
-          <header className="space-y-2">
-            <p className="funnies-subhead">
-              Caption {currentIndex + 1} of {displayOrder.length}
-            </p>
-            <h1 className="funnies-headline text-4xl">Newsroom Caption Desk</h1>
-          </header>
-
-          <div className="funnies-image-frame">
-            <img
-              src={currentImageId}
-              alt="Comic strip panel"
-              className="w-full max-h-[420px] object-contain"
-            />
-          </div>
-
-          <div className="space-y-4">
-            <p className="funnies-subhead">Write your punchline</p>
-            <textarea
-              value={currentCaption}
-              onChange={handleCaptionChange}
-              readOnly={isPlayerComplete}
-              rows={4}
-              className="funnies-textarea"
-              placeholder="Type something hilarious"
-            />
-            {error && (
-              <p className="text-sm font-semibold text-[#c1121f]">{error}</p>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              className="funnies-button"
-              onClick={handleSaveCaption}
-              disabled={isSaving || isPlayerComplete}
-            >
-              {isSaving ? "Saving…" : actionLabel}
-            </button>
-          </div>
-        </section>
-
-        <aside className="funnies-status space-y-2 text-left">
-          <p className="funnies-subhead">Pressroom Bulletin</p>
-          <p>
-            {completedPlayers.length} of {playersCount || "?"} players have filed their copy.
+    <div className="page-frame space-y-6">
+      <section className="space-y-6">
+        <header className="space-y-2">
+          <p className="section-label">
+            Caption {currentIndex + 1} of {displayOrder.length}
           </p>
-          {isPlayerComplete && (
-            <p className="font-semibold text-[#c1121f]">
-              You are all set! Waiting for the rest of the newsroom…
-            </p>
+          <h1 className="page-title">Newsroom Caption Desk</h1>
+        </header>
+
+        <div className="funnies-image-frame">
+          <img
+            src={currentImageId}
+            alt="Comic strip panel"
+            className="w-full max-h-[420px] object-contain"
+          />
+        </div>
+
+        <div className="space-y-4">
+          <label className="field-label" htmlFor="funnies-caption">Write your punchline</label>
+          <textarea
+            value={currentCaption}
+            onChange={handleCaptionChange}
+            readOnly={isPlayerComplete}
+            rows={4}
+            id="funnies-caption"
+            className="input"
+            placeholder="Type something hilarious"
+          />
+          {error && (
+            <p className="text-sm text-danger" role="alert">{error}</p>
           )}
-        </aside>
-      </div>
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={handleSaveCaption}
+            disabled={isSaving || isPlayerComplete}
+          >
+            {isSaving ? "Saving…" : actionLabel}
+          </button>
+        </div>
+      </section>
+
+      <aside className="panel space-y-2">
+        <p className="section-label">Player progress</p>
+        <p>
+          {completedPlayers.length} of {playersCount || "?"} players finished.
+        </p>
+        {isPlayerComplete && (
+          <p className="font-semibold text-accent">
+            Your captions are in. Waiting for the other players…
+          </p>
+        )}
+      </aside>
     </div>
   );
 }

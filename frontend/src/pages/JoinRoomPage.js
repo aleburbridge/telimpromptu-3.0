@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { isRoomJoinable, isRoomPasswordCorrect, getRoomDataFromRoomId } from '../utils/room-utils.js';
 import { getPlayerDataFromPlayerId } from '../utils/player-utils.js';
 import axios from '../config/axios';
@@ -111,47 +111,49 @@ export default function JoinRoomPage() {
         }
     };
 
-    return !isJoinable ? (
-        <div className='grid grid-cols-1 justify-items-center mt-8'>
-            <img src='/error.png' alt='tv error' className='rounded-lg' />
-            <p className='mt-3 text-lg font-semibold text-white'>{roomName}</p>
-            <p className='text-sm text-white opacity-80'>{gameLabel} Game</p>
-            <p className='mt-2 text-white'>This room has started the game and is no longer joinable</p>
+    return (
+        <div className="page-frame page-frame--small space-y-6">
+            <Link to="/" className="text-link text-sm">← Back to games</Link>
+            <header className="space-y-2">
+                <p className="section-label">{gameLabel}</p>
+                <h1 className="page-title">{roomName ? `Join ${roomName}` : 'Join a room'}</h1>
+            </header>
+            {!isJoinable ? (
+                <p className="panel text-muted" role="status">
+                    {error || 'This game has started and the room is closed.'}
+                </p>
+            ) : (
+                <form className="panel space-y-6" onSubmit={handleSubmit}>
+                    <div className="form-fields">
+                        <label className="field">
+                            <span className="field-label">Your name</span>
+                            <input
+                                className="input"
+                                type="text"
+                                name="playerName"
+                                value={formData.playerName}
+                                onChange={handleChange}
+                                required
+                            />
+                        </label>
+                        <label className="field">
+                            <span className="field-label">Room password</span>
+                            <input
+                                className="input"
+                                type="password"
+                                name="password"
+                                value={formData.password}
+                                onChange={handleChange}
+                                required
+                            />
+                        </label>
+                    </div>
+                    {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+                    <button className="btn btn-primary w-full" type="submit" disabled={isJoining}>
+                        {isJoining ? 'Joining room…' : 'Join Room'}
+                    </button>
+                </form>
+            )}
         </div>
-    ) : (
-        <form className='container-inner w-11/12 sm:w-1/3 mx-auto mt-6 text-black' onSubmit={handleSubmit}>
-            <h3 className='mt-1 text-white'>Joining {roomName}</h3>
-            <p className='mt-1 text-sm text-white opacity-80'>{gameLabel} Game</p>
-            {error && <p className='text-red-500'>{error}</p>}
-            <div>
-                <input
-                    className='input w-full mt-1'
-                    type='text'
-                    name='playerName'
-                    value={formData.playerName}
-                    onChange={handleChange}
-                    placeholder='Your Name'
-                    required
-                />
-            </div>
-            <div>
-                <input
-                    className='input w-full mt-2'
-                    type='password'
-                    name='password'
-                    value={formData.password}
-                    onChange={handleChange}
-                    placeholder='Room Password'
-                    required
-                />
-            </div>
-            <button 
-                className='btn btn-accent btn-tall w-full mt-2' 
-                type='submit'
-                disabled={isJoining}
-            >
-                Join Room
-            </button>
-        </form>
     );
 }
