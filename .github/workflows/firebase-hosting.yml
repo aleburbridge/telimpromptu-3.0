@@ -1,0 +1,78 @@
+name: Deploy Firebase Hosting
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: firebase-hosting-live
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: frontend
+        env:
+          FIREBASE_WEB_CONFIG: ${{ vars.FIREBASE_WEB_CONFIG }}
+          # Keep existing Create React App lint warnings visible without failing the build.
+          CI: 'false'
+        run: |
+          if ! jq -e '
+            .projectId == "telimpromptu-backend" and
+            ([.apiKey, .authDomain, .storageBucket, .messagingSenderId, .appId] |
+              all(type == "string" and length > 0))
+          ' <<< "$FIREBASE_WEB_CONFIG" > /dev/null; then
+            echo '::error::Set FIREBASE_WEB_CONFIG to the production Firebase web app configuration.'
+            exit 1
+          fi
+
+          export REACT_APP_FIREBASE_API_KEY="$(jq -r .apiKey <<< "$FIREBASE_WEB_CONFIG")"
+          export REACT_APP_FIREBASE_AUTH_DOMAIN="$(jq -r .authDomain <<< "$FIREBASE_WEB_CONFIG")"
+          export REACT_APP_FIREBASE_PROJECT_ID="$(jq -r .projectId <<< "$FIREBASE_WEB_CONFIG")"
+          export REACT_APP_FIREBASE_STORAGE_BUCKET="$(jq -r .storageBucket <<< "$FIREBASE_WEB_CONFIG")"
+          export REACT_APP_FIREBASE_MESSAGING_SENDER_ID="$(jq -r .messagingSenderId <<< "$FIREBASE_WEB_CONFIG")"
+          export REACT_APP_FIREBASE_APP_ID="$(jq -r .appId <<< "$FIREBASE_WEB_CONFIG")"
+          npm run build
+
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools@15.38.1
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          project_id: telimpromptu-backend
+          workload_identity_provider: ${{ vars.FIREBASE_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: github-hosting-deploy@telimpromptu-backend.iam.gserviceaccount.com
+
+      - name: Deploy live site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$latest_sha" != "$GITHUB_SHA" ]]; then
+            echo 'Skipping deployment because a newer commit is on main.'
+            exit 0
+          fi
+          firebase deploy --only hosting --project telimpromptu-backend \
+            --config firebase.hosting.json --non-interactive --message "GitHub $GITHUB_SHA"
