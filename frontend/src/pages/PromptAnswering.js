@@ -1,218 +1,164 @@
-import React, { useEffect, useState, useCallback } from "react";
-import { onSnapshot, doc, updateDoc } from "firebase/firestore";
+import React, { useEffect, useState } from "react";
+import { doc, onSnapshot, query, updateDoc, where } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
-import { db } from "../config/firebase";
-import {
-  getAvailablePromptsForPlayer,
-  getRoomIdFromPlayerId,
-  getPlayerDataFromPlayerId,
-} from "../utils/player-utils";
-import { getRoomDataFromRoomId } from "../utils/room-utils";
+import { playerCollectionRef, roomsCollectionRef } from "../config/firebase";
 import PlayersAndRoles from "../components/PlayersAndRoles";
-import { replacePlaceholdersInPrompts } from "../utils/scripts-utils";
+import { getRoomIdFromPlayerId } from "../utils/player-utils";
+import { fillPromptPlaceholders, getSegments } from "../utils/scripts-utils";
 
 export default function PromptAnswering() {
-  const [prompts, setPrompts] = useState([]);
-  const [responses, setResponses] = useState({});
+  const [playerId] = useState(() => localStorage.getItem("playerId"));
   const [roomId, setRoomId] = useState("");
-  const [headline, setHeadline] = useState("");
-  const [playerId] = useState(localStorage.getItem("playerId"));
+  const [room, setRoom] = useState(null);
+  const [players, setPlayers] = useState(null);
+  const [segments, setSegments] = useState(null);
+  const [loadError, setLoadError] = useState("");
   const navigate = useNavigate();
-  const refreshShit = {};
 
   useEffect(() => {
-    const initializeRoom = async () => {
-      console.log('🔍 [PromptAnswering] Initializing room for playerId:', playerId);
-      const roomId = await getRoomIdFromPlayerId(playerId);
-      console.log('🔍 [PromptAnswering] Got roomId:', roomId);
-      setRoomId(roomId);
-      const roomData = await getRoomDataFromRoomId(roomId);
-      console.log('🔍 [PromptAnswering] Room data:', roomData);
-      setHeadline(roomData.headline);
-    };
-
-    initializeRoom();
+    let active = true;
+    async function loadRound() {
+      try {
+        const [id, catalog] = await Promise.all([
+          playerId && getRoomIdFromPlayerId(playerId),
+          getSegments(),
+        ]);
+        if (!id || !catalog.length) throw new Error("Room or script not found");
+        if (active) {
+          setRoomId(id);
+          setSegments(catalog);
+        }
+      } catch (error) {
+        console.error("Could not open the round:", error);
+        if (active) setLoadError("Could not load the round. Refresh to try again.");
+      }
+    }
+    loadRound();
+    return () => { active = false; };
   }, [playerId]);
 
-      useEffect(() => {
-    if (!roomId) {
-      console.log('🔍 [PromptAnswering] No roomId yet, waiting...', roomId);
-      return;
+  useEffect(() => {
+    if (!roomId) return;
+
+    function handleError(error) {
+      console.error("Could not listen to the round:", error);
+      setLoadError("Could not stay connected to the round. Refresh to try again.");
     }
 
-    console.log('🔍 [PromptAnswering] Setting up room listener for roomId:', roomId);
-
-    const roomDocRef = doc(db, "rooms", roomId);
-    let previousPromptIds = new Set();
-
-    // Load initial prompts immediately
-    const loadInitialPrompts = async () => {
-      try {
-        console.log('🔍 [PromptAnswering] Loading initial prompts');
-        const fetchedPrompts = await getAvailablePromptsForPlayer(playerId);
-        console.log('🔍 [PromptAnswering] Initial fetched prompts:', fetchedPrompts);
-
-        if (fetchedPrompts.length > 0) {
-          const prefilledPrompts = await replacePlaceholdersInPrompts(
-            fetchedPrompts,
-            roomId,
-          );
-          console.log('🔍 [PromptAnswering] Initial prefilled prompts:', prefilledPrompts);
-          setPrompts(prefilledPrompts);
-          previousPromptIds = new Set(prefilledPrompts.map((p) => p.id));
-        }
-      } catch (error) {
-        console.error('🔍 [PromptAnswering] Error loading initial prompts:', error);
-      }
-    };
-
-    loadInitialPrompts();
-
-        const unsubscribe = onSnapshot(
-      roomDocRef,
-      async (docSnapshot) => {
-        try {
-          if (docSnapshot.exists()) {
-            console.log('🔍 [PromptAnswering] Room snapshot updated');
-            const fetchedPrompts = await getAvailablePromptsForPlayer(playerId);
-            console.log('🔍 [PromptAnswering] Fetched prompts for player:', fetchedPrompts);
-            const prefilledPrompts = await replacePlaceholdersInPrompts(
-              fetchedPrompts,
-              roomId,
-            );
-            console.log('🔍 [PromptAnswering] Prefilled prompts:', prefilledPrompts);
-
-            const newPrompts = prefilledPrompts.filter(
-              (p) => !previousPromptIds.has(p.id),
-            );
-            console.log('🔍 [PromptAnswering] New prompts to add:', newPrompts);
-
-            if (newPrompts.length > 0) {
-              setPrompts((prevPrompts) => [...prevPrompts, ...newPrompts]);
-              previousPromptIds = new Set([
-                ...previousPromptIds,
-                ...newPrompts.map((p) => p.id),
-              ]);
-            }
-
-            const roomData = await getRoomDataFromRoomId(roomId);
-            const allPlayerDataPromises = roomData.players.map((playerId) =>
-              getPlayerDataFromPlayerId(playerId),
-            );
-            const allPlayerData = await Promise.all(allPlayerDataPromises);
-            console.log('🔍 [PromptAnswering] All player data:', allPlayerData);
-            const allPrompts = allPlayerData.flatMap((playerData) =>
-              playerData ? playerData.prompts : [],
-            );
-            console.log('🔍 [PromptAnswering] All prompts across players:', allPrompts);
-            const allPromptsAnswered = allPrompts.every(
-              (promptId) => roomData.responses && roomData.responses[promptId],
-            );
-            console.log('🔍 [PromptAnswering] All prompts answered?', allPromptsAnswered);
-
-            // TODO: this is a shitty cheat. We expect there to be at least 1 prompt, so if there's not, then
-            // do not navigate to the teleprompter just yet.
-            const isPromptsLoaded = allPrompts.length > 0;
-            console.log('🔍 [PromptAnswering] Are prompts loaded?', isPromptsLoaded);
-            if (allPromptsAnswered && isPromptsLoaded) {
-              console.log('🔍 [PromptAnswering] Navigating to teleprompter');
-              navigate("/teleprompter");
-            }
-          }
-        } catch (error) {
-          console.error('🔍 [PromptAnswering] Error in snapshot handler:', error);
-        }
+    const stopRoom = onSnapshot(
+      doc(roomsCollectionRef, roomId),
+      { includeMetadataChanges: true },
+      snapshot => {
+        if (snapshot.metadata.hasPendingWrites) return;
+        if (snapshot.exists()) setRoom(snapshot.data());
+        else if (!snapshot.metadata.fromCache) setLoadError("This room is no longer available.");
       },
-      (error) => {
-        console.error('🔍 [PromptAnswering] Firestore onSnapshot error:', error);
-
-        // Handle specific Firebase errors
-        if (error.code === 'unavailable') {
-          console.log('🔍 [PromptAnswering] Firestore temporarily unavailable, will retry automatically');
-        } else if (error.code === 'permission-denied') {
-          console.error('🔍 [PromptAnswering] Permission denied - check Firestore rules');
-        } else if (error.code === 'failed-precondition') {
-          console.error('🔍 [PromptAnswering] Firestore connection failed, may need to refresh');
-        } else {
-          console.error('🔍 [PromptAnswering] Unknown Firestore error:', error.code, error.message);
-        }
-      }
+      handleError,
     );
+    const stopPlayers = onSnapshot(
+      query(playerCollectionRef, where("roomId", "==", roomId)),
+      snapshot => setPlayers(snapshot.docs.map(player => ({ id: player.id, ...player.data() }))),
+      handleError,
+    );
+    return () => {
+      stopRoom();
+      stopPlayers();
+    };
+  }, [roomId]);
 
-    return () => unsubscribe();
-  }, [roomId, playerId, navigate]);
+  const selectedSegments = room?.segmentIds?.map(id => segments?.find(segment => segment.id === id));
+  const hasScript = Boolean(selectedSegments?.length && selectedSegments.every(Boolean));
+  const scriptPrompts = hasScript
+    ? selectedSegments.flatMap(segment => segment.prompts.flatMap(prompt => prompt.subPrompts ?? [prompt]))
+    : [];
+  const scriptPromptIds = new Set(scriptPrompts.map(prompt => prompt.id));
+  const answers = room?.responses || {};
+  const hasAnswer = id => typeof answers[id] === "string" && answers[id].trim() !== "";
+  const player = players?.find(player => player.id === playerId);
+  const assignedIds = new Set(player?.prompts ?? []);
+  const hasAssignments = players?.some(player => player.prompts?.length);
+  const pendingPrompts = [...new Map(scriptPrompts
+    .filter(prompt => assignedIds.has(prompt.id) && !hasAnswer(prompt.id))
+    .map(prompt => [prompt.id, prompt])).values()];
+  const availablePrompts = pendingPrompts.filter(prompt =>
+    [...prompt.description.matchAll(/\{!([\w-]+)\}/g)].every(([, id]) => hasAnswer(id)),
+  );
+  const readyToRead = scriptPromptIds.size > 0 && [...scriptPromptIds].every(hasAnswer);
 
-  const handleInputChange = useCallback((promptId, value) => {
-    setResponses((prev) => ({ ...prev, [promptId]: value }));
-  }, []);
+  useEffect(() => {
+    if (!loadError && readyToRead) navigate("/teleprompter");
+  }, [loadError, readyToRead, navigate]);
 
-    const handleSubmit = async (promptId, e) => {
-    e.preventDefault();
-    const roomId = await getRoomIdFromPlayerId(playerId);
-
-    if (roomId && responses[promptId]) {
-      try {
-        const roomDocRef = doc(db, "rooms", roomId);
-        await updateDoc(roomDocRef, {
-          [`responses.${promptId}`]: responses[promptId],
-        });
-
-        //remove answered prompt
-        setPrompts((prevPrompts) =>
-          prevPrompts.filter((prompt) => prompt.id !== promptId),
-        );
-      } catch (error) {
-        console.error("Error submitting response:", error);
-
-        // Handle specific network errors
-        if (error.code === 'unavailable' || error.message.includes('Failed to fetch')) {
-          alert('Network connection issue. Please check your internet connection and try again.');
-        } else {
-          alert('Error submitting response. Please try again.');
-        }
-      }
-    }
-  };
+  let status = loadError;
+  if (!status && selectedSegments?.length && !hasScript) {
+    status = "Could not find part of the script. Refresh to try again.";
+  }
+  if (!status && (!hasScript || !player || !hasAssignments)) {
+    status = "Getting your prompts ready…";
+  }
+  if (!status && availablePrompts.length === 0) {
+    status = pendingPrompts.length
+      ? "More prompts will appear after other answers come in."
+      : "Your answers are in. Waiting for the rest of the room…";
+  }
 
   return (
     <div className="page-frame space-y-6">
       <header className="space-y-2">
         <p className="section-label">The headline</p>
-        <h1 className="page-title">{headline || "Broadcast prompts"}</h1>
+        <h1 className="page-title">{room?.headline || "Broadcast prompts"}</h1>
       </header>
       <div className="grid gap-4">
-        {prompts.length === 0 ? (
-          <p className="panel text-muted" role="status">
-            Waiting for other players to submit answers…
-          </p>
+        {status ? (
+          <p className="panel text-muted" role="status">{status}</p>
         ) : (
-          prompts.map((prompt) => {
-            // cache the prompt ID so if the page refreshes we remember what it is and the contents
-            if (!refreshShit[prompt.id]) {
-              refreshShit[prompt.id] = (
-                <div className="panel space-y-4" key={prompt.id}>
-                  <label className="field">
-                    <span className="field-label">{prompt.description}</span>
-                    <textarea
-                      value={responses[prompt.id] || ""}
-                      onChange={(e) => handleInputChange(prompt.id, e.target.value)}
-                      className="input"
-                    />
-                  </label>
-                  <button
-                    className="btn btn-primary"
-                    onClick={(e) => handleSubmit(prompt.id, e)}
-                  >
-                    Submit
-                  </button>
-                </div>
-              );
-            }
-            return refreshShit[prompt.id];
-          })
+          fillPromptPlaceholders(availablePrompts, room, players).map(prompt => (
+            <PromptCard key={prompt.id} prompt={prompt} roomId={roomId} />
+          ))
         )}
       </div>
       <PlayersAndRoles roomId={roomId} />
     </div>
+  );
+}
+
+function PromptCard({ prompt, roomId }) {
+  const [draft, setDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const answer = draft.trim();
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!answer || saving) return;
+    setError("");
+    setSaving(true);
+    try {
+      await updateDoc(doc(roomsCollectionRef, roomId), {
+        [`responses.${prompt.id}`]: answer,
+      });
+    } catch (error) {
+      console.error("Could not submit answer:", error);
+      setError("Could not save your answer. Try again.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form className="panel space-y-4" onSubmit={submit}>
+      <label className="field">
+        <span className="field-label whitespace-pre-line">{prompt.description}</span>
+        <textarea
+          className="input"
+          value={draft}
+          onChange={event => setDraft(event.target.value)}
+          readOnly={saving}
+        />
+      </label>
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      <button type="submit" className="btn btn-primary" disabled={!answer || saving}>
+        {saving ? "Saving…" : "Submit answer"}
+      </button>
+    </form>
   );
 }

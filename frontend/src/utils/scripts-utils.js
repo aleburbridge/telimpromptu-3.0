@@ -1,4 +1,4 @@
-import { getPlayersInRoom, getRoomDataFromRoomId } from "./room-utils";
+import { getPlayersInRoom } from "./room-utils";
 import axios from "../config/axios";
 import { REGION, PROJECT_ID } from "../config/firebase";
 
@@ -203,42 +203,28 @@ export async function replaceSpeakerInPrompts(prompts, roomId) {
   return fillPromptSpeakers(prompts, await getPlayersInRoom(roomId));
 }
 
-export async function replacePlaceholdersInPrompts(prompts, roomId) {
-  try {
-    const roomData = await getRoomDataFromRoomId(roomId);
-    const players = await getPlayersInRoom(roomId);
-    return fillPromptPlaceholders(prompts, roomData, players);
-  } catch (error) {
-    console.error('Error pre-filling prompts:', error);
-    return prompts;
-  }
-}
-
 export function fillPromptPlaceholders(prompts, roomData, players) {
   const responses = roomData.responses || {};
   const namesMapping = {};
-  const lastNamesMapping = {};
   players.forEach(player => {
     namesMapping[player.role] = player.playerName;
-    lastNamesMapping[player.role] = player.lastName;
+    namesMapping[`${player.role}-lastname`] = player.lastName;
   });
 
   return prompts.map(prompt => {
-    let prefilledDescription = prompt.description || prompt.content;
-    const matches = prefilledDescription.match(/\{!(.*?)\}/g);
+    const text = prompt.description || prompt.content;
+    // One pass keeps literal tokens inside player-written text intact.
+    const prefilledDescription = text.replace(/\{([!@#])([\w-]+)\}([.!?])?/g, (match, kind, id, ending) => {
+      let replacement = namesMapping[id];
+      if (kind === '!') replacement = responses[id];
+      if (kind === '#') replacement = roomData[id === 'mother-of' ? 'motherOf' : id];
+      if (!replacement) return match;
+      if (!ending) return replacement;
 
-    if (matches) {
-      matches.forEach(match => {
-        const promptId = match.replace(/[{}!]/g, '');
-        prefilledDescription = prefilledDescription.replace(match, responses[promptId] || match);
-      });
-    }
-
-    prefilledDescription = prefilledDescription
-      .replace(/\{@(\w+)\}/g, (_, role) => namesMapping[role] || `{@${role}}`)
-      .replace(/\{@(\w+)-lastname\}/g, (_, role) => lastNamesMapping[role] || `{@${role}-lastname}`)
-      .replace(/\{#(\w+)\}/g, (_, variable) => roomData[variable] || `{#${variable}}`)
-      .replace(/\{#mother-of\}/g, roomData.motherOf || `{#mother-of}`);
+      const text = String(replacement).trimEnd();
+      if (ending !== '.' && /[^.]\.$/.test(text)) return text.slice(0, -1) + ending;
+      return /[.!?…][”"’')\]]*$/.test(text) ? text : text + ending;
+    });
 
     return { ...prompt, description: prefilledDescription, content: prefilledDescription };
   });

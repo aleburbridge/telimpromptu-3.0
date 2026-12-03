@@ -1,7 +1,7 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions";
+import { FieldValue } from "firebase-admin/firestore";
 import cors from "cors";
-import axios from "axios";
 import { segments } from "./segments";
 import {
   Segment,
@@ -15,9 +15,6 @@ import {
   FunniesState,
 } from "./types";
 import { roleToLastNameList } from "./role-to-lastname";
-
-const REGION = "us-central1";
-const PROJECT_ID = "telimpromptu-backend";
 
 admin.initializeApp();
 const firestore = admin.firestore();
@@ -174,13 +171,13 @@ export const savePlayerToDb = functions.https.onRequest((req, res) => {
           role: null,
           topicVote: null,
           prompts: [],
-          createdAt: admin.firestore.FieldValue.serverTimestamp(),
-          lastActive: admin.firestore.FieldValue.serverTimestamp(),
+          createdAt: FieldValue.serverTimestamp(),
+          lastActive: FieldValue.serverTimestamp(),
         });
 
         const roomDocRef = roomsCollectionRef.doc(roomId);
         await roomDocRef.update({
-          players: admin.firestore.FieldValue.arrayUnion(docRef.id),
+          players: FieldValue.arrayUnion(docRef.id),
         });
 
         return res.status(200).send({ success: true, playerId: docRef.id });
@@ -268,7 +265,7 @@ export const saveRoomToDb = functions.https.onRequest((req, res) => {
         players: [],
         rolesAssigned: false,
         segmentIds: null,
-        responses: [],
+        responses: {},
         headlineWriterId: null,
         headline: null,
         isJoinable: true,
@@ -291,30 +288,24 @@ export const saveRoomToDb = functions.https.onRequest((req, res) => {
   });
 });
 
+async function readRoomPlayers(roomId: string): Promise<Player[]> {
+  const snapshot = await playersCollectionRef.where("roomId", "==", roomId).get();
+  return snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }) as Player);
+}
+
 export const getPlayersInRoom = functions.https.onRequest((req, res) => {
   // returns list of player objects
   corsHandler(req, res, async () => {
     try {
       const { roomId } = req.query;
 
-      if (!roomId) {
+      if (typeof roomId !== "string" || !roomId) {
         return res
           .status(400)
           .send({ success: false, message: "roomId is required" });
       }
 
-      const roomPlayersQuery = playersCollectionRef.where(
-        "roomId",
-        "==",
-        roomId,
-      );
-      const querySnapshot = await roomPlayersQuery.get();
-      const players = querySnapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      }));
-
-      return res.status(200).send(players);
+      return res.status(200).send(await readRoomPlayers(roomId));
     } catch (error) {
       console.error(`Error getting players from room`, error);
       return res
@@ -345,39 +336,6 @@ export const getRoomData = functions.https.onRequest((req, res) => {
     }
   });
 });
-
-export const setScriptSegmentsInRoom = async (
-  roomId: string,
-  segments: string[],
-) => {
-  try {
-    const docRef = roomsCollectionRef.doc(roomId);
-    await docRef.update({ segmentIds: segments });
-    return { success: true };
-  } catch (error) {
-    console.error("Error adding value to map field: ", error);
-    return { success: false };
-  }
-};
-
-export async function getRolesInRoom(roomId: string) {
-  let roles = [];
-  try {
-    const response = await axios.get(
-      `https://${REGION}-${PROJECT_ID}.cloudfunctions.net/getPlayersInRoom`,
-      {
-        params: { roomId },
-      },
-    );
-    const players = response.data;
-    for (const player of players) {
-      roles.push(player.role);
-    }
-  } catch (error) {
-    console.error(`Error getting players from room ID ${roomId}:`, error);
-  }
-  return roles;
-}
 
 // ---------- GAME FUNCTIONS ---------------
 
@@ -543,8 +501,11 @@ async function setRoomTopic(roomId: string, topic: string): Promise<void> {
   try {
     console.log('🔍 [setRoomTopic] Setting topic', topic, 'for roomId:', roomId);
     const roomDocRef = roomsCollectionRef.doc(roomId);
-    await roomDocRef.update({ topic: topic });
-    console.log('🔍 [setRoomTopic] Successfully set topic:', topic);
+    await firestore.runTransaction(async (transaction) => {
+      const room = await transaction.get(roomDocRef);
+      if (room.data()?.topic) return;
+      transaction.update(roomDocRef, { topic, isJoinable: false });
+    });
   } catch (error) {
     console.error("🔍 [setRoomTopic] Error setting room topic:", error);
   }
@@ -589,87 +550,33 @@ export const onTopicAssigned = functions.firestore
     const beforeData = change.before.data();
     const afterData = change.after.data();
 
-    const topicChanged = beforeData.topic !== afterData.topic;
-    console.log('🔍 [onTopicAssigned] Topic changed?', topicChanged, 'from', beforeData.topic, 'to', afterData.topic);
-    if (!topicChanged) {
-      return null;
-    }
+    const topic = afterData.topic;
+    if (!topic || beforeData.topic === topic) return null;
 
     try {
-      console.log('🔍 [onTopicAssigned] Assigning headline writer');
+      const roomRef = roomsCollectionRef.doc(roomId);
+      const room = await roomRef.get();
+      if (!room.exists || room.data()?.segmentIds?.length) return null;
       await randomlyAssignHeadlineWriter(roomId);
-      
-      console.log('🔍 [onTopicAssigned] Assigning roles');
       await assignRoles(roomId);
 
-      const roomRef = roomsCollectionRef.doc(roomId);
-      await roomRef.update({ isAvailableToJoin: false });
-      await roomRef.update({ rolesAssigned: true }); // for navigating from topicvotepage to headlinepage
-
-      const roomDoc = await roomsCollectionRef.doc(roomId).get();
-      if (!roomDoc.exists) {
-        throw new Error(`Room with ID ${roomId} does not exist`);
+      const players = await readRoomPlayers(roomId);
+      const roles = players.flatMap((player) => player.role ? [player.role] : []);
+      if (!roles.length || roles.length !== players.length) {
+        throw new Error(`Roles are missing for room ID ${roomId}`);
       }
 
-      const roomData = roomDoc.data();
-      if (!roomData) {
-        throw new Error(`Room data is missing for room ID ${roomId}`);
-      }
-
-      const { topic } = roomData;
-      if (!topic) {
-        throw new Error(`Topic missing from room data for room ID ${roomId}`);
-      }
-
-      console.log('🔍 [onTopicAssigned] Getting roles for topic:', topic);
-      const roles = await getRolesInRoom(roomId);
-      console.log('🔍 [onTopicAssigned] Roles:', roles);
-      if (!roles || roles.length === 0) {
-        throw new Error(`Roles are missing or empty for room ID ${roomId}`);
-      }
-      if (roomData.segments) {
-        throw new Error(
-          "should not re-generate while segments have already been assigned.",
-        );
-      }
-
-      console.log('🔍 [onTopicAssigned] Building script');
-      const script = await buildScript(roomId, topic, roles);
-      console.log('🔍 [onTopicAssigned] Script built with', script.lines.length, 'lines and', script.prompts.length, 'prompts');
-
-      console.log('🔍 [onTopicAssigned] Getting players');
-      const response = await axios.get(
-        `https://${REGION}-${PROJECT_ID}.cloudfunctions.net/getPlayersInRoom`,
-        {
-          params: { roomId },
-        },
-      );
-
-      if (response.status !== 200) {
-        throw new Error(`Failed to get players from room ID ${roomId}`);
-      }
-
-      const players: Player[] = response.data;
-      console.log('🔍 [onTopicAssigned] Got players:', players.length);
-
-      console.log('🔍 [onTopicAssigned] Assigning prompts');
-      const assignedPrompts = assignPrompts(
-        script.lines,
-        script.prompts,
-        players,
-      );
-      console.log('🔍 [onTopicAssigned] Prompts assigned to', assignedPrompts.size, 'players');
-      
+      const segmentIds = generateListOfSegmentIds(topic, roles);
+      const script = aggregateScriptData(segmentIds);
+      const assignedPrompts = assignPrompts(script.lines, script.prompts, players);
+      const batch = firestore.batch();
       for (const [player, assignment] of assignedPrompts.entries()) {
-        const playerDocRef = playersCollectionRef.doc(player);
-        const promptIds = assignment
-          .map((a) => getPrompts(a))
-          .flat()
-          .map((p) => p.id);
-        console.log('🔍 [onTopicAssigned] Updating player', player, 'with', promptIds.length, 'prompts');
-        await playerDocRef.update({ prompts: promptIds });
+        const promptIds = assignment.flatMap(getPrompts).map((prompt) => prompt.id);
+        batch.update(playersCollectionRef.doc(player), { prompts: promptIds });
       }
-      console.log('🔍 [onTopicAssigned] Successfully completed prompt assignment');
+      // Open the headline page once the whole cast has its prompts.
+      batch.update(roomRef, { segmentIds, rolesAssigned: true });
+      await batch.commit();
     } catch (error) {
       console.error("🔍 [onTopicAssigned] Error in API calls: ", error);
     }
@@ -687,8 +594,14 @@ const assignRoles = async (roomId: string) => {
     const topic = roomData.topic as Topics;
     const specificRoles = topicToRolesMap.get(topic.toLowerCase()) || [];
     const anyRoles = topicToRolesMap.get(Topics.Any.toLowerCase()) || [];
-    const rolesSet = new Set([...specificRoles, ...anyRoles]);
-    const roles = Array.from(rolesSet);
+    const roles = [...new Set([...specificRoles, ...anyRoles])].filter((role) =>
+      segments.some((segment) =>
+        segment.tag === segmentTags.segment &&
+        segmentHasTopic(segment, topic) &&
+        segmentContainsOnlyTheseRoles(segment, ["host", "cohost", role]) &&
+        segment.lines.some((line) => line.speaker.toLowerCase() === role),
+      ),
+    );
 
     // Shuffle roles
     for (let i = roles.length - 1; i > 0; i--) {
@@ -796,7 +709,7 @@ function assignPrompts(
     let eligiblePlayerIds: string[] = [];
     for (const player of players) {
       // todo this should error or something
-      const playerRole = player.role ?? "";
+      const playerRole = player.role?.toLowerCase() ?? "";
       const playerId = player.id;
       const promptIds = prompts.map((p) => p.id!);
       const playerSpeaksPromptValue =
@@ -867,7 +780,6 @@ const segmentContainsOnlyTheseRoles = (segment: Segment, roles: string[]) => {
 
 function generateListOfSegmentIds(
   topic: string,
-  maxNumSegments: number,
   roles: string[],
 ) {
   console.log('🔍 [generateListOfSegmentIds] Building script for topic:', topic, 'with roles:', roles);
@@ -884,7 +796,7 @@ function generateListOfSegmentIds(
   out.push(chosenIntroSegment.id);
 
   // Get all available story segments
-  let availableStorySegments = segments.filter(
+  const availableStorySegments = segments.filter(
     (s) =>
       s.tag === segmentTags.segment &&
       segmentHasTopic(s, topic) &&
@@ -893,61 +805,29 @@ function generateListOfSegmentIds(
 
   console.log('🔍 [generateListOfSegmentIds] Available story segments:', availableStorySegments.length);
 
-  // Track which roles have been covered and which segments have been used
+  // Give each guest a story segment. Multiple versions of the same interview
+  // are alternatives, so a guest won't get reintroduced with a different premise.
   const rolesCovered = new Set(['host', 'cohost']); // Host and cohost always have lines
-  const usedSegmentIds: string[] = [];
-
-  // Get roles that need segments (excluding host/cohost)
-  const rolesNeedingSegments = roles.filter(role =>
-    !['host', 'cohost'].includes(role.toLowerCase())
-  );
-
-  console.log('🔍 [generateListOfSegmentIds] Roles needing segments:', rolesNeedingSegments);
-
-  // First pass: Ensure every role gets at least one segment
-  for (const role of rolesNeedingSegments) {
+  for (const role of roles.map(role => role.toLowerCase())) {
     if (rolesCovered.has(role)) continue;
 
-    // Find segments that include this role
-    const segmentsForRole = availableStorySegments.filter(segment => {
-      const segmentRoles = segment.lines.map(l => l.speaker.toLowerCase());
-      return segmentRoles.includes(role.toLowerCase()) && !usedSegmentIds.includes(segment.id);
-    });
+    const segmentsForRole = availableStorySegments.filter(segment =>
+      segment.lines.some(line => line.speaker.toLowerCase() === role),
+    );
 
     console.log('🔍 [generateListOfSegmentIds] Segments available for role', role + ':', segmentsForRole.length);
 
     if (segmentsForRole.length > 0) {
       const chosenSegment = getRandomElement(segmentsForRole);
       out.push(chosenSegment.id);
-      usedSegmentIds.push(chosenSegment.id);
 
-            // Mark all roles in this segment as covered
-      const segmentRoles = chosenSegment.lines.map((l: any) => l.speaker.toLowerCase());
+      const segmentRoles = chosenSegment.lines.map((line: ScriptLine) => line.speaker.toLowerCase());
       segmentRoles.forEach((segmentRole: string) => rolesCovered.add(segmentRole));
 
       console.log('🔍 [generateListOfSegmentIds] Added segment', chosenSegment.id, 'for role', role);
     } else {
       console.warn('🔍 [generateListOfSegmentIds] No segments found for role:', role);
     }
-  }
-
-  // Second pass: Fill remaining slots with random segments
-  let remainingSlots = Math.max(0, maxNumSegments - out.length + 1); // +1 because we'll subtract intro later
-
-  while (remainingSlots > 0 && availableStorySegments.length > 0) {
-    const unusedSegments = availableStorySegments.filter(
-      (s) => !usedSegmentIds.includes(s.id),
-    );
-
-    if (unusedSegments.length === 0) {
-      // If we've used all available segments, we can reuse them
-      break;
-    }
-
-    const chosenSegment = getRandomElement(unusedSegments);
-    out.push(chosenSegment.id);
-    usedSegmentIds.push(chosenSegment.id);
-    remainingSlots -= 1;
   }
 
   // Add closing segment
@@ -968,6 +848,7 @@ function generateListOfSegmentIds(
 
 function aggregateScriptData(segmentIds: string[]): Script {
   const script: Script = { lines: [], prompts: [] };
+  const seenPromptIds = new Set<string>();
   for (const segmentId of segmentIds) {
     const eligibleSegments = segments.filter(
       (s) => s.id.toLowerCase() === segmentId.toLowerCase(),
@@ -976,29 +857,16 @@ function aggregateScriptData(segmentIds: string[]): Script {
       throw new Error(`CAN'T BUILD THE SCRIPT, ${segmentId} does not exist`);
     }
     script.lines.push(...eligibleSegments[0].lines);
-    script.prompts.push(...eligibleSegments[0].prompts);
+    for (const prompt of eligibleSegments[0].prompts) {
+      // Recurring bits can share an answer across more than one segment.
+      if (prompt.id) {
+        if (seenPromptIds.has(prompt.id)) continue;
+        seenPromptIds.add(prompt.id);
+      }
+      script.prompts.push(prompt);
+    }
   }
   return script;
-}
-
-async function buildScript(
-  roomId: string,
-  topic: string,
-  roles: string[],
-): Promise<Script> {
-  try {
-    const scriptSegments = generateListOfSegmentIds(topic, roles.length, roles);
-    const setSegmentsResult = await setScriptSegmentsInRoom(
-      roomId,
-      scriptSegments,
-    );
-    if (!setSegmentsResult.success) {
-      throw new Error("Failed to set script segments");
-    }
-    return aggregateScriptData(scriptSegments);
-  } catch (error) {
-    throw new Error(`Error building script: ${error}`);
-  }
 }
 
 function mapSpeakersToPromptsReferenced(
@@ -1006,7 +874,7 @@ function mapSpeakersToPromptsReferenced(
 ): Record<string, Set<string>> {
   const speakerToReferencedVariables: Record<string, Set<string>> = {};
   for (const line of scriptLines) {
-    const lineSpeaker = line.speaker;
+    const lineSpeaker = line.speaker.toLowerCase();
     if (!(lineSpeaker in speakerToReferencedVariables)) {
       speakerToReferencedVariables[lineSpeaker] = new Set<string>();
     }

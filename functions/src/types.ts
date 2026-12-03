@@ -20,7 +20,7 @@ export interface RoomData {
     gameType: GameType;
     funnies?: FunniesState | null;
     segmentIds: string[] | null;
-    responses: any[];
+    responses: Record<string, string>;
     headlineWriterId: string | null;
     headline: string | null;
     isJoinable: boolean;

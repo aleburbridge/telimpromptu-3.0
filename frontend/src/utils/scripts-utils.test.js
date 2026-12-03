@@ -1,0 +1,44 @@
+import { fillPromptPlaceholders } from "./scripts-utils";
+
+jest.mock("../config/firebase", () => ({}));
+jest.mock("../config/axios", () => ({}));
+jest.mock("./room-utils", () => ({}));
+
+test("keeps one ending when a player supplies punctuation next to a scripted mark", () => {
+  const lines = [
+    { content: "{!reaction}! Hang on." },
+    { content: "{!question}?" },
+    { content: "Tonight's story: {#headline}." },
+    { content: "After all, {!statistic}." },
+    { content: "I heard {!quote}." },
+  ];
+  const room = {
+    headline: "Did someone move the stadium?",
+    responses: {
+      reaction: "Kachow!",
+      question: "Did the bench move.",
+      statistic: "that happened once before",
+      quote: "mom say “Hush!”",
+    },
+  };
+
+  expect(fillPromptPlaceholders(lines, room, []).map(line => line.content)).toEqual([
+    "Kachow! Hang on.",
+    "Did the bench move?",
+    "Tonight's story: Did someone move the stadium?",
+    "After all, that happened once before.",
+    "I heard mom say “Hush!”",
+  ]);
+});
+
+test("uses the same punctuation in follow-up prompts and leaves answer tokens intact", () => {
+  const prompts = [
+    { description: "The anchor asks “{!question}?”\n\nAnswer in one sentence." },
+    { description: "{!example} and {!example}. {!unanswered}?" },
+  ];
+  const room = { responses: { question: "Was it Tuesday?", example: "literal $& or {@host}" } };
+  expect(fillPromptPlaceholders(prompts, room, []).map(prompt => prompt.description)).toEqual([
+    "The anchor asks “Was it Tuesday?”\n\nAnswer in one sentence.",
+    "literal $& or {@host} and literal $& or {@host}. {!unanswered}?",
+  ]);
+});
