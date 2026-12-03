@@ -188,10 +188,9 @@ export function interpolateScriptLineContent(text, gameVariables, players, promp
   return outputText;
 }
 
-export async function replaceSpeakerInPrompts(prompts, roomId) {
-  const players = await getPlayersInRoom(roomId);
+export function fillPromptSpeakers(prompts, players) {
   const getPlayerNameByRole = (role) => {
-    const player = players.find(p => p.role.toLowerCase() === role.toLowerCase());
+    const player = players.find(p => p.role?.toLowerCase() === role.toLowerCase());
     return player ? `${player.playerName}` : role;
   };
 
@@ -199,52 +198,59 @@ export async function replaceSpeakerInPrompts(prompts, roomId) {
     return {...prompt, speaker: getPlayerNameByRole(prompt.speaker)}
   });
 }
-  
+
+export async function replaceSpeakerInPrompts(prompts, roomId) {
+  return fillPromptSpeakers(prompts, await getPlayersInRoom(roomId));
+}
 
 export async function replacePlaceholdersInPrompts(prompts, roomId) {
   try {
     const roomData = await getRoomDataFromRoomId(roomId);
-    const responses = roomData.responses || {};
     const players = await getPlayersInRoom(roomId);
-
-    const namesMapping = {};
-    const lastNamesMapping = {};
-    players.forEach(player => {
-      namesMapping[player.role] = player.playerName;
-      lastNamesMapping[player.role] = player.lastName;
-    });
-
-    return prompts.map(prompt => {
-      let prefilledDescription = prompt.description || prompt.content;
-      const matches = prefilledDescription.match(/\{!(.*?)\}/g);
-
-      if (matches) {
-        matches.forEach(match => {
-          const promptId = match.replace(/[{}!]/g, '');
-          prefilledDescription = prefilledDescription.replace(match, responses[promptId] || match);
-        });
-      }
-
-      prefilledDescription = prefilledDescription
-        .replace(/\{@(\w+)\}/g, (_, role) => namesMapping[role] || `{@${role}}`)
-        .replace(/\{@(\w+)-lastname\}/g, (_, role) => lastNamesMapping[role] || `{@${role}-lastname}`)
-        .replace(/\{#(\w+)\}/g, (_, variable) => roomData[variable] || `{#${variable}}`)
-        .replace(/\{#mother-of\}/g, roomData.motherOf || `{#mother-of}`);
-
-      return { ...prompt, description: prefilledDescription, content: prefilledDescription };
-    });
+    return fillPromptPlaceholders(prompts, roomData, players);
   } catch (error) {
     console.error('Error pre-filling prompts:', error);
     return prompts;
   }
 }
 
-export async function getSegmentData(segmentId) {
+export function fillPromptPlaceholders(prompts, roomData, players) {
+  const responses = roomData.responses || {};
+  const namesMapping = {};
+  const lastNamesMapping = {};
+  players.forEach(player => {
+    namesMapping[player.role] = player.playerName;
+    lastNamesMapping[player.role] = player.lastName;
+  });
+
+  return prompts.map(prompt => {
+    let prefilledDescription = prompt.description || prompt.content;
+    const matches = prefilledDescription.match(/\{!(.*?)\}/g);
+
+    if (matches) {
+      matches.forEach(match => {
+        const promptId = match.replace(/[{}!]/g, '');
+        prefilledDescription = prefilledDescription.replace(match, responses[promptId] || match);
+      });
+    }
+
+    prefilledDescription = prefilledDescription
+      .replace(/\{@(\w+)\}/g, (_, role) => namesMapping[role] || `{@${role}}`)
+      .replace(/\{@(\w+)-lastname\}/g, (_, role) => lastNamesMapping[role] || `{@${role}-lastname}`)
+      .replace(/\{#(\w+)\}/g, (_, variable) => roomData[variable] || `{#${variable}}`)
+      .replace(/\{#mother-of\}/g, roomData.motherOf || `{#mother-of}`);
+
+    return { ...prompt, description: prefilledDescription, content: prefilledDescription };
+  });
+}
+
+export async function getSegments() {
   const response = await axios.get(`https://${REGION}-${PROJECT_ID}.cloudfunctions.net/getSegments`);
-  let segments = []
-  if (response.data) {
-      segments = (response.data);
-  }
+  return response.data || [];
+}
+
+export async function getSegmentData(segmentId) {
+  const segments = await getSegments();
   const segment = segments.find(s => s.id === segmentId);
   if (!segment) {
       throw new Error(`Segment with ID ${segmentId} not found`);
