@@ -7,7 +7,7 @@ import { getPlayersInRoom, getRoomIdFromRoomName } from '../utils/room-utils';
 import { fillPromptPlaceholders, fillPromptSpeakers, getSegments } from '../utils/scripts-utils';
 import { layoutDialogue, READING_HEIGHT, READING_WIDTH, ROW_HEIGHT } from '../utils/teleprompter-layout';
 import {
-    getPlayback, getPlaybackPosition, MAX_SPEED, MIN_SPEED, synchronizeClock, updatePlayback,
+    getPlayback, getPlaybackEndDelay, getPlaybackPosition, MAX_SPEED, MIN_SPEED, synchronizeClock, updatePlayback,
 } from '../utils/teleprompter-playback';
 import './Teleprompter.css';
 
@@ -130,7 +130,40 @@ function RoomTeleprompter({ roomName }) {
     }, [hasSegments, room, scriptData]);
 
     const playback = getPlayback(room ?? {});
+    const { anchoredAt, paused, position, speed } = playback;
+    const end = layout?.end;
+    const completed = room?.teleprompterCompleted === true;
     const ready = Boolean(!loadError && layout?.turns.length && clockOffset !== null && connected);
+
+    useEffect(() => {
+        if (!ready || completed) return;
+        const playback = { anchoredAt, paused, position, speed };
+        const now = () => performance.now() + clockOffset;
+        let timeout;
+        let active = true;
+
+        async function finishWhenReady() {
+            const delay = getPlaybackEndDelay(playback, now(), end);
+            if (delay === null) return;
+            if (delay > 0) {
+                timeout = setTimeout(finishWhenReady, Math.ceil(delay));
+                return;
+            }
+
+            try {
+                await updatePlayback(db, roomRef, {}, now, end);
+            } catch (error) {
+                console.error('Could not mark teleprompter playback complete:', error);
+                if (active) timeout = setTimeout(finishWhenReady, 5000);
+            }
+        }
+
+        finishWhenReady();
+        return () => {
+            active = false;
+            clearTimeout(timeout);
+        };
+    }, [anchoredAt, clockOffset, completed, end, paused, position, ready, roomRef, speed]);
 
     async function changePlayback(change) {
         if (!ready || updating) return;

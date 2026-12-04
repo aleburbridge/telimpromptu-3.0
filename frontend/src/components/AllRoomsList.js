@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "../config/firebase";
-import { getGameOptionById, normalizeGameType } from "../constants/gameTypes";
+import { GAME_TYPES, getGameOptionById, normalizeGameType } from "../constants/gameTypes";
 
 export default function AllRoomsList({ selectedGameType }) {
   const navigate = useNavigate();
@@ -39,7 +39,8 @@ export default function AllRoomsList({ selectedGameType }) {
         })
         .filter(
           (room) =>
-            room.isJoinable !== false &&
+            !room.teleprompterCompleted &&
+            (room.isJoinable !== false || room.gameType === GAME_TYPES.BROADCAST) &&
             room.createdAtDate &&
             room.createdAtDate > oneHourAgo,
         )
@@ -64,21 +65,23 @@ export default function AllRoomsList({ selectedGameType }) {
           {isUnavailable
             ? "Room list is unavailable."
             : roomsList
-              ? "No rooms open to join."
-              : "Looking for open rooms…"}
+              ? "No active rooms."
+              : "Looking for active rooms…"}
         </p>
       )}
       {!!roomsList?.length && (
         <ul className="grid gap-2">
           {roomsList.map((room) => {
             const gameLabel = getGameOptionById(room.gameType)?.title || "Broadcast";
+            const isJoinable = room.isJoinable !== false;
+            const RoomRow = isJoinable ? "button" : "div";
             return (
               <li key={room.id}>
-                <button
-                  type="button"
+                <RoomRow
+                  type={isJoinable ? "button" : undefined}
                   className="room-row"
                   data-preferred={room.gameType === preferredGameType}
-                  onClick={handleRoomClick(room)}
+                  onClick={isJoinable ? handleRoomClick(room) : undefined}
                 >
                   <span className="min-w-0 break-words">
                     <span className="block font-semibold">
@@ -86,8 +89,12 @@ export default function AllRoomsList({ selectedGameType }) {
                     </span>
                     <span className="block text-sm text-muted">{gameLabel}</span>
                   </span>
-                  <span className="text-accent" aria-hidden="true">→</span>
-                </button>
+                  {isJoinable ? (
+                    <span className="text-accent" aria-hidden="true">→</span>
+                  ) : (
+                    <span className="text-sm text-muted">In progress</span>
+                  )}
+                </RoomRow>
               </li>
             );
           })}

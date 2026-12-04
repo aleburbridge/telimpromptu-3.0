@@ -21,6 +21,13 @@ export function getPlaybackPosition(playback, now, end) {
     return Math.max(0, Math.min(end, playback.position + distance));
 }
 
+export function getPlaybackEndDelay(playback, now, end) {
+    if (end > 0 && playback.position >= end) return 0;
+    if (playback.paused || playback.speed <= 0) return null;
+    const endsAt = playback.anchoredAt + (end - playback.position) * SPEED_UNIT_MS / playback.speed;
+    return Math.max(0, endsAt - now);
+}
+
 export function changePlayback(playback, change, now, end) {
     const speed = Math.max(MIN_SPEED, Math.min(MAX_SPEED, playback.speed + (change.speedStep ?? 0)));
     const paused = change.paused ?? playback.paused;
@@ -51,11 +58,21 @@ export function updatePlayback(db, roomRef, change, now, end) {
         const room = await transaction.get(roomRef);
         if (!room.exists()) throw new Error('The teleprompter room is no longer available.');
 
-        const current = getPlayback(room.data());
-        const next = changePlayback(current, change, now(), end);
-        if (next === current) return;
+        const roomData = room.data();
+        const current = getPlayback(roomData);
+        const timestamp = now();
+        const next = changePlayback(current, change, timestamp, end);
+        const updates = {};
 
-        const { speed, ...teleprompterPlayback } = next;
-        transaction.update(roomRef, { teleprompterSpeed: speed, teleprompterPlayback });
+        if (next !== current) {
+            const { speed, ...teleprompterPlayback } = next;
+            updates.teleprompterSpeed = speed;
+            updates.teleprompterPlayback = teleprompterPlayback;
+        }
+        if (!roomData.teleprompterCompleted && (getPlaybackEndDelay(current, timestamp, end) === 0
+            || getPlaybackEndDelay(next, timestamp, end) === 0)) {
+            updates.teleprompterCompleted = true;
+        }
+        if (Object.keys(updates).length) transaction.update(roomRef, updates);
     });
 }

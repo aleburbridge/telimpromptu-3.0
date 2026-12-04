@@ -284,7 +284,7 @@ textarea.input {
   border-inline-start: 3px solid var(--accent);
 }
 
-.room-row:hover {
+button.room-row:hover {
   border-color: var(--accent);
   background: var(--surface-hover);
 }

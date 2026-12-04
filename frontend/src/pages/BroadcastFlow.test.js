@@ -1,17 +1,21 @@
 import React from 'react';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { collection, deleteDoc, doc, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocFromServer, getDocs, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import AllRoomsList from '../components/AllRoomsList';
+import axios from '../config/axios';
 import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from '../utils/player-utils';
 import useTypingActivity from '../utils/use-typing-activity';
 import WaitingRoomPage from './WaitingRoomPage';
 import TopicVotePage from './TopicVotePage';
+import Teleprompter from './Teleprompter';
 
 jest.mock('../config/firebase', () => ({
+    db: 'db',
     playerCollectionRef: 'players',
     roomsCollectionRef: 'rooms',
 }));
-jest.mock('../config/axios', () => ({}));
+jest.mock('../config/axios', () => ({ get: jest.fn() }));
 jest.mock('../utils/player-utils', () => ({
     getRoomIdFromPlayerId: jest.fn(),
     subscribeToRoomPlayers: jest.fn(),
@@ -20,11 +24,15 @@ jest.mock('firebase/firestore', () => ({
     collection: jest.fn(),
     deleteDoc: jest.fn(),
     doc: jest.fn(),
+    getDocFromServer: jest.fn(),
+    getDocs: jest.fn(),
     onSnapshot: jest.fn(),
+    query: jest.fn(),
     runTransaction: jest.fn(),
     serverTimestamp: jest.fn(),
     setDoc: jest.fn(),
     updateDoc: jest.fn(),
+    where: jest.fn(),
 }));
 
 const players = [
@@ -57,7 +65,7 @@ beforeEach(() => {
     localStorage.setItem('playerId', 'alex');
     getRoomIdFromPlayerId.mockResolvedValue('test-room');
     collection.mockImplementation((ref, name) => `${ref}/${name}`);
-    doc.mockImplementation((ref, id) => `${ref}/${id}`);
+    doc.mockImplementation((ref, ...path) => [ref, ...path].join('/'));
     serverTimestamp.mockReturnValue('server timestamp');
     setDoc.mockResolvedValue();
     deleteDoc.mockResolvedValue();
@@ -130,6 +138,71 @@ test('shows each live vote alongside the players who have yet to vote', async ()
     expect(within(sam).getByText('Sam')).toBeTruthy();
     expect(within(sam).getByText('Hasn’t voted')).toBeTruthy();
     expect(sports.disabled).toBe(true);
+});
+
+test('keeps a started Broadcast in Active rooms until playback reaches the end', async () => {
+    jest.useFakeTimers();
+    const originalResizeObserver = global.ResizeObserver;
+    global.ResizeObserver = class {
+        observe() {}
+        disconnect() {}
+    };
+    try {
+        const roomId = 'test-room';
+        let broadcast = { ...room, createdAt: new Date(), segmentIds: ['news'] };
+        let publishList;
+        let publishPlayback;
+        const publish = () => {
+            const roomSnapshot = snapshot(broadcast, roomId);
+            publishPlayback?.(roomSnapshot);
+            publishList?.({ docs: [roomSnapshot] });
+        };
+        onSnapshot.mockImplementation((ref, options, onRoom) => {
+            if (ref === 'db/rooms') publishList = options;
+            else publishPlayback = onRoom;
+            publish();
+            return jest.fn();
+        });
+        getDocs.mockResolvedValue({ docs: [] });
+        getDocFromServer.mockResolvedValue(snapshot({ time: { toMillis: () => 10000 } }));
+        axios.get.mockResolvedValue({ data: [{ id: 'news', lines: [
+            { speaker: 'Alex', content: 'Welcome.' },
+            { speaker: 'Sam', content: 'Good night.' },
+        ] }] });
+        runTransaction.mockImplementation((db, update) => update({
+            get: () => snapshot(broadcast, roomId),
+            update: (ref, changes) => {
+                broadcast = { ...broadcast, ...changes };
+                publish();
+            },
+        }));
+
+        await act(async () => {
+            render(
+                <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+                    <AllRoomsList />
+                    <Teleprompter />
+                </MemoryRouter>,
+            );
+        });
+        const list = screen.getByRole('region', { name: 'Active rooms' });
+        expect(within(list).getByRole('button', { name: 'Pet Broadcast' })).toBeTruthy();
+        act(() => {
+            broadcast = { ...broadcast, isJoinable: false };
+            publish();
+        });
+        expect(within(list).getByText('In progress')).toBeTruthy();
+
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Play' })));
+        await act(async () => jest.advanceTimersByTime(1279));
+        expect(within(list).getByText('Pet')).toBeTruthy();
+        await act(async () => jest.advanceTimersByTime(1));
+        expect(broadcast.teleprompterCompleted).toBe(true);
+        expect(within(list).getByText('No active rooms.')).toBeTruthy();
+    } finally {
+        global.ResizeObserver = originalResizeObserver;
+        jest.useRealTimers();
+    }
 });
 
 test('reports typing once for a burst of keystrokes and expires idle activity for other players', () => {
