@@ -47,7 +47,7 @@ function App() {
           <Route path="/funnies-winners" element={<FunniesWinnersPage />} />
         </Routes>
       </main>
-      {!isTeleprompterPage && <Footer />}
+      {!isTeleprompterPage && <Footer showComicCredits={isFunniesPage} />}
     </div>
   );
 }

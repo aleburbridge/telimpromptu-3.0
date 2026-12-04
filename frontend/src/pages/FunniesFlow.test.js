@@ -1,0 +1,196 @@
+import React from "react";
+import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { arrayUnion, onSnapshot, runTransaction } from "firebase/firestore";
+import { getListOfPlayersFromRoomId, getRoomIdFromPlayerId } from "../utils/player-utils";
+import { buildVoteKey, encodeResponsesMap } from "../utils/funnies-utils";
+import FunniesCaptionPage from "./FunniesCaptionPage";
+import FunniesShowcasePage from "./FunniesShowcasePage";
+import FunniesWinnersPage from "./FunniesWinnersPage";
+
+jest.mock("../config/firebase", () => ({ IS_FIREBASE_CONFIGURED: true }));
+jest.mock("firebase/firestore", () => ({
+  arrayUnion: jest.fn(),
+  doc: jest.fn(),
+  onSnapshot: jest.fn(),
+  runTransaction: jest.fn(),
+  serverTimestamp: jest.fn(),
+}));
+jest.mock("../utils/player-utils", () => ({
+  getListOfPlayersFromRoomId: jest.fn(),
+  getRoomIdFromPlayerId: jest.fn(),
+}));
+
+const images = ["/comicstrips/1.png", "/comicstrips/2.png", "/comicstrips/3.png", "/comicstrips/4.png"];
+const players = [
+  { id: "alex", playerName: "Alex" },
+  { id: "bea", playerName: "Bea" },
+];
+const beaAnswers = Object.fromEntries(images.map((image, index) => [image, `Bea ${index + 1}`]));
+const alexAnswers = Object.fromEntries(images.map((image, index) => [image, `Alex ${index + 1}`]));
+
+let room;
+let listeners;
+function snapshot() {
+  const data = JSON.parse(JSON.stringify(room));
+  return { exists: () => true, data: () => data };
+}
+
+function renderPlayer(playerId, path) {
+  localStorage.setItem("playerId", playerId);
+  return render(
+    <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <Routes>
+        <Route path="/funnies-caption" element={<FunniesCaptionPage />} />
+        <Route path="/funnies-showcase" element={<FunniesShowcasePage />} />
+        <Route path="/funnies-winners" element={<FunniesWinnersPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+async function publishRoom() {
+  await act(async () => {
+    listeners.forEach((listener) => listener(snapshot()));
+  });
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  room = {
+    gameType: "funnies",
+    players: players.map(({ id }) => id),
+    funnies: {
+      images,
+      orders: { alex: images },
+      responses: encodeResponsesMap({ bea: beaAnswers }),
+      completedPlayers: ["bea"],
+      votes: {},
+    },
+  };
+  listeners = new Set();
+  arrayUnion.mockImplementation((value) => ({ append: value }));
+  getRoomIdFromPlayerId.mockResolvedValue("room");
+  getListOfPlayersFromRoomId.mockResolvedValue(players);
+  onSnapshot.mockImplementation((ref, listen) => {
+    listeners.add(listen);
+    listen(snapshot());
+    return () => listeners.delete(listen);
+  });
+  runTransaction.mockImplementation((db, execute) => execute({
+    get: async () => snapshot(),
+    update: (ref, changes) => {
+      Object.entries(changes).forEach(([path, value]) => {
+        const keys = path.split(".");
+        const field = keys.pop();
+        const parent = keys.reduce((node, key) => node[key], room);
+        parent[field] = value?.append ? [...new Set([...parent[field], value.append])] : value;
+      });
+    },
+  }));
+});
+
+afterEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+test("keeps drafts while revisiting comics and submits every caption together", async () => {
+  const firstView = renderPlayer("alex", "/funnies-caption");
+  const first = within(firstView.container);
+  const draft = await first.findByRole("textbox");
+  const submit = first.getByRole("button", { name: "Submit Answers" });
+  fireEvent.click(first.getByRole("button", { name: "Next Comic" }));
+  expect(first.getByText("Caption 2 of 4")).toBeTruthy();
+  fireEvent.change(draft, { target: { value: "Second draft" } });
+  fireEvent.click(first.getByRole("button", { name: "Previous Comic" }));
+  fireEvent.change(draft, { target: { value: "First draft" } });
+  fireEvent.click(first.getByRole("button", { name: "Next Comic" }));
+  expect(draft.value).toBe("Second draft");
+  expect(submit.disabled).toBe(true);
+  expect(room.funnies.responses.alex).toBeUndefined();
+
+  firstView.unmount();
+  const view = within(renderPlayer("alex", "/funnies-caption").container);
+  const textbox = await view.findByRole("textbox");
+  const next = view.getByRole("button", { name: "Next Comic" });
+  expect(textbox.value).toBe("First draft");
+  fireEvent.change(textbox, { target: { value: "  First revision  " } });
+  fireEvent.click(next);
+  expect(textbox.value).toBe("Second draft");
+  fireEvent.click(next);
+  fireEvent.change(textbox, { target: { value: "Third draft" } });
+  fireEvent.click(next);
+  fireEvent.change(textbox, { target: { value: "   " } });
+  const submitAnswers = view.getByRole("button", { name: "Submit Answers" });
+  expect(submitAnswers.disabled).toBe(true);
+  fireEvent.change(textbox, { target: { value: "Fourth draft" } });
+  expect(submitAnswers.disabled).toBe(false);
+  expect(room.funnies.completedPlayers).toEqual(["bea"]);
+
+  fireEvent.click(submitAnswers);
+  await waitFor(() => expect(room.funnies.completedPlayers).toEqual(["bea", "alex"]));
+  expect(arrayUnion).toHaveBeenCalledWith("alex");
+  expect(room.funnies.responses.alex).toEqual(encodeResponsesMap({
+    alex: {
+      [images[0]]: "First revision",
+      [images[1]]: "Second draft",
+      [images[2]]: "Third draft",
+      [images[3]]: "Fourth draft",
+    },
+  }).alex);
+  await publishRoom();
+  expect(await view.findByRole("heading", { name: "Funnies Showcase" })).toBeTruthy();
+});
+
+test("shares reveals and advancement across players, and ignores a stale second click", async () => {
+  room.funnies.responses = encodeResponsesMap({ alex: alexAnswers, bea: beaAnswers });
+  room.funnies.completedPlayers = ["alex", "bea"];
+
+  const alex = within(renderPlayer("alex", "/funnies-showcase").container);
+  await alex.findByText("Image 1 of 4");
+  const bea = within(renderPlayer("bea", "/funnies-showcase").container);
+  await bea.findByText("Image 1 of 4");
+
+  expect(bea.queryByText("“Bea 1”")).toBeNull();
+  fireEvent.click(alex.getByRole("button", { name: "Reveal Next Caption" }));
+  await waitFor(() => expect(room.funnies.presentation.revealedCount).toBe(2));
+  await publishRoom();
+  expect(bea.getByText("“Bea 1”")).toBeTruthy();
+
+  fireEvent.click(alex.getAllByRole("button", { name: "Vote" })[1]);
+  await waitFor(() => expect(room.funnies.votes[buildVoteKey(images[0], "alex")]).toBeTruthy());
+  await publishRoom();
+  expect(bea.getByText("1 of 2 players voted.")).toBeTruthy();
+  expect(bea.getByRole("button", { name: "Next Image" }).disabled).toBe(true);
+
+  fireEvent.click(bea.getAllByRole("button", { name: "Vote" })[0]);
+  await waitFor(() => expect(room.funnies.votes[buildVoteKey(images[0], "bea")]).toBeTruthy());
+  await publishRoom();
+  fireEvent.click(alex.getByRole("button", { name: "Next Image" }));
+  await waitFor(() => expect(room.funnies.presentation.imageIndex).toBe(1));
+  await act(async () => fireEvent.click(bea.getByRole("button", { name: "Next Image" })));
+  expect(room.funnies.presentation.imageIndex).toBe(1);
+  await publishRoom();
+  expect(alex.getByText("Image 2 of 4")).toBeTruthy();
+  expect(bea.getByText("Image 2 of 4")).toBeTruthy();
+  expect(bea.queryByText("“Bea 2”")).toBeNull();
+  expect(bea.getByText("0 of 2 players voted.")).toBeTruthy();
+
+  room.funnies.presentation = { imageIndex: 3, revealedCount: 2 };
+  // These are the votes already present when the last image is shown.
+  for (const { id } of players) {
+    room.funnies.votes[buildVoteKey(images[3], id)] = {
+      imageId: images[3],
+      captionOwnerId: "alex",
+      voterId: id,
+    };
+  }
+  await publishRoom();
+  expect(bea.getByRole("button", { name: "See Winners" }).disabled).toBe(false);
+  fireEvent.click(alex.getByRole("button", { name: "See Winners" }));
+  await waitFor(() => expect(room.funnies.presentation.imageIndex).toBe(4));
+  await publishRoom();
+  expect(await alex.findByRole("heading", { name: "The Winners" })).toBeTruthy();
+  expect(await bea.findByRole("heading", { name: "The Winners" })).toBeTruthy();
+});

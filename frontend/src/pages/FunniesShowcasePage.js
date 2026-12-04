@@ -1,395 +1,222 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { arrayUnion, doc, onSnapshot, updateDoc } from "firebase/firestore";
+import { doc, onSnapshot, runTransaction, serverTimestamp } from "firebase/firestore";
 import { db, IS_FIREBASE_CONFIGURED } from "../config/firebase";
 import {
   getListOfPlayersFromRoomId,
   getRoomIdFromPlayerId,
 } from "../utils/player-utils";
-import { normalizeGameType } from "../constants/gameTypes";
+import { GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
 import {
+  buildVoteKey,
   decodeResponsesMap,
-  encodeImageKey,
-  filterCaptionsByImages,
   sanitizeImageSet,
   tallyVotesByCaption,
 } from "../utils/funnies-utils";
 
-function groupResponsesByImage({ images, responses, playersMap }) {
-  if (!Array.isArray(images) || !responses) {
-    return [];
-  }
+function getRound(room) {
+  const funnies = room.funnies || {};
+  const images = sanitizeImageSet(funnies.images);
+  const presentation = funnies.presentation || {};
+  const imageIndex = Number.isInteger(presentation.imageIndex)
+    ? Math.min(Math.max(presentation.imageIndex, 0), images.length)
+    : 0;
+  const imageId = images[imageIndex];
+  const revealedCount = Number.isInteger(presentation.revealedCount)
+    ? Math.max(presentation.revealedCount, 1)
+    : 1;
+  const responses = decodeResponsesMap(funnies.responses);
+  const captions = Object.entries(responses)
+    .map(([playerId, entries]) => ({ playerId, caption: entries[imageId] }))
+    .filter(({ caption }) => typeof caption === "string" && caption.trim())
+    .sort((a, b) => a.playerId.localeCompare(b.playerId, "en"));
+  const playerIds = Array.isArray(room.players) ? [...new Set(room.players)] : [];
+  const votes = funnies.votes || {};
+  const voteCount = playerIds.filter((id) => votes[buildVoteKey(imageId, id)]).length;
 
-  return images.map((imageId) => {
-    const groupedResponses = Object.entries(responses || {})
-      .map(([playerId, playerResponses]) => {
-        if (!playerResponses || typeof playerResponses !== "object") {
-          return null;
-        }
-        const caption = playerResponses[imageId];
-        if (!caption || typeof caption !== "string") {
-          return null;
-        }
-        return {
-          playerId,
-          playerName: playersMap[playerId] || "Anonymous Player",
-          caption,
-        };
-      })
-      .filter(Boolean)
-      .sort((a, b) => a.playerName.localeCompare(b.playerName));
-
-    return {
-      imageId,
-      responses: groupedResponses,
-    };
-  });
+  return {
+    imageId,
+    imageIndex,
+    imageCount: images.length,
+    revealedCount,
+    captions,
+    playerIds,
+    votes,
+    voteCount,
+    canAdvance:
+      playerIds.length > 0 && voteCount === playerIds.length && revealedCount >= captions.length,
+    hasFinished: images.length > 0 && imageIndex === images.length,
+  };
 }
 
 export default function FunniesShowcasePage() {
   const navigate = useNavigate();
-  const playerIdRef = useRef(null);
-  const hasNavigatedToWinnersRef = useRef(false);
+  const [session, setSession] = useState(null);
+  const [room, setRoom] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [isUpdating, setIsUpdating] = useState(false);
 
-  const [roomId, setRoomId] = useState("");
-  const [playersMap, setPlayersMap] = useState({});
-  const [images, setImages] = useState([]);
-  const [responses, setResponses] = useState({});
-  const [votes, setVotes] = useState({});
-  const [roomPlayerIds, setRoomPlayerIds] = useState([]);
-  const [winnersReadyPlayers, setWinnersReadyPlayers] = useState([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [visibleResponseCount, setVisibleResponseCount] = useState(1);
-  const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSubmittingVote, setIsSubmittingVote] = useState(false);
-  const [isAcknowledgingWinners, setIsAcknowledgingWinners] = useState(false);
-  const [winnersError, setWinnersError] = useState("");
-
-  const showcaseGroups = useMemo(
-    () => groupResponsesByImage({ images, responses, playersMap }),
-    [images, responses, playersMap],
-  );
-
-  const currentGroup = showcaseGroups[currentIndex];
-  const currentResponses = currentGroup?.responses || [];
-  const voteTalliesByCaption = useMemo(
-    () => tallyVotesByCaption(votes),
-    [votes],
-  );
-  const currentImageTallies = currentGroup
-    ? voteTalliesByCaption[currentGroup.imageId] || {}
-    : {};
-
-  const currentUserVote = useMemo(() => {
-    if (!playerIdRef.current || !currentGroup) {
-      return null;
-    }
-    const encodedKey = encodeImageKey(currentGroup.imageId);
-    return votes?.[`${encodedKey}_${playerIdRef.current}`] || null;
-  }, [currentGroup, votes]);
-
-  const revealedResponses = useMemo(
-    () => currentResponses.slice(0, visibleResponseCount),
-    [currentResponses, visibleResponseCount],
-  );
-
-  const canRevealMore = visibleResponseCount < currentResponses.length;
-  const nextResponseToReveal = canRevealMore
-    ? currentResponses[visibleResponseCount]
-    : null;
-  const isFinalImage =
-    showcaseGroups.length > 0 && currentIndex === showcaseGroups.length - 1;
-  const areResponsesFullyRevealed =
-    currentResponses.length === 0 || !canRevealMore;
-  const shouldShowWinnersButton = isFinalImage && areResponsesFullyRevealed;
-  const totalPlayers =
-    roomPlayerIds.length > 0
-      ? roomPlayerIds.length
-      : Object.keys(playersMap).length;
-  const acknowledgedCount = winnersReadyPlayers.length;
-  const hasPlayerAcknowledged = playerIdRef.current
-    ? winnersReadyPlayers.includes(playerIdRef.current)
-    : false;
-  const remainingAcknowledgements = Math.max(
-    totalPlayers - acknowledgedCount,
-    0,
-  );
-  const isWaitingForOthers = hasPlayerAcknowledged && remainingAcknowledgements > 0;
-  const winnersButtonDisabled = isAcknowledgingWinners || hasPlayerAcknowledged;
-
-  const handleNavigateHome = useCallback(() => {
-    navigate("/");
-  }, [navigate]);
-
-  const handleRevealNext = useCallback(() => {
-    setVisibleResponseCount((count) =>
-      Math.min(count + 1, currentResponses.length),
-    );
-  }, [currentResponses.length]);
+  const { roomId, playerId, playersMap } = session || {};
+  const round = getRound(room || {});
+  const { imageId, imageIndex, imageCount, revealedCount, captions, votes } = round;
+  const currentUserVote = votes[buildVoteKey(imageId, playerId)];
+  const currentImageTallies = tallyVotesByCaption(votes)[imageId] || {};
+  const nextCaption = captions[revealedCount];
+  const isFinalImage = imageIndex + 1 === imageCount;
 
   useEffect(() => {
+    let active = true;
+
     const initialize = async () => {
-      const storedPlayerId = localStorage.getItem("playerId");
-      if (!storedPlayerId) {
-        handleNavigateHome();
+      if (!IS_FIREBASE_CONFIGURED) {
+        setLoadError("This environment is not configured to connect to Firebase.");
         return;
       }
-      playerIdRef.current = storedPlayerId;
+
+      const storedPlayerId = localStorage.getItem("playerId");
+      if (!storedPlayerId) {
+        navigate("/");
+        return;
+      }
 
       try {
-        const derivedRoomId = await getRoomIdFromPlayerId(storedPlayerId);
-        if (!derivedRoomId) {
-          handleNavigateHome();
+        const targetRoomId = await getRoomIdFromPlayerId(storedPlayerId);
+        if (!targetRoomId) {
+          if (active) navigate("/");
           return;
         }
 
-        setRoomId(derivedRoomId);
-        const players = await getListOfPlayersFromRoomId(derivedRoomId);
-        const map = players.reduce((accumulator, player) => {
-          accumulator[player.id] = player.playerName || "Player";
-          return accumulator;
-        }, {});
-        setPlayersMap(map);
+        const players = await getListOfPlayersFromRoomId(targetRoomId);
+        if (!active) return;
+        setSession({
+          roomId: targetRoomId,
+          playerId: storedPlayerId,
+          playersMap: Object.fromEntries(
+            players.map((player) => [player.id, player.playerName || "Player"]),
+          ),
+        });
       } catch (initializeError) {
+        if (!active) return;
         console.error("Unable to load funnies showcase", initializeError);
-        setError("We could not load this showcase. Please try again later.");
-      } finally {
-        setIsLoading(false);
+        setLoadError("We could not load this showcase. Please try again.");
       }
     };
 
     initialize();
-  }, [handleNavigateHome]);
+    return () => { active = false; };
+  }, [navigate]);
 
   useEffect(() => {
-    if (!roomId) {
-      return undefined;
-    }
+    if (!roomId) return undefined;
 
-    if (!IS_FIREBASE_CONFIGURED) {
-      console.error('Skipping realtime listener: Firebase not configured');
-      setError('This environment is not configured to connect to Firebase.');
-      return undefined;
-    }
-
-    const roomRef = doc(db, "rooms", roomId);
-    const unsubscribe = onSnapshot(
-      roomRef,
-      (snapshot) => {
+    return onSnapshot(doc(db, "rooms", roomId), (snapshot) => {
       if (!snapshot.exists()) {
-        setError("This room is no longer available.");
+        setLoadError("This room is no longer available.");
         return;
       }
 
-      const data = snapshot.data() || {};
-      const roomPlayers = Array.isArray(data.players)
-        ? data.players.filter((value) => typeof value === "string")
-        : [];
-      setRoomPlayerIds(roomPlayers);
-
-      const gameType = normalizeGameType(data.gameType);
-      if (gameType !== "funnies") {
-        handleNavigateHome();
+      const data = snapshot.data();
+      if (normalizeGameType(data.gameType) !== GAME_TYPES.FUNNIES) {
+        navigate("/", { replace: true });
         return;
       }
 
-      const funniesData = data.funnies || {};
-      const winnersReadyList = Array.isArray(funniesData.winnersReadyPlayers)
-        ? Array.from(
-            new Set(
-              funniesData.winnersReadyPlayers.filter(
-                (value) => typeof value === "string" && value.length > 0,
-              ),
-            ),
-          )
-        : [];
-      setWinnersReadyPlayers(winnersReadyList);
-      const imageListRaw = Array.isArray(funniesData.images)
-        ? funniesData.images
-        : [];
-
-      const normalizedImages = sanitizeImageSet(imageListRaw);
-
-      const responsesMap =
-        funniesData.responses && typeof funniesData.responses === "object"
-          ? funniesData.responses
-          : {};
-
-      const decodedResponses = decodeResponsesMap(responsesMap);
-      const filteredResponses = Object.entries(decodedResponses).reduce(
-        (accumulator, [playerId, playerResponses]) => {
-          accumulator[playerId] = filterCaptionsByImages(
-            playerResponses,
-            normalizedImages,
-          );
-          return accumulator;
-        },
-        {},
-      );
-
-      setImages(normalizedImages);
-      setResponses(filteredResponses);
-
-      const votesMap =
-        funniesData.votes && typeof funniesData.votes === "object"
-          ? funniesData.votes
-          : {};
-      setVotes(votesMap);
-
-      if (!normalizedImages.length) {
-        setError("We could not find any images for this showcase.");
+      const nextRound = getRound(data);
+      if (nextRound.hasFinished) {
+        navigate("/funnies-winners", { replace: true });
+        return;
       }
-      }, (snapshotError) => {
-        console.error('Realtime snapshot error for room', roomId, snapshotError);
-        setError('Network error while loading the room. Please check your connection.');
-      });
 
-    return () => unsubscribe();
-  }, [handleNavigateHome, roomId]);
+      setLoadError(nextRound.imageCount ? "" : "We could not find any images for this showcase.");
+      setRoom(data);
+    }, (snapshotError) => {
+      console.error("Failed to track funnies showcase", snapshotError);
+      setLoadError("We could not load the showcase. Please check your connection.");
+    });
+  }, [navigate, roomId]);
 
-  useEffect(() => {
-    setVisibleResponseCount(1);
-  }, [currentIndex, currentResponses.length]);
+  const updateRound = async (action, captionOwnerId) => {
+    if (!roomId || !imageId || isUpdating) return;
 
-  useEffect(() => {
-    const totalPlayersCount =
-      roomPlayerIds.length > 0
-        ? roomPlayerIds.length
-        : Object.keys(playersMap).length;
-
-    if (
-      totalPlayersCount > 0 &&
-      winnersReadyPlayers.length >= totalPlayersCount &&
-      !hasNavigatedToWinnersRef.current
-    ) {
-      hasNavigatedToWinnersRef.current = true;
-      navigate("/funnies-winners");
-    }
-  }, [navigate, playersMap, roomPlayerIds, winnersReadyPlayers]);
-
-  const goToPrevious = useCallback(() => {
-    setCurrentIndex((index) => Math.max(index - 1, 0));
-  }, []);
-
-  const goToNext = useCallback(() => {
-    setCurrentIndex((index) =>
-      Math.min(index + 1, Math.max(showcaseGroups.length - 1, 0)),
-    );
-  }, [showcaseGroups.length]);
-
-  const handleAcknowledgeWinners = useCallback(async () => {
-    const playerId = playerIdRef.current;
-    if (
-      !shouldShowWinnersButton ||
-      !roomId ||
-      !playerId ||
-      isAcknowledgingWinners ||
-      winnersReadyPlayers.includes(playerId)
-    ) {
-      return;
-    }
-
-    if (!IS_FIREBASE_CONFIGURED) {
-      setWinnersError(
-        "This environment isn't connected to the backend, so we can't show winners.",
-      );
-      return;
-    }
-
-    setIsAcknowledgingWinners(true);
-    setWinnersError("");
+    setIsUpdating(true);
+    setActionError("");
     try {
       const roomRef = doc(db, "rooms", roomId);
-      await updateDoc(roomRef, {
-        "funnies.winnersReadyPlayers": arrayUnion(playerId),
-        "funnies.updatedAt": Date.now(),
+      await runTransaction(db, async (transaction) => {
+        const snapshot = await transaction.get(roomRef);
+        if (!snapshot.exists()) throw new Error("Room not found");
+
+        const current = getRound(snapshot.data());
+        if (
+          current.imageIndex !== imageIndex ||
+          current.imageId !== imageId ||
+          !current.playerIds.includes(playerId)
+        ) {
+          return;
+        }
+
+        const updatedAt = serverTimestamp();
+
+        if (action === "vote") {
+          const selection = current.captions
+            .slice(0, current.revealedCount)
+            .find((caption) => caption.playerId === captionOwnerId);
+          if (!selection) return;
+
+          transaction.update(roomRef, {
+            [`funnies.votes.${buildVoteKey(imageId, playerId)}`]: {
+              imageId,
+              playerId: captionOwnerId,
+              voterId: playerId,
+              captionOwnerId,
+              captionText: selection.caption,
+              votedAt: updatedAt,
+            },
+            "funnies.updatedAt": updatedAt,
+          });
+          return;
+        }
+
+        if (action === "reveal") {
+          if (current.revealedCount !== revealedCount || current.revealedCount >= current.captions.length) {
+            return;
+          }
+          transaction.update(roomRef, {
+            "funnies.presentation": { imageIndex, revealedCount: revealedCount + 1 },
+            "funnies.updatedAt": updatedAt,
+          });
+          return;
+        }
+
+        if (current.canAdvance) {
+          transaction.update(roomRef, {
+            "funnies.presentation": { imageIndex: imageIndex + 1, revealedCount: 1 },
+            "funnies.updatedAt": updatedAt,
+          });
+        }
       });
-      setWinnersReadyPlayers((previous) =>
-        previous.includes(playerId) ? previous : [...previous, playerId],
-      );
-    } catch (ackError) {
-      console.error("Failed to record winners acknowledgement", ackError);
-      setWinnersError("We couldn't register your click. Please try again.");
+    } catch (updateError) {
+      console.error("Failed to update funnies showcase", updateError);
+      setActionError("We could not save that change. Please try again.");
     } finally {
-      setIsAcknowledgingWinners(false);
+      setIsUpdating(false);
     }
-  }, [
-    IS_FIREBASE_CONFIGURED,
-    isAcknowledgingWinners,
-    roomId,
-    shouldShowWinnersButton,
-    winnersReadyPlayers,
-  ]);
+  };
 
-  const resetIndexOnDataChange = useRef(showcaseGroups.length);
-  useEffect(() => {
-    if (resetIndexOnDataChange.current !== showcaseGroups.length) {
-      setCurrentIndex(0);
-      resetIndexOnDataChange.current = showcaseGroups.length;
-    }
-  }, [showcaseGroups.length]);
-
-  const handleVote = useCallback(
-    async (selectedResponse) => {
-      if (
-        !roomId ||
-        !playerIdRef.current ||
-        !currentGroup ||
-        !selectedResponse ||
-        isSubmittingVote
-      ) {
-        return;
-      }
-
-      if (!IS_FIREBASE_CONFIGURED) {
-        console.error('Cannot submit vote: Firebase not configured');
-        setError('Cannot submit vote: backend not configured.');
-        return;
-      }
-
-      const imageId = currentGroup.imageId;
-      const encodedImageKey = encodeImageKey(imageId);
-      const voteKey = `${encodedImageKey}_${playerIdRef.current}`;
-      const captionOwnerId = selectedResponse.playerId;
-
-      setIsSubmittingVote(true);
-      try {
-        const roomRef = doc(db, "rooms", roomId);
-        await updateDoc(roomRef, {
-          [`funnies.votes.${voteKey}`]: {
-            imageId,
-            playerId: captionOwnerId,
-            voterId: playerIdRef.current,
-            captionOwnerId,
-            captionText: selectedResponse.caption,
-            votedAt: Date.now(),
-          },
-          "funnies.updatedAt": Date.now(),
-        });
-      } catch (voteError) {
-        console.error("Failed to record vote", voteError);
-        setError("We could not save your vote. Please try again.");
-      } finally {
-        setIsSubmittingVote(false);
-      }
-    },
-    [currentGroup, isSubmittingVote, roomId],
-  );
-
-  if (error) {
+  if (loadError) {
     return (
       <div className="page-frame space-y-4">
         <h1 className="page-title">Funnies Showcase</h1>
-        <p className="text-danger" role="alert">{error}</p>
-        <button type="button" className="btn btn-secondary" onClick={handleNavigateHome}>
+        <p className="text-danger" role="alert">{loadError}</p>
+        <button type="button" className="btn btn-secondary" onClick={() => navigate("/")}>
           Back to Home
         </button>
       </div>
     );
   }
 
-  if (isLoading || !currentGroup) {
+  if (!imageId) {
     return (
       <div className="page-frame space-y-4">
         <h1 className="page-title">Funnies Showcase</h1>
@@ -402,38 +229,37 @@ export default function FunniesShowcasePage() {
     <div className="page-frame page-frame--wide space-y-6">
       <section className="space-y-6">
         <header className="space-y-2">
-          <p className="section-label">
-            Image {currentIndex + 1} of {showcaseGroups.length}
+          <p className="section-label" aria-live="polite">
+            Image {imageIndex + 1} of {imageCount}
           </p>
           <h1 className="page-title">Funnies Showcase</h1>
         </header>
 
         <div className="funnies-image-frame">
           <img
-            src={currentGroup.imageId}
+            src={imageId}
             alt="Comic strip panel"
             className="w-full max-h-[50vh] object-contain"
           />
         </div>
 
-        {revealedResponses.length ? (
+        {captions.length ? (
           <div className="space-y-3">
-            {revealedResponses.map((response) => {
+            {captions.slice(0, revealedCount).map((response) => {
               const voteCount = currentImageTallies[response.playerId] || 0;
-              const isUserVote =
-                currentUserVote?.captionOwnerId === response.playerId;
               return (
                 <article key={response.playerId} className="funnies-caption-card">
                   <p className="text-sm font-semibold text-muted break-words">
-                    {response.playerName}
+                    {playersMap[response.playerId] || "Anonymous Player"}
                   </p>
                   <p className="funnies-caption-text">&ldquo;{response.caption}&rdquo;</p>
                   <div className="funnies-caption-actions">
                     <button
                       type="button"
                       className="btn btn-secondary funnies-vote-button"
-                      aria-pressed={isUserVote}
-                      onClick={() => handleVote(response)}
+                      aria-pressed={currentUserVote?.captionOwnerId === response.playerId}
+                      onClick={() => updateRound("vote", response.playerId)}
+                      disabled={isUpdating}
                     >
                       Vote
                     </button>
@@ -444,19 +270,14 @@ export default function FunniesShowcasePage() {
                 </article>
               );
             })}
-            {canRevealMore && (
+            {nextCaption && (
               <button
                 type="button"
                 className="btn btn-secondary"
-                onClick={handleRevealNext}
+                onClick={() => updateRound("reveal")}
+                disabled={isUpdating}
               >
                 Reveal Next Caption
-                {nextResponseToReveal?.playerName ? (
-                  <>
-                    {' '}
-                    (<span className="italic">{nextResponseToReveal.playerName}</span>)
-                  </>
-                ) : null}
               </button>
             )}
           </div>
@@ -466,47 +287,21 @@ export default function FunniesShowcasePage() {
           </div>
         )}
 
-        {shouldShowWinnersButton && (
-          <div className="panel space-y-2">
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={handleAcknowledgeWinners}
-              disabled={winnersButtonDisabled}
-            >
-              {isWaitingForOthers ? "Waiting for other players…" : "See Winners"}
-            </button>
-            <p className="text-sm text-muted">
-              {acknowledgedCount}/{totalPlayers || "?"} players ready
-              {isWaitingForOthers && remainingAcknowledgements > 0
-                ? ` — waiting for ${remainingAcknowledgements} more`
-                : ""}
-            </p>
-            {winnersError ? (
-              <p className="text-sm text-danger" role="alert">{winnersError}</p>
-            ) : null}
-          </div>
-        )}
+        <div className="panel space-y-2">
+          <p className="text-sm text-muted" role="status">
+            {round.voteCount} of {round.playerIds.length} players voted.
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => updateRound("advance")}
+            disabled={isUpdating || !round.canAdvance}
+          >
+            {isFinalImage ? "See Winners" : "Next Image"}
+          </button>
+          {actionError && <p className="text-sm text-danger" role="alert">{actionError}</p>}
+        </div>
       </section>
-
-      <nav className="flex flex-wrap gap-3" aria-label="Showcase images">
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={goToPrevious}
-          disabled={currentIndex === 0}
-        >
-          Previous Image
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={goToNext}
-          disabled={currentIndex + 1 >= showcaseGroups.length}
-        >
-          Next Image
-        </button>
-      </nav>
     </div>
   );
 }

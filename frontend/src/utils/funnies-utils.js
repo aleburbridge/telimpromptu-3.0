@@ -198,7 +198,7 @@ export function calculateCompletionState({ images, responses, playerId }) {
 
 export function buildVoteKey(imageId, playerId) {
   const encodedImage = encodeImageKey(imageId);
-  return `${encodedImage}__${playerId}`;
+  return `${encodedImage}_${playerId}`;
 }
 
 export function tallyVotesPerImage(votesMap) {

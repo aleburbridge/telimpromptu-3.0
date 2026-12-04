@@ -17,6 +17,10 @@ export const FUNNIES_IMAGE_PATHS = [
   "/comicstrips/16.png",
   "/comicstrips/17.png",
   "/comicstrips/18.png",
+  "/comicstrips/cats-playing-poker.jpg",
+  "/comicstrips/cats-on-the-golf-course.jpg",
+  "/comicstrips/morning-routine.jpg",
+  "/comicstrips/accept-yourself.jpg",
 ];
 
 export const FUNNIES_ROUND_IMAGE_COUNT = 4;

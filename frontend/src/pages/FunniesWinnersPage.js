@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { doc, onSnapshot, updateDoc } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import { db, IS_FIREBASE_CONFIGURED } from "../config/firebase";
 import {
   decodeResponsesMap,
@@ -63,8 +63,6 @@ function selectWinningEntry(responses, tallies) {
 
 export default function FunniesWinnersPage() {
   const navigate = useNavigate();
-  const playerIdRef = useRef(null);
-  const hasClearedReadyListRef = useRef(false);
 
   const [roomId, setRoomId] = useState("");
   const [playersMap, setPlayersMap] = useState({});
@@ -93,8 +91,6 @@ export default function FunniesWinnersPage() {
         goHome();
         return;
       }
-      playerIdRef.current = storedPlayerId;
-
       setIsLoading(true);
       try {
         const derivedRoomId = await getRoomIdFromPlayerId(storedPlayerId);
@@ -169,26 +165,7 @@ export default function FunniesWinnersPage() {
     );
 
     return () => unsubscribe();
-  }, [IS_FIREBASE_CONFIGURED, roomId]);
-
-  useEffect(() => {
-    if (
-      !roomId ||
-      !IS_FIREBASE_CONFIGURED ||
-      hasClearedReadyListRef.current
-    ) {
-      return;
-    }
-
-    const roomRef = doc(db, "rooms", roomId);
-    updateDoc(roomRef, {
-      "funnies.winnersReadyPlayers": [],
-      "funnies.updatedAt": Date.now(),
-    }).catch((clearError) => {
-      console.error("Failed to reset winners readiness state", clearError);
-    });
-    hasClearedReadyListRef.current = true;
-  }, [IS_FIREBASE_CONFIGURED, roomId]);
+  }, [roomId]);
 
   const voteTallies = useMemo(() => tallyVotesByCaption(votes), [votes]);
 
@@ -216,7 +193,7 @@ export default function FunniesWinnersPage() {
   if (error) {
     return (
       <div className="page-frame space-y-4">
-        <h1 className="page-title">Winners Circle</h1>
+        <h1 className="page-title">The Winners</h1>
         <p className="text-danger" role="alert">{error}</p>
         <button type="button" className="btn btn-secondary" onClick={goHome}>
           Back to Home
@@ -228,7 +205,7 @@ export default function FunniesWinnersPage() {
   if (isLoading) {
     return (
       <div className="page-frame space-y-4">
-        <h1 className="page-title">Winners Circle</h1>
+        <h1 className="page-title">The Winners</h1>
         <p className="text-muted" role="status">Setting the stage…</p>
       </div>
     );
@@ -237,7 +214,7 @@ export default function FunniesWinnersPage() {
   return (
     <div className="page-frame page-frame--wide space-y-6">
       <section className="space-y-6">
-        <h1 className="page-title">The Winners Circle</h1>
+        <h1 className="page-title">The Winners</h1>
 
         <div className="funnies-winners-grid">
           {winningSlides.length ? (

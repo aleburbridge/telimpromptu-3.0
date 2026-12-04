@@ -15,6 +15,7 @@ import {
   normalizeGameType,
 } from "../constants/gameTypes";
 import {
+  buildVoteKey,
   encodeResponsesMap,
   selectRandomImages,
   shuffleArray,
@@ -120,6 +121,7 @@ export default function HomePage() {
 
       const orders = {};
       const responses = {};
+      const votes = {};
       const completedPlayers = [];
 
       playerResults.forEach((playerResult, index) => {
@@ -136,12 +138,28 @@ export default function HomePage() {
         }
       });
 
+      const samplePlayers = playerResults.slice(1);
+      samplePlayers.forEach(({ playerId }, index) => {
+        const captionOwnerId = samplePlayers[(index + 1) % samplePlayers.length].playerId;
+        images.forEach((imageId) => {
+          votes[buildVoteKey(imageId, playerId)] = {
+            imageId,
+            playerId: captionOwnerId,
+            voterId: playerId,
+            captionOwnerId,
+            captionText: responses[captionOwnerId][imageId],
+            votedAt: serverTimestamp(),
+          };
+        });
+      });
+
       const roomDocRef = doc(roomsCollectionRef, roomId);
       await updateDoc(roomDocRef, {
         gameType: GAME_TYPES.FUNNIES,
         "funnies.images": images,
         "funnies.orders": orders,
         "funnies.responses": encodeResponsesMap(responses),
+        "funnies.votes": votes,
         "funnies.completedPlayers": completedPlayers,
         "funnies.updatedAt": serverTimestamp(),
       });
