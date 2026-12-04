@@ -1,8 +1,8 @@
 export const READING_WIDTH = 720;
 export const READING_HEIGHT = 480;
-export const ROW_HEIGHT = 44;
-const START_PADDING = 110;
-const COLUMNS = 40;
+export const ROW_HEIGHT = 32;
+const START_PADDING = 80;
+const COLUMNS = 44;
 const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('en', { granularity: 'grapheme' }) : null;
 const wideCharacter = /[\u1100-\u11ff\u2329\u232a\u2e80-\ua4cf\uac00-\ud7af\uf900-\ufaff\uff01-\uff60\u{20000}-\u{3fffd}]|\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
 
@@ -41,16 +41,26 @@ function wrapParagraph(text, speakerLength) {
 }
 
 export function layoutDialogue(script) {
+    const dialogue = [];
+    for (const { speaker, content } of script) {
+        const label = speaker?.trim().replace(/\s+/g, ' ') ?? '';
+        const previous = dialogue[dialogue.length - 1];
+        if (label && previous?.speaker === label) {
+            previous.content += '\n' + content.trim();
+        } else {
+            dialogue.push({ speaker: label, content: content.trim() });
+        }
+    }
+
     let height = 0;
-    const turns = script.map(({ speaker, content }, index) => {
-        const label = speaker?.trim().replace(/\s+/g, ' ');
-        const prefix = label ? `${label}: ` : '';
-        const paragraphs = content.trim().split(/\r\n?|\n/).map(text => text.trim().replace(/\s+/g, ' '));
+    const turns = dialogue.map(({ speaker, content }, index) => {
+        const prefix = speaker ? `${speaker}: ` : '';
+        const paragraphs = content.split(/\r\n?|\n/).map(text => text.trim().replace(/\s+/g, ' '));
         const rows = paragraphs.flatMap((text, paragraph) => paragraph === 0
             ? wrapParagraph(prefix + text, getGraphemes(prefix).length)
             : wrapParagraph(text, 0));
         const spokenLength = getGraphemes(paragraphs.join(' ')).length;
-        const gap = index === script.length - 1 ? 0 : Math.round(ROW_HEIGHT * Math.max(1, Math.min(4, spokenLength / 20)));
+        const gap = index === dialogue.length - 1 ? 0 : Math.round(ROW_HEIGHT * Math.max(1, Math.min(4, spokenLength / 20)));
         height += rows.length * ROW_HEIGHT + gap;
         return { rows, gap };
     });

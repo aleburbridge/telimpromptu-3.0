@@ -50,14 +50,29 @@ describe('dialogue layout', () => {
 
     test('preserves hard breaks and wraps long words without separating emoji sequences', () => {
         const { turns } = layoutDialogue([
-            { speaker: 'Alex', content: 'Hello.\n\n' + 'a'.repeat(39) + '👩‍🚀' },
+            { speaker: 'Alex', content: 'Hello.\n\n' + 'a'.repeat(43) + '👩‍🚀' },
         ]);
 
         expect(turns[0].rows).toEqual([
             { speaker: 'Alex: ', content: 'Hello.' },
             { speaker: '', content: '' },
-            { speaker: '', content: 'a'.repeat(39) },
+            { speaker: '', content: 'a'.repeat(43) },
             { speaker: '', content: '👩‍🚀' },
+        ]);
+    });
+
+    test('prints one speaker label for consecutive lines and starts a new turn when the speaker changes', () => {
+        const { turns } = layoutDialogue([
+            { speaker: 'Alex', content: 'First line.' },
+            { speaker: ' Alex ', content: 'Second line.' },
+            { speaker: 'Sam', content: 'A reply.' },
+            { speaker: 'Alex', content: 'A new turn.' },
+        ]);
+
+        expect(turns.map(({ rows }) => rows)).toEqual([
+            [{ speaker: 'Alex: ', content: 'First line.' }, { speaker: '', content: 'Second line.' }],
+            [{ speaker: 'Sam: ', content: 'A reply.' }],
+            [{ speaker: 'Alex: ', content: 'A new turn.' }],
         ]);
     });
 });

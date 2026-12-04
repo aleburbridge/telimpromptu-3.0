@@ -1,96 +1,105 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { doc, updateDoc, query, where, onSnapshot } from 'firebase/firestore';
-import { playerCollectionRef, roomsCollectionRef } from '../config/firebase.js';
-import { getRoomIdFromPlayerId, isAllTopicVotesIn } from '../utils/player-utils.js';
+import { doc, updateDoc, onSnapshot } from 'firebase/firestore';
+import { playerCollectionRef, roomsCollectionRef } from '../config/firebase';
+import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from '../utils/player-utils';
+
+const TOPICS = ['Sports', 'Politics', 'Crime', 'Other'];
 
 export default function TopicVotePage() {
-    const [voteSubmitted, setVoteSubmitted] = useState(false);
-    const [isSettingUp, setIsSettingUp] = useState(false);
-    const [roomId, setRoomId] = useState("");
+    const playerId = localStorage.getItem('playerId');
+    const [roomId, setRoomId] = useState('');
+    const [players, setPlayers] = useState([]);
+    const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState('');
     const navigate = useNavigate();
+    const player = players.find(player => player.id === playerId);
+    const allVotesIn = players.length > 0 && players.every(player => player.topicVote);
 
     useEffect(() => {
-        const initializeVote = async () => {
-            const playerId = localStorage.getItem('playerId');
-            const fetchedRoomId = await getRoomIdFromPlayerId(playerId);
-            setRoomId(fetchedRoomId);
-        };
-        initializeVote();
-    }, []);
+        let active = true;
+        async function findRoom() {
+            const id = playerId && await getRoomIdFromPlayerId(playerId);
+            if (!active) return;
+            if (id) setRoomId(id);
+            else setError('Could not find your room.');
+        }
+        findRoom();
+        return () => { active = false; };
+    }, [playerId]);
 
     useEffect(() => {
         if (!roomId) return;
-
-        const q = query(playerCollectionRef, where("roomId", "==", roomId));
-        const unsubscribe = onSnapshot(q, async (querySnapshot) => {
-            const allVotesIn = await isAllTopicVotesIn(roomId);
-            if (allVotesIn) {
-                setIsSettingUp(true);
-
-                const roomDocRef = doc(roomsCollectionRef, roomId);
-                const unsubscribeRoom = onSnapshot(roomDocRef, (roomDoc) => {
-                    const roomData = roomDoc.data();
-                    if (roomData && roomData.rolesAssigned) {
-                        unsubscribeRoom();
-                        navigate('/headline');
-                    }
-                });
-
-                return () => unsubscribeRoom();
-            }
-        });
-
-        return () => unsubscribe();
+        function handleError(error) {
+            console.error('Could not listen to voting updates:', error);
+            setError('Could not stay connected to the room. Refresh to try again.');
+        }
+        const stopRoom = onSnapshot(doc(roomsCollectionRef, roomId), snapshot => {
+            if (snapshot.data()?.rolesAssigned) navigate('/headline', { replace: true });
+            else if (!snapshot.exists() && !snapshot.metadata.fromCache) setError('This room is no longer available.');
+        }, handleError);
+        const stopPlayers = subscribeToRoomPlayers(roomId, setPlayers, handleError);
+        return () => {
+            stopRoom();
+            stopPlayers();
+        };
     }, [roomId, navigate]);
 
-    const submitVote = async (vote) => {
-        const playerId = localStorage.getItem('playerId');
-        if (playerId) {
-            const playerDocRef = doc(playerCollectionRef, playerId);
-            try {
-                await updateDoc(playerDocRef, {
-                    topicVote: vote
-                });
-                setVoteSubmitted(true);
-            } catch (error) {
-                console.error('Error updating vote:', error);
-            }
-        } else {
-            console.error('No playerId found');
+    async function submitVote(vote) {
+        setError('');
+        setSubmitting(true);
+        try {
+            await updateDoc(doc(playerCollectionRef, playerId), { topicVote: vote });
+        } catch (error) {
+            console.error('Could not save vote:', error);
+            setError('Could not save your vote. Try again.');
+        } finally {
+            setSubmitting(false);
         }
-    };
+    }
 
-    return isSettingUp ?        
-    <div className="page-frame page-frame--small flex-center" role="status">
-        <p className='text-xl'>Setting things up</p>
-        <div className="lds-spinner">
-            <div></div><div></div><div></div><div></div><div></div>
-            <div></div><div></div><div></div><div></div><div></div>
-            <div></div><div></div>
-        </div>
-    </div> : (
+    return (
         <div className="page-frame page-frame--small space-y-6">
             <header className="space-y-2">
                 <h1 className="page-title">Vote on a story topic</h1>
-                {voteSubmitted ? (
+                {allVotesIn ? (
+                    <p className="text-muted" role="status">Setting things up…</p>
+                ) : player?.topicVote ? (
                     <p className="text-muted" role="status">Waiting for other players…</p>
                 ) : (
                     <p className="text-muted">Each vote gives its topic a better chance of being picked.</p>
                 )}
             </header>
             <div className="grid grid-cols-2 gap-3">
-                {['Sports', 'Politics', 'Crime', 'Other'].map(topic => (
-                    <button 
+                {TOPICS.map(topic => (
+                    <button
                         key={topic}
-                        className="btn btn-secondary"
-                        disabled={voteSubmitted}
+                        type="button"
+                        className="btn btn-secondary topic-vote-button"
+                        aria-pressed={player?.topicVote === topic}
+                        disabled={!player || submitting || Boolean(player.topicVote)}
                         onClick={() => submitVote(topic)}
                     >
                         {topic}
                     </button>
                 ))}
             </div>
+            {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+            <section className="panel space-y-3" aria-labelledby="player-votes">
+                <h2 id="player-votes" className="section-title">Player votes</h2>
+                <ul className="player-list">
+                    {players.map(player => (
+                        <li key={player.id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
+                            <span className="min-w-0 break-words font-medium">
+                                {player.playerName || 'Unnamed Player'}{player.id === playerId ? ' (you)' : ''}
+                            </span>
+                            <span className={player.topicVote ? 'text-sm text-accent' : 'text-sm text-muted'}>
+                                {player.topicVote || 'Hasn’t voted'}
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            </section>
         </div>
     );
 }

@@ -1,154 +1,151 @@
 import React, { useState, useEffect } from "react";
-import { playerCollectionRef } from "../config/firebase.js";
-import { doc, query, where, onSnapshot, updateDoc } from "firebase/firestore";
+import { playerCollectionRef, roomsCollectionRef } from "../config/firebase";
+import { doc, onSnapshot, updateDoc } from "firebase/firestore";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { getRoomIdFromPlayerId } from "../utils/player-utils.js";
-import { getRoomDataFromRoomId } from "../utils/room-utils.js";
-import {
-  DEFAULT_GAME_TYPE,
-  GAME_TYPES,
-  getGameOptionById,
-  normalizeGameType,
-} from "../constants/gameTypes";
+import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
+import { canStartRoom, MIN_PLAYERS, startRoom } from "../utils/room-utils";
+import { GAME_TYPES, getGameOptionById, normalizeGameType } from "../constants/gameTypes";
 
 export default function WaitingRoomPage() {
   const navigate = useNavigate();
   const { state } = useLocation();
   const playerId = localStorage.getItem("playerId");
   const createdRoom = state?.playerId === playerId ? state : null;
-  const [roomName, setRoomName] = useState(createdRoom?.roomName ?? "");
-  const [gameType, setGameType] = useState(() => {
-    if (typeof window === "undefined") {
-      return null;
-    }
-    const stored = window.localStorage.getItem("gameType");
-    return stored ? normalizeGameType(stored) : null;
-  });
   const [roomId, setRoomId] = useState(createdRoom?.roomId ?? "");
-  const [readyToStart, setReadyToStart] = useState(false);
-  const [playerClickedStart, setPlayerClickedStart] = useState(false);
-  const [playersList, setPlayersList] = useState([]);
-
-  const fallbackGameOption = getGameOptionById(DEFAULT_GAME_TYPE);
-  const normalizedGameType = gameType
-    ? normalizeGameType(gameType)
-    : null;
-
-  const activeGameOption = normalizedGameType
-    ? getGameOptionById(normalizedGameType)
-    : null;
-  const gameLabel = activeGameOption
-    ? activeGameOption.title
-    : fallbackGameOption?.title || "Broadcast";
+  const [room, setRoom] = useState(null);
+  const [players, setPlayers] = useState([]);
+  const [savingReady, setSavingReady] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState("");
+  const gameType = normalizeGameType(room ? room.gameType : localStorage.getItem("gameType"));
+  const playersNeeded = MIN_PLAYERS - players.length;
 
   useEffect(() => {
-    if (typeof window !== "undefined" && normalizedGameType) {
-      window.localStorage.setItem("gameType", normalizedGameType);
+    if (roomId) return;
+    let active = true;
+    async function findRoom() {
+      const id = playerId && await getRoomIdFromPlayerId(playerId);
+      if (!active) return;
+      if (id) setRoomId(id);
+      else setError("Could not find your room.");
     }
-  }, [normalizedGameType]);
-
-  useEffect(() => {
-    if (createdRoom || !playerId) return;
-    const initializeRoom = async () => {
-      const fetchedRoomId = await getRoomIdFromPlayerId(playerId);
-      if (fetchedRoomId) {
-        setRoomId(fetchedRoomId);
-        try {
-          const roomData = await getRoomDataFromRoomId(fetchedRoomId);
-          if (roomData) {
-            setRoomName(roomData.roomName || "");
-            const resolvedGameType = normalizeGameType(roomData.gameType);
-            setGameType((previous) => resolvedGameType || previous || DEFAULT_GAME_TYPE);
-          } else {
-            setGameType((previous) => previous || DEFAULT_GAME_TYPE);
-          }
-        } catch (error) {
-          console.error("Error fetching room data:", error);
-        }
-      }
-    };
-    initializeRoom();
-  }, [createdRoom, playerId]);
+    findRoom();
+    return () => { active = false; };
+  }, [roomId, playerId]);
 
   useEffect(() => {
     if (!roomId) return;
+    function handleError(error) {
+      console.error("Could not listen to the waiting room:", error);
+      setError("Could not stay connected to the room. Refresh to try again.");
+    }
+    const stopRoom = onSnapshot(
+      doc(roomsCollectionRef, roomId),
+      { includeMetadataChanges: true },
+      snapshot => {
+        if (snapshot.metadata.hasPendingWrites) return;
+        if (snapshot.exists()) setRoom(snapshot.data());
+        else if (!snapshot.metadata.fromCache) setError("This room is no longer available.");
+      },
+      handleError,
+    );
+    const stopPlayers = subscribeToRoomPlayers(roomId, setPlayers, handleError);
+    return () => {
+      stopRoom();
+      stopPlayers();
+    };
+  }, [roomId]);
 
-    const q = query(playerCollectionRef, where("roomId", "==", roomId));
-    const unsubscribe = onSnapshot(q, async (querySnapshot) => {
-      const players = [];
-      let allReady = true;
-      querySnapshot.forEach((doc) => {
-        const player = doc.data();
-        player.docId = doc.id;
-        players.push(player);
-        if (!player.isReady) {
-          allReady = false;
-        }
-      });
-      setPlayersList(players);
-      setReadyToStart(players.length > 2);
+  useEffect(() => {
+    if (!room) return;
+    localStorage.setItem("gameType", gameType);
+    if (room.isJoinable === false) {
+      navigate(gameType === GAME_TYPES.FUNNIES ? "/funnies-caption" : "/topic-vote", { replace: true });
+    }
+  }, [room, gameType, navigate]);
 
-      if (players.length > 2 && allReady) {
-        if (!normalizedGameType) {
-          return;
-        }
+  async function handleReady(event) {
+    const isReady = event.target.checked;
+    setSavingReady(true);
+    setError("");
+    try {
+      await updateDoc(doc(playerCollectionRef, playerId), { isReady });
+    } catch (error) {
+      console.error("Could not update readiness:", error);
+      setError("Could not update your readiness. Try again.");
+    } finally {
+      setSavingReady(false);
+    }
+  }
 
-        if (normalizedGameType === GAME_TYPES.FUNNIES) {
-          navigate("/funnies-caption");
-        } else {
-          navigate("/topic-vote");
-        }
+  async function handleStart() {
+    setStarting(true);
+    setError("");
+    try {
+      if (!await startRoom(roomId, playerId, players)) {
+        setError("Wait until everyone is ready, then try again.");
       }
-    });
-
-    return () => unsubscribe();
-  }, [roomId, navigate, normalizedGameType]);
-
-  const handleClick = async () => {
-    const playerDocRef = doc(playerCollectionRef, playerId);
-    setPlayerClickedStart(true);
-    await updateDoc(playerDocRef, {
-      isReady: true,
-    });
-  };
+    } catch (error) {
+      console.error("Could not start the game:", error);
+      setError("Could not start the game. Try again.");
+    } finally {
+      setStarting(false);
+    }
+  }
 
   return (
     <div className="page-frame page-frame--small space-y-6">
       <header className="space-y-2">
-        <p className="section-label">{gameLabel}</p>
+        <p className="section-label">{getGameOptionById(gameType).title}</p>
         <h1 className="page-title">Waiting room</h1>
-        <p className="text-muted break-words">{roomName}</p>
       </header>
-      <section className="panel space-y-3" aria-labelledby="waiting-players">
-        <h2 id="waiting-players" className="section-title">Players</h2>
+      <section className="panel space-y-3" aria-labelledby="waiting-room-name">
+        <h2 id="waiting-room-name" className="section-title break-words">
+          {room?.roomName || createdRoom?.roomName || "Players"}
+        </h2>
         <ul className="player-list">
-          {playersList.map((player) => (
-            <li key={player.docId} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
-              <span className="min-w-0 break-words font-medium">
-                {player.playerName || "Unnamed Player"}
-                {player.docId === playerId ? " (you)" : ""}
-              </span>
-              {readyToStart && (
-                <span className={player.isReady ? "text-sm text-accent" : "text-sm text-muted"}>
-                  {player.isReady ? "Ready" : "Waiting"}
-                </span>
-              )}
-            </li>
-          ))}
+          {players.map(player => {
+            const name = player.playerName || "Unnamed Player";
+            return (
+              <li key={player.id} className="flex flex-wrap items-center justify-between gap-x-3 py-2">
+                {player.id === playerId ? (
+                  <label className="flex flex-wrap items-center gap-x-2">
+                    <span className="min-w-0 break-words font-medium">{name} (you)</span>
+                    <input
+                      type="checkbox"
+                      className="readiness-check"
+                      aria-label="I'm ready"
+                      checked={player.isReady === true}
+                      disabled={savingReady || starting || room?.isJoinable === false}
+                      onChange={handleReady}
+                    />
+                    <span className="text-sm text-muted">Ready</span>
+                  </label>
+                ) : (
+                  <>
+                    <span className="min-w-0 break-words font-medium">{name}</span>
+                    <span className={player.isReady ? "text-sm text-accent" : "text-sm text-muted"}>
+                      {player.isReady ? "Ready" : "Waiting"}
+                    </span>
+                  </>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </section>
       <div className="grid gap-3">
-        {readyToStart && (
-          <p className="text-sm text-muted">Once the game starts, the room closes to new players.</p>
+        {players.length > 0 && playersNeeded > 0 && (
+          <p className="text-sm text-muted">Need {playersNeeded} more to start</p>
         )}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <button
+          type="button"
           className="btn btn-primary"
-          disabled={playerClickedStart || !readyToStart}
-          onClick={handleClick}
+          disabled={!room || room.isJoinable === false || savingReady || starting || !canStartRoom(players, playerId)}
+          onClick={handleStart}
         >
-          {readyToStart
-            ? "Ready to Start"
-            : `Need ${3 - playersList.length} more to start`}
+          {starting ? "Starting…" : "Start Game"}
         </button>
       </div>
       <Link to="/" className="text-link text-sm">← Leave Room</Link>

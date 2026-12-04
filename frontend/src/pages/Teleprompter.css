@@ -30,14 +30,14 @@
   transform: translate(-50%, -50%) scale(var(--reading-scale, 0));
   overflow: hidden;
   overflow: clip;
-  font: 26px monospace;
+  font: 22px monospace;
   text-align: start;
   -webkit-text-size-adjust: none;
   text-size-adjust: none;
 }
 
 .teleprompter-track {
-  padding-inline: 24px;
+  padding-inline: 64px;
   line-height: var(--teleprompter-row-height);
   will-change: transform;
 }

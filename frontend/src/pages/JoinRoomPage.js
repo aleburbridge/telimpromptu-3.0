@@ -106,7 +106,7 @@ export default function JoinRoomPage() {
                 setIsJoining(false);
             }
         } catch (error) {
-            setError('Failed saving player to database');
+            setError(error.response?.data?.message || 'Failed saving player to database');
             setIsJoining(false);
         }
     };

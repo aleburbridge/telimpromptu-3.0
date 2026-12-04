@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { doc, onSnapshot, query, where } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
-import { playerCollectionRef, roomsCollectionRef } from "../config/firebase";
+import { roomsCollectionRef } from "../config/firebase";
 import PlayersAndRoles from "../components/PlayersAndRoles";
-import { getRoomIdFromPlayerId } from "../utils/player-utils";
+import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
 import { fillPromptPlaceholders, getPromptOwners, getSegments, hasPromptAnswer, savePromptAnswer } from "../utils/scripts-utils";
+import useTypingActivity from "../utils/use-typing-activity";
 
 export default function PromptAnswering() {
   const [playerId] = useState(() => localStorage.getItem("playerId"));
@@ -14,6 +15,7 @@ export default function PromptAnswering() {
   const [segments, setSegments] = useState(null);
   const [loadError, setLoadError] = useState("");
   const navigate = useNavigate();
+  const { typingPlayers, markTyping, stopTyping } = useTypingActivity(roomId, playerId);
 
   useEffect(() => {
     let active = true;
@@ -55,11 +57,7 @@ export default function PromptAnswering() {
       },
       handleError,
     );
-    const stopPlayers = onSnapshot(
-      query(playerCollectionRef, where("roomId", "==", roomId)),
-      snapshot => setPlayers(snapshot.docs.map(player => ({ id: player.id, ...player.data() }))),
-      handleError,
-    );
+    const stopPlayers = subscribeToRoomPlayers(roomId, setPlayers, handleError);
     return () => {
       stopRoom();
       stopPlayers();
@@ -110,16 +108,16 @@ export default function PromptAnswering() {
           <p className="panel text-muted" role="status">{status}</p>
         ) : (
           fillPromptPlaceholders(availablePrompts, room, players).map(prompt => (
-            <PromptCard key={prompt.id} prompt={prompt} roomId={roomId} />
+            <PromptCard key={prompt.id} prompt={prompt} roomId={roomId} markTyping={markTyping} stopTyping={stopTyping} />
           ))
         )}
       </div>
-      <PlayersAndRoles roomId={roomId} />
+      <PlayersAndRoles players={players} typingPlayers={typingPlayers} />
     </div>
   );
 }
 
-function PromptCard({ prompt, roomId }) {
+function PromptCard({ prompt, roomId, markTyping, stopTyping }) {
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -128,6 +126,7 @@ function PromptCard({ prompt, roomId }) {
   async function submit(event) {
     event.preventDefault();
     if (!answer || saving) return;
+    stopTyping();
     setError("");
     setSaving(true);
     try {
@@ -146,7 +145,11 @@ function PromptCard({ prompt, roomId }) {
         <textarea
           className="input"
           value={draft}
-          onChange={event => setDraft(event.target.value)}
+          onChange={event => {
+            setDraft(event.target.value);
+            markTyping();
+          }}
+          onBlur={stopTyping}
           readOnly={saving}
         />
       </label>

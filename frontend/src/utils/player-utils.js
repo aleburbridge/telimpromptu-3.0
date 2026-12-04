@@ -1,6 +1,5 @@
-import { query, where, doc, getDocs, getDocFromServer, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { query, where, doc, getDocs, getDocFromServer, onSnapshot, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { playerCollectionRef } from '../config/firebase';
-import { getRoomDataFromRoomId } from './room-utils';
 
 
 export async function getPlayerDataFromPlayerId(playerId) {
@@ -35,10 +34,11 @@ export async function getRoomIdFromPlayerId(playerId) {
     }
 }
 
-export async function isAllTopicVotesIn(roomId) {
-    const q = query(playerCollectionRef, where('roomId', '==', roomId), where('topicVote', '==', null));
-    const querySnapshot = await getDocs(q);
-    return querySnapshot.empty;
+export function subscribeToRoomPlayers(roomId, onPlayers, onError) {
+    const players = query(playerCollectionRef, where('roomId', '==', roomId));
+    return onSnapshot(players, snapshot => {
+        onPlayers(snapshot.docs.map(player => ({ ...player.data(), id: player.id })));
+    }, onError);
 }
 
 export async function setPromptAssignments(playerId, promptIds) {
@@ -101,17 +101,6 @@ export async function getListOfPlayersFromRoomId(roomId) {
     } catch (error) {
         console.error('Error fetching players fr:', error);
         throw error
-    }
-}
-
-export async function isHeadlineWriter(playerId) {
-    try {
-        const roomId = await getRoomIdFromPlayerId(playerId);
-        const roomData = await getRoomDataFromRoomId(roomId);
-        return roomData.headlineWriterId === playerId
-    } catch (error) {
-        console.error('Error in checking headline writer:', error);
-        return false;
     }
 }
 

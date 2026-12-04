@@ -1,7 +1,35 @@
 import axios from '../config/axios';
-import { query, where, doc, getDoc, getDocs, updateDoc } from 'firebase/firestore';
-import { roomsCollectionRef, playerCollectionRef } from '../config/firebase';
+import { query, where, doc, getDoc, getDocs, runTransaction, updateDoc } from 'firebase/firestore';
+import { db, roomsCollectionRef, playerCollectionRef } from '../config/firebase';
 import { normalizeGameType } from '../constants/gameTypes';
+
+export const MIN_PLAYERS = 3;
+
+export function canStartRoom(players, playerId) {
+    return players.length >= MIN_PLAYERS
+        && players.some(player => player.id === playerId)
+        && players.every(player => player.isReady === true);
+}
+
+export function startRoom(roomId, playerId, visiblePlayers) {
+    const roomRef = doc(roomsCollectionRef, roomId);
+    return runTransaction(db, async transaction => {
+        const room = (await transaction.get(roomRef)).data();
+        if (!room) throw new Error('This room is no longer available.');
+        if (room.isJoinable === false) return true;
+
+        // The room roster lets the transaction check players who joined before the lobby listener caught up.
+        const playerIds = new Set([...(room.players ?? []), ...visiblePlayers.map(player => player.id)]);
+        const snapshots = await Promise.all([...playerIds].map(id => transaction.get(doc(playerCollectionRef, id))));
+        const players = snapshots
+            .filter(snapshot => snapshot.data()?.roomId === roomId)
+            .map(snapshot => ({ ...snapshot.data(), id: snapshot.id }));
+
+        if (!canStartRoom(players, playerId)) return false;
+        transaction.update(roomRef, { isJoinable: false });
+        return true;
+    });
+}
 
 export async function getRoomIdFromRoomName(roomName) {
     const roomQuery = query(roomsCollectionRef, where('roomNameLower', '==', roomName));

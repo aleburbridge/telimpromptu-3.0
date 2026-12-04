@@ -141,17 +141,6 @@ function newPlayerData(playerName: string, roomId: string) {
   };
 }
 
-async function isPlayerNameAvailable(
-  playerName: string,
-  roomId: string,
-): Promise<boolean> {
-  const querySnapshot = await playersCollectionRef
-    .where("playerName", "==", playerName)
-    .where("roomId", "==", roomId)
-    .get();
-  return querySnapshot.empty;
-}
-
 export const savePlayerToDb = functions.https.onRequest((req, res) => {
   corsHandler(req, res, async () => {
     try {
@@ -166,19 +155,28 @@ export const savePlayerToDb = functions.https.onRequest((req, res) => {
           });
       }
 
-      const available = await isPlayerNameAvailable(playerName, roomId);
-      if (available) {
-        const docRef = await playersCollectionRef.add(newPlayerData(playerName, roomId));
+      const roomRef = roomsCollectionRef.doc(roomId);
+      const playerRef = playersCollectionRef.doc();
+      const names = playersCollectionRef
+        .where("playerName", "==", playerName)
+        .where("roomId", "==", roomId);
+      const error = await firestore.runTransaction(async (transaction) => {
+        const room = (await transaction.get(roomRef)).data();
+        if (!room) return { status: 404, message: "Room not found" };
+        if (room.isJoinable === false) {
+          return { status: 409, message: "You can no longer join this room" };
+        }
+        if (!(await transaction.get(names)).empty) {
+          return { status: 409, message: "Name taken" };
+        }
 
-        const roomDocRef = roomsCollectionRef.doc(roomId);
-        await roomDocRef.update({
-          players: FieldValue.arrayUnion(docRef.id),
-        });
+        transaction.create(playerRef, newPlayerData(playerName, roomId));
+        transaction.update(roomRef, { players: FieldValue.arrayUnion(playerRef.id) });
+        return null;
+      });
 
-        return res.status(200).send({ success: true, playerId: docRef.id });
-      } else {
-        return res.status(409).send({ success: false, message: "Name taken" });
-      }
+      if (error) return res.status(error.status).send({ success: false, message: error.message });
+      return res.status(200).send({ success: true, playerId: playerRef.id });
     } catch (error) {
       console.error("Error in player creation process: ", error);
       return res
@@ -448,9 +446,7 @@ export const onTopicVoteSubmitted = functions.firestore
           const players = playerSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as (Player & { id: string })[];
           console.log('🔍 [onTopicVoteSubmitted] All players and their votes:', players.map(p => ({ id: p.id, name: p.playerName, vote: p.topicVote })));
           
-          const isAllVotesIn = players.every(
-            (player: any) => player.topicVote !== null,
-          );
+          const isAllVotesIn = players.length > 0 && players.every(player => Boolean(player.topicVote));
           console.log('🔍 [onTopicVoteSubmitted] All votes in?', isAllVotesIn);
 
           if (!isAllVotesIn) {

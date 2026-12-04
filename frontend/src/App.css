@@ -8,7 +8,8 @@
 }
 
 .wordmark,
-.room-setup-title {
+.room-setup-title,
+.page-title {
   font-size: 1.5rem;
   font-weight: 750;
 }
@@ -19,8 +20,10 @@
   letter-spacing: -0.02em;
 }
 
-.room-setup-title {
+.room-setup-title,
+.page-title {
   line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .site-footer {
@@ -71,14 +74,6 @@
 
 .page-frame--wide {
   --page-width: 62rem;
-}
-
-.page-title {
-  font-size: clamp(2rem, 5vw, 3.25rem);
-  line-height: 1.05;
-  font-weight: 750;
-  letter-spacing: -0.045em;
-  overflow-wrap: anywhere;
 }
 
 .section-title {
@@ -299,6 +294,37 @@ textarea.input {
   border-top: 1px solid var(--line);
 }
 
+.readiness-check {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.topic-vote-button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--selected);
+  color: var(--text);
+}
+
+.typing-indicator {
+  display: inline-block;
+  margin-inline-start: 0.35rem;
+  white-space: nowrap;
+}
+
+.typing-dots {
+  display: inline-block;
+  font-family: monospace;
+  animation: typing-dots 1.2s steps(1, end) infinite;
+}
+
+@keyframes typing-dots {
+  0% { clip-path: inset(0 66.67% 0 0); }
+  33.33% { clip-path: inset(0 33.33% 0 0); }
+  66.67% { clip-path: inset(0); }
+}
+
 .lds-spinner,
 .lds-spinner div,
 .lds-spinner div:after {
@@ -466,7 +492,8 @@ textarea.input {
     transition: none;
   }
 
-  .lds-spinner div {
+  .lds-spinner div,
+  .typing-dots {
     animation: none;
   }
 }
