@@ -119,7 +119,7 @@ test('joins from Active rooms in one request and opens the lobby without a looku
 
     fireEvent.change(screen.getByLabelText('Room password'), { target: { value: 'a + b' } });
     fireEvent.click(screen.getByRole('button', { name: 'Join Room' }));
-    await screen.findByRole('region', { name: 'Pet' });
+    await screen.findByRole('region', { name: 'Pet Waiting Room' });
     expect(axios.post).toHaveBeenCalledTimes(2);
     const [url, body, options] = axios.post.mock.calls[1];
     expect(url).toMatch(/\/joinRoom$/);
@@ -134,7 +134,9 @@ test('joins from Active rooms in one request and opens the lobby without a looku
 
 test('keeps players in the lobby until a single enabled Start Game click closes the room', async () => {
     renderFlow('/waiting-room');
-    const namedRoom = await screen.findByRole('region', { name: 'Pet' });
+    const namedRoom = await screen.findByRole('region', { name: 'Pet Waiting Room' });
+    expect(within(namedRoom).getByRole('heading', { level: 1, name: 'Pet Waiting Room' })).toBeTruthy();
+    expect(screen.getAllByRole('heading')).toHaveLength(1);
     const ready = within(namedRoom).getByRole('checkbox', { name: "I'm ready" });
     const start = screen.getByRole('button', { name: 'Start Game' });
     expect(ready.checked).toBe(false);
@@ -146,7 +148,6 @@ test('keeps players in the lobby until a single enabled Start Game click closes 
     const readyPlayers = players.map(player => ({ ...player, isReady: true }));
     await act(async () => publishPlayers(readyPlayers));
     await waitFor(() => expect(start.disabled).toBe(false));
-    expect(screen.getByRole('heading', { name: 'Waiting room' })).toBeTruthy();
 
     const transaction = {
         get: jest.fn(ref => ref === 'rooms/test-room'

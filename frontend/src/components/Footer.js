@@ -1,7 +1,7 @@
 export default function Footer({ showComicCredits }) {
   return (
     <footer className="site-footer">
-      <p className="site-version">1.2.5</p>
+      <p className="site-version">1.2.8</p>
       <p>
         Made by{" "}
         <a href="https://github.com/aleburbridge" target="_blank" rel="noreferrer">

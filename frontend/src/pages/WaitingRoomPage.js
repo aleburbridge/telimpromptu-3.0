@@ -18,6 +18,7 @@ export default function WaitingRoomPage() {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
   const gameType = normalizeGameType(room ? room.gameType : localStorage.getItem("gameType"));
+  const roomName = room?.roomName || initialRoom?.roomName;
   const playersNeeded = MIN_PLAYERS - players.length;
 
   useEffect(() => {
@@ -95,14 +96,11 @@ export default function WaitingRoomPage() {
 
   return (
     <div className="page-frame page-frame--small space-y-6">
-      <header className="space-y-2">
-        <p className="section-label">{getGameOptionById(gameType).title}</p>
-        <h1 className="page-title">Waiting room</h1>
-      </header>
+      <p className="section-label">{getGameOptionById(gameType).title}</p>
       <section className="panel space-y-3" aria-labelledby="waiting-room-name">
-        <h2 id="waiting-room-name" className="section-title break-words">
-          {room?.roomName || initialRoom?.roomName || "Players"}
-        </h2>
+        <h1 id="waiting-room-name" className="section-title break-words">
+          {roomName ? `${roomName} Waiting Room` : "Waiting Room"}
+        </h1>
         <ul className="player-list">
           {players.map(player => {
             const name = player.playerName || "Unnamed Player";
