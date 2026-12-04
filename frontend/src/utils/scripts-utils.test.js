@@ -1,4 +1,6 @@
-import { fillPromptPlaceholders, getPromptOwners, renderTeleprompterDialogue } from "./scripts-utils";
+import {
+  fillPromptPlaceholders, getPromptOwners, getRoomScriptSegments, getScriptPromptsById, renderTeleprompterDialogue,
+} from "./scripts-utils";
 
 jest.mock("../config/firebase", () => ({}));
 jest.mock("../config/axios", () => ({}));
@@ -92,10 +94,40 @@ test("review marks only the interpolated answers and preserves live dialogue", (
   const live = renderTeleprompterDialogue(segments, room, players);
   const review = renderTeleprompterDialogue(segments, room, players, { includePromptResponses: true });
 
-  expect(review.map(({ parts, ...line }) => {
-    expect(parts.map(({ text }) => text).join("")).toBe(line.content);
-    return line;
+  expect(review.map(({ parts, speaker, content }) => {
+    expect(parts.map(({ text }) => text).join("")).toBe(content);
+    return { speaker, content };
   })).toEqual(live);
-  expect(review.flatMap(({ parts }) => parts.filter(part => part.isResponse).map(part => part.text)))
-    .toEqual(["Morgan", "Was that your jacket"]);
+  expect(review.flatMap(({ parts }) => parts.filter(part => part.promptId))).toEqual([
+    { promptId: "whose-mom", text: "Morgan" },
+    { promptId: "question", text: "Was that your jacket" },
+  ]);
+  expect(review[1].speakerRole).toBe("host");
+  expect(review[1].parts.filter(part => part.variable)).toEqual([
+    { text: "Morgan", variable: { field: "playerName", key: "host" } },
+    { text: "Breaking news", variable: { field: "headline" } },
+  ]);
+});
+
+test("uses a room's published script and still resolves legacy rooms by ID", () => {
+  const builtIn = { id: "news", lines: [{ content: "Built-in line." }] };
+  const published = { ...builtIn, lines: [{ content: "Published line." }] };
+  const catalog = new Map([["news", builtIn]]);
+  const room = { segmentIds: ["news"] };
+
+  expect(getRoomScriptSegments(room, catalog)).toEqual([builtIn]);
+  expect(getRoomScriptSegments({ ...room, scriptSegments: [published] }, catalog)).toEqual([published]);
+  expect(getRoomScriptSegments({ ...room, scriptSegments: [{ id: "old" }] }, catalog)).toEqual([builtIn]);
+});
+
+test("prompt lookup includes grouped prompts and uses the same latest definition as the game", () => {
+  const first = { id: "first", description: "First question" };
+  const followup = { id: "followup", description: "Follow up on {!first}." };
+  const duplicate = { ...first, description: "Updated first question" };
+  const segments = [{ prompts: [{ subPrompts: [first, followup] }] }, { prompts: [duplicate] }];
+
+  expect([...getScriptPromptsById(segments)]).toEqual([
+    ["first", duplicate],
+    ["followup", followup],
+  ]);
 });

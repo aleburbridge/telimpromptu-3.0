@@ -300,11 +300,10 @@ test('shares a saved Teleprompter, returns home when done, and opens the replay 
 });
 
 test('answers the Mom prompt by selecting any player and unlocks follow-ups with their name', async () => {
-    const round = { ...room, segmentIds: ['mom'] };
-    axios.get.mockResolvedValue({ data: [{ id: 'mom', prompts: [
+    const round = { ...room, segmentIds: ['mom'], scriptSegments: [{ id: 'mom', prompts: [
         { id: 'whose-mom', type: 'player', description: 'Whose mom is calling?' },
         { id: 'reaction', description: "Write a line for {!whose-mom}'s mom." },
-    ] }] });
+    ] }] };
     await act(async () => renderFlow('/prompt-answering'));
     act(() => {
         publishRoom(snapshot(round));
@@ -343,6 +342,7 @@ test('shows the pencil until each player submits all assigned prompts', async ()
         ]);
     });
 
+    const eventPrompt = await screen.findByRole('textbox', { name: 'Name an event.' });
     const list = screen.getByRole('region', { name: 'Players and roles' });
     const [alex, beka, sam] = within(list).getAllByRole('listitem');
     const pencil = player => within(player).queryByText('Has unsubmitted prompts');
@@ -352,7 +352,6 @@ test('shows the pencil until each player submits all assigned prompts', async ()
 
     const transaction = { get: () => snapshot(round), update: jest.fn() };
     runTransaction.mockImplementation((db, submit) => submit(transaction));
-    const eventPrompt = screen.getByRole('textbox', { name: 'Name an event.' });
     fireEvent.change(eventPrompt, { target: { value: 'A parade' } });
     fireEvent.blur(eventPrompt);
     expect(pencil(alex)).toBeTruthy();

@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { currentSegments } = require("../lib/segments");
 const { createScriptReview } = require("../lib/script-review");
+const { applySegmentEdits, getTemplateError, hasPromptDependencyCycle } = require("../lib/script-catalog");
 
 const opening = "intro-2-v2";
 const closing = "closing-1-v2";
@@ -10,7 +11,7 @@ const momClosing = "closing-mother-v2";
 const story = "fieldreporter-1-v2";
 const optionIds = options => options.map(({ id }) => id);
 
-test("every active segment has a descriptive name and sample responses for its prompts", () => {
+test("every active segment includes its player prompts and sample responses", () => {
   const names = new Set();
   for (const segment of currentSegments) {
     const ids = [opening, closing];
@@ -22,14 +23,21 @@ test("every active segment has a descriptive name and sample responses for its p
 
     const entry = review.segments.find(({ id }) => id === segment.id);
     assert.ok(entry?.name && !names.has(entry.name), segment.id);
+    assert.deepEqual(entry.prompts, segment.prompts);
     names.add(entry.name);
 
+    const reviewPrompts = new Map(review.segments.flatMap(segment =>
+      segment.prompts.flatMap(prompt => (prompt.subPrompts ?? [prompt]).map(entry => [entry.id, entry])),
+    ));
     for (const { id } of segment.prompts.flatMap(prompt => prompt.subPrompts ?? [prompt])) {
       assert.ok(review.responses[id]?.trim(), segment.id + "/" + id);
     }
     for (const { content } of entry.lines) {
       for (const [, kind, id] of content.matchAll(/\{([!@#])([\w-]+)\}/g)) {
-        if (kind === "!") assert.ok(review.responses[id]?.trim(), segment.id + "/" + id);
+        if (kind === "!") {
+          assert.ok(review.responses[id]?.trim(), segment.id + "/" + id);
+          assert.ok(reviewPrompts.get(id)?.description?.trim(), segment.id + "/" + id);
+        }
         if (kind === "@") {
           const role = id.replace(/-lastname$/, "");
           const player = review.players.find(player => player.role === role);
@@ -88,4 +96,26 @@ test("random reviews are cast and ordered like a live broadcast", t => {
   assert.equal(createScriptReview("unknown"), null);
   assert.equal(createScriptReview("sports", [opening, "crime-1-v2", closing]), null);
   assert.equal(createScriptReview("other", [closing, opening]), null);
+});
+
+test("published overrides preserve casting and remain valid script templates", () => {
+  const original = currentSegments.find(({ id }) => id === opening);
+  const line = "Good evening, {@host}.";
+  const hint = "Report one thing about {#headline}.";
+  const edited = applySegmentEdits(original, {
+    name: "A revised opening",
+    lines: { "0": line },
+    hints: { "story-info-1": hint },
+  });
+
+  assert.equal(edited.lines[0].content, line);
+  assert.deepEqual(edited.lines.map(({ speaker }) => speaker), original.lines.map(({ speaker }) => speaker));
+  assert.equal(edited.prompts.find(({ id }) => id === "story-info-1").description, hint);
+  assert.notEqual(original.lines[0].content, line);
+  assert.equal(getTemplateError(original, line), null);
+  assert.match(getTemplateError(original, "Unknown {!missing-prompt}."), /Unknown placeholder/);
+  assert.equal(hasPromptDependencyCycle(currentSegments), false);
+  assert.equal(hasPromptDependencyCycle([applySegmentEdits(original, {
+    hints: { "story-info-1": "Follow up on {!story-info-2}." },
+  })]), true);
 });

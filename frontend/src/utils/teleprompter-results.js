@@ -1,16 +1,11 @@
 import { collection, doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { db } from "../config/firebase";
-import { hasPromptAnswer, renderTeleprompterDialogue } from "./scripts-utils";
+import { getRoomScriptSegments, hasPromptAnswer, renderTeleprompterDialogue } from "./scripts-utils";
 
 export const TELEPROMPTER_RESULTS_COLLECTION = "teleprompterResults";
 
 export function teleprompterReplayPath(resultId) {
   return `/teleprompter/replay/${resultId}`;
-}
-
-export function getTeleprompterSegments(room, catalog) {
-  const segments = room?.segmentIds?.map(id => catalog.get(id));
-  return segments?.length && segments.every(Boolean) ? segments : null;
 }
 
 export function hasFinishedTeleprompterScript(room, segments, players) {
@@ -29,7 +24,7 @@ export function archiveTeleprompter(roomRef, catalog, players) {
     if (!room) throw new Error("This room is no longer available.");
     if (room.teleprompterResultId) return room.teleprompterResultId;
 
-    const segments = getTeleprompterSegments(room, catalog);
+    const segments = getRoomScriptSegments(room, catalog);
     if (!hasFinishedTeleprompterScript(room, segments, players)) return null;
 
     const resultRef = doc(collection(db, TELEPROMPTER_RESULTS_COLLECTION));

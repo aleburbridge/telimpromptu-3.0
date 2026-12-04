@@ -71,6 +71,37 @@
   color: var(--review-answer);
 }
 
+.script-review-prompt-link {
+  text-decoration: underline;
+  text-decoration-color: rgb(255 218 113 / 55%);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.script-review-prompt-link:hover,
+.script-review-prompt-link:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+.script-review-prompt-dialog {
+  width: min(100% - 2rem, 32rem);
+  max-height: calc(100% - 2rem);
+  margin: auto;
+  color: var(--text);
+}
+
+.script-review-prompt-dialog::backdrop {
+  background: rgb(0 0 0 / 72%);
+}
+
+.script-review-prompt-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
 .script-review-screen {
   height: clamp(20rem, 65vh, 36rem);
   overflow: auto;
@@ -120,8 +151,60 @@
   overflow-wrap: anywhere;
 }
 
-.script-review-dialogue p + p:not(.script-review-continuation) {
+.script-review-turn + .script-review-turn:not(.script-review-continuation) {
   margin-top: 1.5rem;
+}
+
+.script-review-editor-access,
+.script-review-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.script-review-editor-access {
+  margin-top: 1rem;
+}
+
+.script-review-key-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.script-review-edit-form {
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: 1rem/1.5 system-ui, sans-serif;
+  white-space: normal;
+}
+
+.script-review-prompt-dialog .script-review-edit-form {
+  padding: 0;
+  border: 0;
+}
+
+.script-review-edit-line {
+  min-height: 1.5rem;
+  font: 0.875rem/1.5 system-ui, sans-serif;
+}
+
+.script-review-variable {
+  color: var(--accent);
+}
+
+.script-review-variable.script-review-prompt-link {
+  text-decoration-color: currentColor;
+}
+
+.script-review-edit-error {
+  flex-basis: 100%;
+  color: var(--danger);
 }
 
 .script-review-error {

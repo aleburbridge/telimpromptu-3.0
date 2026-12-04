@@ -13,13 +13,14 @@ this will show a special testing button on the homepage
 ## Script review
 
 Open `/script-review` or choose **Review scripts** on the home page with Teleprompter selected.
-The page uses the read-only `getScriptReview` Firebase function.
+Select a gold sample response to see its prompt. **Unlock editing** accepts the script editor key.
+Script lines, their speakers, segment names, and prompt hints are saved for future broadcasts. Sample answers, headlines, and cast names are saved for reviews of the selected topic. Players supply those values in a live game.
 
 Run these commands from the repository root to test locally.
 
 ```sh
 npm --prefix functions run build
-firebase emulators:start --only functions --config firebase.hosting.json --project demo-script-review
+firebase emulators:start --only functions,firestore --config firebase.hosting.json --project demo-script-review
 ```
 
 Start the frontend in a second terminal.
@@ -28,7 +29,14 @@ Start the frontend in a second terminal.
 REACT_APP_SCRIPT_REVIEW_URL=http://localhost:5001/demo-script-review/us-central1/getScriptReview npm --prefix frontend start
 ```
 
-Deploy the review endpoint with `firebase deploy --only functions:getScriptReview --config firebase.hosting.json`.
+For local editing, set `SCRIPT_REVIEW_EDITOR_KEY` in the Functions emulator's `functions/.secret.local` file.
+
+For a production release, set a randomly generated editor key with `firebase functions:secrets:set SCRIPT_REVIEW_EDITOR_KEY --config firebase.hosting.json`. Deploy the Firestore rules first to protect the script collections before the edit endpoint starts writing to them.
+
+```sh
+firebase deploy --only firestore:rules --config firebase.hosting.json
+firebase deploy --only functions:getScriptReview,functions:updateScriptReview,functions:onTopicAssigned --config firebase.hosting.json
+```
 
 ## How to Play
 

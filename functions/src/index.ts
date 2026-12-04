@@ -1,12 +1,14 @@
 import * as admin from "firebase-admin";
 import * as functions from "firebase-functions";
 import { FieldValue, GrpcStatus } from "firebase-admin/firestore";
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import cors from "cors";
 import { currentSegments, segments, segmentTags } from "./segments";
 import { getRandomElement, segmentContainsOnlyTheseRoles, segmentHasTopic, selectSegments } from "./segment-selection";
 import { assignPrompts } from "./prompt-assignments";
-import { createScriptReview } from "./script-review";
+import { createScriptReview, isReviewTopic } from "./script-review";
+import { loadPublishedCatalog, loadPublishedSegments, SampleEdits, SCRIPT_SAMPLES_COLLECTION } from "./script-catalog";
+import { saveScriptEdits, ScriptEditError } from "./script-review-editing";
 import {
   Player,
   RoomData,
@@ -127,22 +129,67 @@ export const getSegments = functions.https.onRequest((req, res) => {
 });
 
 export const getScriptReview = functions.https.onRequest((req, res) => {
-  corsHandler(req, res, () => {
+  corsHandler(req, res, async () => {
     if (req.method !== "GET") {
       res.set("Allow", "GET").status(405).json({ message: "Use GET to load a script review." });
       return;
     }
 
     const { topic = "other", segmentIds } = req.query;
-    const review = segmentIds === undefined || typeof segmentIds === "string"
-      ? createScriptReview(topic, segmentIds?.split(","))
-      : null;
-    if (!review) {
-      res.status(400).json({ message: "Choose a valid topic, opening, stories, and closing." });
+    if (!isReviewTopic(topic) || (segmentIds !== undefined && typeof segmentIds !== "string")) {
+      res.status(400).json({ message: "Choose a valid topic and script." });
       return;
     }
 
-    res.set("Cache-Control", "no-store").json(review);
+    try {
+      const [catalog, sampleDoc] = await Promise.all([
+        loadPublishedCatalog(firestore),
+        firestore.collection(SCRIPT_SAMPLES_COLLECTION).doc(topic).get(),
+      ]);
+      const review = createScriptReview(topic, segmentIds?.split(","), catalog, sampleDoc.data() as SampleEdits);
+      if (!review) {
+        res.status(400).json({ message: "Choose a valid opening, stories, and closing." });
+        return;
+      }
+      res.set("Cache-Control", "no-store").json(review);
+    } catch (error) {
+      console.error("Could not load the published script catalog:", error);
+      res.status(500).json({ message: "Could not load the script review." });
+    }
+  });
+});
+
+export const updateScriptReview = functions.runWith({ secrets: ["SCRIPT_REVIEW_EDITOR_KEY"] }).https.onRequest((req, res) => {
+  corsHandler(req, res, async () => {
+    res.set("Cache-Control", "no-store");
+    if (req.method !== "GET" && req.method !== "POST") {
+      res.set("Allow", "GET, POST").status(405).end();
+      return;
+    }
+
+    const key = process.env.SCRIPT_REVIEW_EDITOR_KEY;
+    const authorization = req.get("Authorization") ?? "";
+    const hash = (value: string) => createHash("sha256").update(value).digest();
+    if (!key || !timingSafeEqual(hash(authorization), hash(`Bearer ${key}`))) {
+      res.status(403).json({ message: "The editor key was not accepted." });
+      return;
+    }
+    if (req.method === "GET") {
+      res.status(204).end();
+      return;
+    }
+
+    try {
+      await saveScriptEdits(firestore, req.body);
+      res.status(204).end();
+    } catch (error) {
+      if (error instanceof ScriptEditError) {
+        res.status(error.status).json({ message: error.message });
+        return;
+      }
+      console.error("Could not save the script edit:", error);
+      res.status(500).json({ message: "Could not save the script edit. Try again." });
+    }
   });
 });
 
@@ -577,7 +624,8 @@ export const onTopicAssigned = functions.firestore
       }) as Player));
       if (!players.length) throw new Error(`No players in room ${roomId}`);
 
-      const scriptSegments = selectSegments(topic, players.map(({ role }) => role));
+      const selected = selectSegments(topic, players.map(({ role }) => role));
+      const scriptSegments = await loadPublishedSegments(firestore, selected, transaction);
       const prompts = assignPrompts(
         scriptSegments.flatMap(({ lines }) => lines),
         scriptSegments.flatMap(({ prompts }) => prompts),
@@ -596,6 +644,7 @@ export const onTopicAssigned = functions.firestore
         : getRandomElement(players).id;
       transaction.update(roomRef, {
         segmentIds: scriptSegments.map(({ id }) => id),
+        scriptSegments,
         headlineWriterId,
         rolesAssigned: true,
       });

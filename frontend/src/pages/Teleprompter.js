@@ -6,14 +6,14 @@ import { GAME_TYPES } from '../constants/gameTypes';
 import { db } from '../config/firebase';
 import { getRoomIdFromPlayerId } from '../utils/player-utils';
 import { getPlayersInRoom, getRoomIdFromRoomName } from '../utils/room-utils';
-import { getSegments, renderTeleprompterDialogue } from '../utils/scripts-utils';
+import { getRoomScriptSegments, getSegments, renderTeleprompterDialogue } from '../utils/scripts-utils';
 import { rememberSession } from '../utils/past-sessions';
 import { layoutDialogue, READING_HEIGHT, READING_WIDTH, ROW_HEIGHT } from '../utils/teleprompter-layout';
 import {
     changePlayback, getPlayback, getPlaybackEndDelay, getPlaybackPosition, MAX_SPEED, MIN_SPEED, synchronizeClock, updatePlayback,
 } from '../utils/teleprompter-playback';
 import {
-    archiveTeleprompter, getTeleprompterSegments, hasFinishedTeleprompterScript,
+    archiveTeleprompter, hasFinishedTeleprompterScript,
     TELEPROMPTER_RESULTS_COLLECTION, teleprompterReplayPath,
 } from '../utils/teleprompter-results';
 import './Teleprompter.css';
@@ -38,6 +38,7 @@ function RoomTeleprompter({ roomName }) {
     const [archiveAttempt, setArchiveAttempt] = useState(0);
     const roomRef = useMemo(() => roomId ? doc(db, 'rooms', roomId) : null, [roomId]);
     const hasSegments = Boolean(room?.segmentIds?.length);
+    const needsLegacyCatalog = hasSegments && !getRoomScriptSegments(room);
 
     useEffect(() => {
         let active = true;
@@ -84,7 +85,7 @@ function RoomTeleprompter({ roomName }) {
         async function loadScriptData() {
             try {
                 const [segments, players] = await Promise.all([
-                    getSegments(),
+                    needsLegacyCatalog ? getSegments() : [],
                     getPlayersInRoom(roomId),
                 ]);
                 if (!Array.isArray(segments) || !Array.isArray(players)) {
@@ -100,7 +101,7 @@ function RoomTeleprompter({ roomName }) {
         }
         loadScriptData();
         return () => { active = false; };
-    }, [hasSegments, roomId]);
+    }, [hasSegments, needsLegacyCatalog, roomId]);
 
     useEffect(() => {
         if (!roomRef || !connected || !hasSegments) return;
@@ -132,12 +133,12 @@ function RoomTeleprompter({ roomName }) {
 
     const layout = useMemo(() => {
         if (!scriptData) return null;
-        const segments = getTeleprompterSegments(room, scriptData.segments);
+        const segments = getRoomScriptSegments(room, scriptData.segments);
         return segments && layoutDialogue(renderTeleprompterDialogue(segments, room, scriptData.players));
     }, [room, scriptData]);
     const resultId = room?.teleprompterResultId;
     const canArchive = connected && scriptData && hasFinishedTeleprompterScript(
-        room, getTeleprompterSegments(room, scriptData.segments), scriptData.players,
+        room, getRoomScriptSegments(room, scriptData.segments), scriptData.players,
     );
 
     useEffect(() => {

@@ -229,6 +229,23 @@ export async function replaceSpeakerInPrompts(prompts, roomId) {
   return fillPromptSpeakers(prompts, await getPlayersInRoom(roomId));
 }
 
+export function getScriptPromptsById(segments) {
+  return new Map(segments.flatMap(({ prompts = [] }) =>
+    prompts.flatMap(prompt => (prompt.subPrompts ?? [prompt]).map(entry => [entry.id, entry])),
+  ));
+}
+
+export function getRoomScriptSegments(room, catalog) {
+  const ids = room?.segmentIds;
+  if (!ids?.length) return null;
+  const published = room.scriptSegments;
+  if (published?.length === ids.length && published.every((segment, index) => segment.id === ids[index])) {
+    return published;
+  }
+  const segments = catalog && ids.map(id => catalog.get(id));
+  return segments?.every(Boolean) ? segments : null;
+}
+
 export function fillPromptPlaceholders(prompts, roomData, players, { includePromptResponses = false } = {}) {
   const responses = roomData.responses || {};
   const namesMapping = {};
@@ -258,7 +275,14 @@ export function fillPromptPlaceholders(prompts, roomData, players, { includeProm
       }
 
       if (parts) {
-        parts.push({ text: text.slice(cursor, index) }, { text: String(replacement), isResponse: kind === '!' });
+        const variable = kind === '@'
+          ? { field: id.endsWith('-lastname') ? 'lastName' : 'playerName', key: id.replace(/-lastname$/, '') }
+          : kind === '#' && id === 'headline' ? { field: 'headline' } : undefined;
+        parts.push({ text: text.slice(cursor, index) }, {
+          text: String(replacement),
+          ...(kind === '!' && { promptId: id }),
+          ...(variable && { variable }),
+        });
         if (ending) parts.push({ text: ending });
         cursor = index + match.length;
       }
@@ -294,7 +318,11 @@ export function renderTeleprompterDialogue(segments, room, players, options) {
         parts?.unshift({ text: 'Hi, Mom! ' });
         greetedMom = true;
       }
-      return { speaker: player?.playerName || speaker, content, ...(parts && { parts }) };
+      return {
+        speaker: player?.playerName || speaker,
+        content,
+        ...(parts && { parts, speakerRole: player?.role?.toLowerCase() }),
+      };
     });
   });
 }
@@ -304,10 +332,11 @@ export async function getSegments() {
   return response.data || [];
 }
 
+const scriptReviewUrl = process.env.REACT_APP_SCRIPT_REVIEW_URL
+  || `https://${REGION}-${PROJECT_ID}.cloudfunctions.net/getScriptReview`;
+
 export async function getScriptReview(topic, segmentIds, signal) {
-  const url = process.env.REACT_APP_SCRIPT_REVIEW_URL
-    || `https://${REGION}-${PROJECT_ID}.cloudfunctions.net/getScriptReview`;
-  const { data } = await axios.get(url, {
+  const { data } = await axios.get(scriptReviewUrl, {
     params: { topic, segmentIds: segmentIds?.join(',') },
     signal,
   });
@@ -315,6 +344,21 @@ export async function getScriptReview(topic, segmentIds, signal) {
     throw new Error('Script review is unavailable.');
   }
   return data;
+}
+
+export async function sendScriptReviewEdit(key, body) {
+  const url = scriptReviewUrl.replace(/getScriptReview$/, 'updateScriptReview');
+  const headers = { Authorization: `Bearer ${key}` };
+  if (body) headers['Content-Type'] = 'application/json';
+  const response = await fetch(url, {
+    headers,
+    method: body ? 'POST' : 'GET',
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!response.ok) {
+    const { message } = await response.json().catch(() => ({}));
+    throw new Error(message || 'Could not reach the script editor. Try again.');
+  }
 }
 
 export async function getSegmentData(segmentId) {

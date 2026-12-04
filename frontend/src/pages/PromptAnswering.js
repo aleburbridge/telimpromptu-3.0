@@ -3,15 +3,19 @@ import { doc, onSnapshot } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
 import { roomsCollectionRef } from "../config/firebase";
 import PlayersAndRoles from "../components/PlayersAndRoles";
+import PromptField from "../components/PromptField";
 import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
-import { fillPromptPlaceholders, getPromptOwners, getSegments, hasPromptAnswer, savePromptAnswer } from "../utils/scripts-utils";
+import {
+  fillPromptPlaceholders, getPromptOwners, getRoomScriptSegments, getScriptPromptsById,
+  getSegments, hasPromptAnswer, savePromptAnswer,
+} from "../utils/scripts-utils";
 
 export default function PromptAnswering() {
   const [playerId] = useState(() => localStorage.getItem("playerId"));
   const [roomId, setRoomId] = useState("");
   const [room, setRoom] = useState(null);
   const [players, setPlayers] = useState(null);
-  const [segments, setSegments] = useState(null);
+  const [catalog, setCatalog] = useState(null);
   const [loadError, setLoadError] = useState("");
   const navigate = useNavigate();
 
@@ -19,15 +23,9 @@ export default function PromptAnswering() {
     let active = true;
     async function loadRound() {
       try {
-        const [id, catalog] = await Promise.all([
-          playerId && getRoomIdFromPlayerId(playerId),
-          getSegments(),
-        ]);
-        if (!id || !catalog.length) throw new Error("Room or script not found");
-        if (active) {
-          setRoomId(id);
-          setSegments(catalog);
-        }
+        const id = playerId && await getRoomIdFromPlayerId(playerId);
+        if (!id) throw new Error("Room not found");
+        if (active) setRoomId(id);
       } catch (error) {
         console.error("Could not open the round:", error);
         if (active) setLoadError("Could not load the round. Refresh to try again.");
@@ -62,12 +60,21 @@ export default function PromptAnswering() {
     };
   }, [roomId]);
 
-  const selectedSegments = room?.segmentIds?.map(id => segments?.find(segment => segment.id === id));
-  const hasScript = Boolean(selectedSegments?.length && selectedSegments.every(Boolean));
-  const scriptPrompts = hasScript
-    ? selectedSegments.flatMap(segment => segment.prompts.flatMap(prompt => prompt.subPrompts ?? [prompt]))
-    : [];
-  const promptsById = new Map(scriptPrompts.map(prompt => [prompt.id, prompt]));
+  const needsLegacyCatalog = Boolean(room?.segmentIds?.length && !getRoomScriptSegments(room));
+  useEffect(() => {
+    if (!needsLegacyCatalog || catalog) return;
+    let active = true;
+    getSegments().then(segments => {
+      if (active) setCatalog(new Map(segments.map(segment => [segment.id, segment])));
+    }).catch(error => {
+      console.error("Could not load the legacy script:", error);
+      if (active) setLoadError("Could not load the round. Refresh to try again.");
+    });
+    return () => { active = false; };
+  }, [needsLegacyCatalog, catalog]);
+
+  const selectedSegments = getRoomScriptSegments(room, catalog);
+  const promptsById = getScriptPromptsById(selectedSegments ?? []);
   const hasAnswer = id => hasPromptAnswer(room?.responses, id);
   const player = players?.find(player => player.id === playerId);
   const owners = getPromptOwners(players ?? []);
@@ -84,10 +91,10 @@ export default function PromptAnswering() {
   }, [loadError, readyToRead, navigate]);
 
   let status = loadError;
-  if (!status && selectedSegments?.length && !hasScript) {
+  if (!status && needsLegacyCatalog && catalog && !selectedSegments) {
     status = "Could not find part of the script. Refresh to try again.";
   }
-  if (!status && (!hasScript || !player || !owners.size)) {
+  if (!status && (!selectedSegments || !player || !owners.size)) {
     status = "Getting your prompts ready…";
   }
   if (!status && availablePrompts.length === 0) {
@@ -139,22 +146,7 @@ function PromptCard({ prompt, roomId, players }) {
 
   return (
     <form className="panel space-y-4" onSubmit={submit}>
-      <label className="field">
-        <span className="field-label whitespace-pre-line">{prompt.description}</span>
-        {isPlayerChoice ? (
-          <select className="input" value={draft} onChange={event => setDraft(event.target.value)} disabled={saving}>
-            <option value="">Choose a player</option>
-            {players.map(({ id, playerName }) => <option key={id} value={id}>{playerName || "Unnamed Player"}</option>)}
-          </select>
-        ) : (
-          <textarea
-            className="input"
-            value={draft}
-            onChange={event => setDraft(event.target.value)}
-            readOnly={saving}
-          />
-        )}
-      </label>
+      <PromptField prompt={prompt} players={players} value={draft} onChange={setDraft} readOnly={saving} />
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <button type="submit" className="btn btn-primary" disabled={!answer || saving}>
         {saving ? "Saving…" : "Submit answer"}
