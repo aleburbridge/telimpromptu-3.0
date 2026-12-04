@@ -87,7 +87,6 @@ export default function HeadlinePage() {
         <div className="page-frame page-frame--small space-y-6">
             <header className="space-y-2">
                 <p className="section-label break-words">{room.roomName}</p>
-                <h1 className="page-title">The headline</h1>
                 <p className="text-muted">Topic: {topicEmoji} {topic}</p>
             </header>
 
