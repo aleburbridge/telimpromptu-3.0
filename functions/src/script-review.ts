@@ -1,0 +1,129 @@
+import { roleToLastNameList } from "./role-to-lastname";
+import { reviewSampleResponses, reviewTopics } from "./script-review-samples";
+import { canIncludeSegment, getEligibleSegments, getSegmentRoles, getStoryChoices, selectSegments } from "./segment-selection";
+import { segmentTags } from "./segments";
+import { Segment } from "./types";
+
+type ReviewTopic = keyof typeof reviewTopics;
+
+const castNames: Readonly<Record<string, string>> = {
+  host: "Morgan",
+  cohost: "Riley",
+  fieldreporter: "Jamie",
+  guestexpert: "Ellis",
+  mother: "Pat",
+  witness: "Avery",
+  bystander: "Kit",
+  expert: "Quinn",
+  player: "Drew",
+  coach: "Sam",
+  fan: "Robin",
+  analyst: "Charlie",
+  referee: "Jules",
+  commentator: "Jordan",
+  sportscaster: "Alex",
+  athlete: "Casey",
+  politician: "Cameron",
+  politicalcorrespondent: "Blair",
+  campaignstrategist: "Sydney",
+  voter: "Dakota",
+  pundit: "Reese",
+  advisor: "Sage",
+  lobbyist: "Shawn",
+  criminal: "Taylor",
+  detective: "Sidney",
+  criminologist: "Ari",
+  prosecutor: "Dana",
+  defense: "Linden",
+};
+
+function describeSegments(segments: Segment[]) {
+  return segments.map(({ id, name }) => ({ id, name }));
+}
+
+function randomizeRoles(roles: string[]) {
+  const shuffled = [...roles];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const other = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[other]] = [shuffled[other], shuffled[index]];
+  }
+  return shuffled;
+}
+
+function createRandomScript(topic: string, stories: Segment[]) {
+  const anchors = ["host", "cohost"];
+  const guestRoles = new Set(stories.flatMap(segment => [...getSegmentRoles(segment)]));
+  anchors.forEach(role => guestRoles.delete(role));
+  // A normal broadcast seats up to eight players, including both anchors.
+  const guestCount = 1 + Math.floor(Math.random() * Math.min(6, guestRoles.size));
+  return selectSegments(topic, [...anchors, ...randomizeRoles([...guestRoles]).slice(0, guestCount)]);
+}
+
+export function createScriptReview(topic: unknown, ids?: string[]) {
+  if (typeof topic !== "string" || !Object.prototype.hasOwnProperty.call(reviewTopics, topic)) return null;
+
+  const sample = reviewTopics[topic as ReviewTopic];
+  const roles = Object.keys(castNames);
+  const eligible = getEligibleSegments(topic, roles);
+  const introductions = eligible.filter(({ tag }) => tag === segmentTags.introduction);
+  const stories = eligible.filter(({ tag }) => tag === segmentTags.segment);
+  const closings = eligible.filter(({ tag }) => tag === segmentTags.closing);
+  const eligibleById = new Map(eligible.map(segment => [segment.id, segment]));
+  const requested = ids
+    ? ids.map(id => eligibleById.get(id))
+    : createRandomScript(topic, stories);
+
+  const introduction = requested[0];
+  const closing = requested[requested.length - 1];
+  if (introduction?.tag !== segmentTags.introduction || closing?.tag !== segmentTags.closing) return null;
+
+  const storyOptions = [];
+  const includedStories = [];
+  const rolesCovered = getSegmentRoles(closing);
+  for (const story of requested.slice(1, -1)) {
+    if (story?.tag !== segmentTags.segment) return null;
+
+    // A changed earlier selection can make a later story ineligible.
+    const choices = getStoryChoices(stories, rolesCovered);
+    if (!choices.includes(story)) continue;
+
+    storyOptions.push(describeSegments(choices));
+    includedStories.push(story);
+    getSegmentRoles(story).forEach(role => rolesCovered.add(role));
+  }
+  const storyRoles = new Set(includedStories.flatMap(story => [...getSegmentRoles(story)]));
+  const script = [introduction, ...includedStories, closing];
+
+  const usedRoles = new Set(script.flatMap(segment => [...getSegmentRoles(segment)]));
+  const players = [...usedRoles].map(role => ({
+    id: role,
+    role,
+    playerName: castNames[role],
+    lastName: roleToLastNameList.find(entry => entry.role === role)?.lastNames[0],
+  }));
+
+  const answers: Readonly<Record<string, string>> = {
+    ...reviewSampleResponses,
+    "story-info-1": sample.storyInfo[0],
+    "story-info-2": sample.storyInfo[1],
+  };
+  const responses = Object.fromEntries(script.flatMap(({ prompts }) =>
+    prompts.flatMap(prompt => (prompt.subPrompts ?? [prompt]).flatMap(({ id }) =>
+      id && answers[id] ? [[id, answers[id]]] : [],
+    )),
+  ));
+
+  return {
+    topic,
+    headline: sample.headline,
+    players,
+    responses,
+    segments: script.map(({ id, name, lines }) => ({ id, name, lines })),
+    options: {
+      introductions: describeSegments(introductions),
+      stories: storyOptions,
+      nextStory: describeSegments(getStoryChoices(stories, rolesCovered)),
+      closings: describeSegments(closings.filter(segment => canIncludeSegment(segment, storyRoles))),
+    },
+  };
+}

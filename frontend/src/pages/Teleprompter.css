@@ -30,6 +30,9 @@
   transform: translate(-50%, -50%) scale(var(--reading-scale, 0));
   overflow: hidden;
   overflow: clip;
+}
+
+.teleprompter-type {
   font: 22px monospace;
   text-align: start;
   -webkit-text-size-adjust: none;

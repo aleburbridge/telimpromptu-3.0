@@ -229,7 +229,7 @@ export async function replaceSpeakerInPrompts(prompts, roomId) {
   return fillPromptSpeakers(prompts, await getPlayersInRoom(roomId));
 }
 
-export function fillPromptPlaceholders(prompts, roomData, players) {
+export function fillPromptPlaceholders(prompts, roomData, players, { includePromptResponses = false } = {}) {
   const responses = roomData.responses || {};
   const namesMapping = {};
   players.forEach(player => {
@@ -242,19 +242,33 @@ export function fillPromptPlaceholders(prompts, roomData, players) {
 
   return prompts.map(prompt => {
     const text = prompt.description || prompt.content;
+    const parts = includePromptResponses ? [] : null;
+    let cursor = 0;
     // One pass keeps literal tokens inside player-written text intact.
-    const prefilledDescription = text.replace(/\{([!@#])([\w-]+)\}([.!?])?/g, (match, kind, id, ending) => {
+    const prefilledDescription = text.replace(/\{([!@#])([\w-]+)\}([.!?])?/g, (match, kind, id, ending, index) => {
       let replacement = namesMapping[id];
       if (kind === '!') replacement = id === 'whose-mom' ? momChild?.playerName : responses[id];
       if (kind === '#') replacement = roomData[id === 'mother-of' ? 'motherOf' : id];
       if (!replacement) return match;
-      if (!ending) return replacement;
 
-      const text = String(replacement).trimEnd();
-      if (ending !== '.' && /[^.]\.$/.test(text)) return text.slice(0, -1) + ending;
-      return /[.!?…][”"’')\]]*$/.test(text) ? text : text + ending;
+      if (ending) {
+        replacement = String(replacement).trimEnd();
+        if (ending !== '.' && /[^.]\.$/.test(replacement)) replacement = replacement.slice(0, -1);
+        else if (/[.!?…][”"’')\]]*$/.test(replacement)) ending = '';
+      }
+
+      if (parts) {
+        parts.push({ text: text.slice(cursor, index) }, { text: String(replacement), isResponse: kind === '!' });
+        if (ending) parts.push({ text: ending });
+        cursor = index + match.length;
+      }
+      return ending ? replacement + ending : replacement;
     });
 
+    if (parts) {
+      parts.push({ text: text.slice(cursor) });
+      return { ...prompt, description: prefilledDescription, content: prefilledDescription, parts };
+    }
     return { ...prompt, description: prefilledDescription, content: prefilledDescription };
   });
 }
@@ -266,20 +280,21 @@ function getMomChild(room, players) {
     : players.find(player => player.playerName === room.motherOf);
 }
 
-export function renderTeleprompterDialogue(segments, room, players) {
+export function renderTeleprompterDialogue(segments, room, players, options) {
   const child = getMomChild(room, players);
 
   return segments.flatMap(segment => {
     let greetedMom = false;
-    return fillPromptPlaceholders(segment.lines, room, players).map(({ speaker, content }, index) => {
+    return fillPromptPlaceholders(segment.lines, room, players, options).map(({ speaker, content, parts }, index) => {
       const role = speaker.toLowerCase();
       const player = role === 'mother-child' ? child : players.find(p => p.role?.toLowerCase() === role);
       const followsMom = segment.lines[index - 1]?.speaker.toLowerCase() === 'mother';
       if (!greetedMom && followsMom && role !== 'mother' && player && player.id === child?.id) {
         content = 'Hi, Mom! ' + content;
+        parts?.unshift({ text: 'Hi, Mom! ' });
         greetedMom = true;
       }
-      return { speaker: player?.playerName || speaker, content };
+      return { speaker: player?.playerName || speaker, content, ...(parts && { parts }) };
     });
   });
 }
@@ -287,6 +302,19 @@ export function renderTeleprompterDialogue(segments, room, players) {
 export async function getSegments() {
   const response = await axios.get(`https://${REGION}-${PROJECT_ID}.cloudfunctions.net/getSegments`);
   return response.data || [];
+}
+
+export async function getScriptReview(topic, segmentIds, signal) {
+  const url = process.env.REACT_APP_SCRIPT_REVIEW_URL
+    || `https://${REGION}-${PROJECT_ID}.cloudfunctions.net/getScriptReview`;
+  const { data } = await axios.get(url, {
+    params: { topic, segmentIds: segmentIds?.join(',') },
+    signal,
+  });
+  if (!Array.isArray(data?.segments) || data.segments.length < 2) {
+    throw new Error('Script review is unavailable.');
+  }
+  return data;
 }
 
 export async function getSegmentData(segmentId) {

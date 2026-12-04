@@ -78,3 +78,24 @@ test("the selected player greets their own mom and the other speakers keep their
   expect(hostLines[1].content).toBe("Hi, Mom! Welcome to the show.");
   expect(hostLines[3].content).toBe("Everybody can hear you.");
 });
+
+test("review marks only the interpolated answers and preserves live dialogue", () => {
+  const room = {
+    headline: "Breaking news",
+    responses: { "whose-mom": "host", question: "Was that your jacket." },
+  };
+  const players = [{ id: "host", role: "host", playerName: "Morgan" }];
+  const segments = [{ lines: [
+    { speaker: "mother", content: "Hello, {!whose-mom}." },
+    { speaker: "mother-child", content: "[Whisper.] {@host} reports {#headline}. {!question}?" },
+  ] }];
+  const live = renderTeleprompterDialogue(segments, room, players);
+  const review = renderTeleprompterDialogue(segments, room, players, { includePromptResponses: true });
+
+  expect(review.map(({ parts, ...line }) => {
+    expect(parts.map(({ text }) => text).join("")).toBe(line.content);
+    return line;
+  })).toEqual(live);
+  expect(review.flatMap(({ parts }) => parts.filter(part => part.isResponse).map(part => part.text)))
+    .toEqual(["Morgan", "Was that your jacket"]);
+});

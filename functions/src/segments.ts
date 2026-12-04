@@ -25,6 +25,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.introduction,
     id: 'intro-2',
+    name: 'Top Story and Two Updates',
     topic: 'any',
     lines: [
       { speaker: 'Host', content: `Good evening. I'm {@host} {@host-lastname}, and this is Telimpromptu News.` },
@@ -44,6 +45,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.introduction,
     id: 'intro-3',
+    name: 'The Hot Mic',
     topic: 'any',
     lines: [
       { speaker: 'Host', content: `You're watching Telimpromptu News. I'm {@host} {@host-lastname}.` },
@@ -64,6 +66,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.introduction,
     id: 'intro-4',
+    name: 'The Anchor’s Catchphrase',
     topic: 'any',
     lines: [
       { speaker: 'Host', content: `{!catchphrase}! I'm {@host} {@host-lastname}. This is Telimpromptu News.` },
@@ -87,6 +90,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'crime-mother',
+    name: 'Mom Calls the News Desk',
     topic: 'any',
     lines: [
       { speaker: 'Cohost', content: `We've opened the phone lines. If you've got thoughts on tonight's story, we want to hear them.` },
@@ -115,6 +119,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'guestexpert-1',
+    name: 'Expert Q&A and Demonstration',
     topic: 'any',
     lines: [
       { speaker: 'Host', content: `Joining us is {@guestexpert} {@guestexpert-lastname}, who holds a {!expert-credentials}. Let's get right to it. {!expert-question-1}?` },
@@ -159,6 +164,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'guestexpert-2',
+    name: 'The Expert with Fake Credentials',
     topic: 'any',
     lines: [
       { speaker: 'Cohost', content: `With us now is {@guestexpert} {@guestexpert-lastname}, who holds a {!expert-credentials}. What's your take on tonight's story?` },
@@ -185,6 +191,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'fieldreporter-1',
+    name: 'Live at the Scene',
     topic: 'any',
     lines: [
       { speaker: 'Host', content: `Let's go to {@fieldreporter} {@fieldreporter-lastname} at the scene. What are you seeing out there?` },
@@ -213,6 +220,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'crime-1',
+    name: 'Eyewitness in a Silly Voice',
     topic: 'crime',
     lines: [
       { speaker: 'Host', content: `We've reached someone who was there when it happened. {@witness}, take us back to the moment you realized something was off.` },
@@ -232,6 +240,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'crime-2',
+    name: 'The Detective’s Strange Clue',
     topic: 'crime',
     lines: [
       { speaker: 'Host', content: `Detective {@detective} {@detective-lastname} is at the scene. Detective, what did your team find?` },
@@ -255,6 +264,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'crime-3',
+    name: 'The Criminologist’s Theory',
     topic: 'crime',
     lines: [
       { speaker: 'Host', content: `Criminologist {@criminologist} has been looking at the case. What's your first read on it?` },
@@ -278,6 +288,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'crime-4',
+    name: 'On-Air Confession',
     topic: 'crime',
     lines: [
       { speaker: 'Host', content: `{@criminal} has agreed to come on the air and take responsibility. So, {@criminal}, how did this get started?` },
@@ -303,6 +314,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'campaignstrategist-1',
+    name: 'A New National Security Plan',
     topic: 'politics',
     lines: [
       { speaker: 'Host', content: `We're live at the convention with campaign strategist {@campaignstrategist}. What's the big announcement?` },
@@ -327,6 +339,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'politician-1',
+    name: 'A Campaign Promise',
     topic: 'politics',
     lines: [
       { speaker: 'Host', content: `{@politician} joins us from the campaign trail. What's your response to tonight's story?` },
@@ -350,6 +363,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'politicalcorrespondent-1',
+    name: 'Live from a Divided Crowd',
     topic: 'politics',
     lines: [
       { speaker: 'Host', content: `Let's go live to {@politicalcorrespondent}. What's happening where you are?` },
@@ -379,6 +393,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'guestexpert-politics-1',
+    name: 'An Expert’s Election Forecast',
     topic: 'politics',
     lines: [
       { speaker: 'Host', content: `We've asked {@guestexpert} to make sense of all this. What's everyone missing here?` },
@@ -404,6 +419,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'analyst-1',
+    name: 'The Team’s New Mascot',
     topic: 'sports',
     lines: [
       { speaker: 'Host', content: `{@analyst} is at the game for us. I hear the coach brought somebody new out onto the field?` },
@@ -425,6 +441,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'coach-1',
+    name: 'Coach Demonstrates a New Cheer',
     topic: 'sports',
     lines: [
       { speaker: 'Host', content: `Coach {@coach}, I hear you're trying something new to get the fans involved.` },
@@ -449,6 +466,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'player-1',
+    name: 'A Player’s Nickname and Warm-Up',
     topic: 'sports',
     lines: [
       { speaker: 'Host', content: `We're here with {@player}, better known as {!player-nickname-1}. Mind if I call you that?` },
@@ -482,6 +500,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'fan-1',
+    name: 'A Fan’s Favorite Plays',
     topic: 'sports',
     lines: [
       { speaker: 'Host', content: `We've got {@fan} with us from the stands. How are you liking the game?` },
@@ -514,6 +533,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.closing,
     id: 'closing-1',
+    name: 'A Final Thought and Statistic',
     topic: 'any',
     lines: [
       { speaker: 'Host', content: `Before we go, one last thought on tonight's story. {!host-story-description}` },
@@ -533,6 +553,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.closing,
     id: 'closing-2',
+    name: 'Sign-Off with a Song Lyric',
     topic: 'any',
     lines: [
       { speaker: 'Host', content: `We've got time for one last word, {@cohost}.` },
@@ -556,6 +577,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.closing,
     id: 'closing-mother',
+    name: 'Mom Gets the Last Word',
     topic: 'any',
     lines: [
       { speaker: 'Host', content: `We've saved the last word for {#mother-of}'s mom. You're on the air, ma'am.` },
@@ -581,6 +603,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'bystander-1',
+    name: 'Bystander Shares Family Wisdom',
     topic: 'any',
     lines: [
       { speaker: 'Host', content: `{@bystander} {@bystander-lastname} was there when it happened. Where were you when you noticed something was wrong?` },
@@ -607,6 +630,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'expert-specialized',
+    name: 'Specialist Offers a Safety Warning',
     topic: 'any',
     lines: [
       { speaker: 'Host', content: `Joining us is {@expert} {@expert-lastname}, who specializes in {!expert-specialty}.` },
@@ -637,6 +661,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'referee-1',
+    name: 'Referee Defends a Bad Call',
     topic: 'sports',
     lines: [
       { speaker: 'Host', content: `We've got referee {@referee} {@referee-lastname} with us. Have you had time to look back at those calls?` },
@@ -666,6 +691,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'commentator-1',
+    name: 'The Call from the Broadcast Booth',
     topic: 'sports',
     lines: [
       { speaker: 'Host', content: `{@commentator} {@commentator-lastname} called tonight's game. What was it like in the booth?` },
@@ -693,6 +719,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'sportscaster-1',
+    name: 'Breaking News from the Field',
     topic: 'sports',
     lines: [
       { speaker: 'Host', content: `{@sportscaster} {@sportscaster-lastname} is down on the field. What's it like down there?` },
@@ -721,6 +748,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'athlete-1',
+    name: 'An Athlete’s Training Ritual',
     topic: 'sports',
     lines: [
       { speaker: 'Host', content: `{@athlete} {@athlete-lastname}, take us through a day of training. What does it look like for you?` },
@@ -752,6 +780,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'voter-1',
+    name: 'An Undecided Voter’s Advice',
     topic: 'politics',
     lines: [
       { speaker: 'Host', content: `We wanted to know what this looks like to voters. {@voter}, have you ever seen anything like tonight?` },
@@ -780,6 +809,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'pundit-1',
+    name: 'The Pundit’s Big Prediction',
     topic: 'politics',
     lines: [
       { speaker: 'Host', content: `{@pundit} {@pundit-lastname} says they saw tonight's story coming. How far back are we talking?` },
@@ -811,6 +841,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'advisor-1',
+    name: 'A Political Adviser’s Crisis Playbook',
     topic: 'politics',
     lines: [
       { speaker: 'Host', content: `{@advisor} {@advisor-lastname} has given political advice to {!advisee-type}. What have you learned from that work?` },
@@ -844,6 +875,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'lobbyist-1',
+    name: 'The Lobbyist’s Proposed Law',
     topic: 'politics',
     lines: [
       { speaker: 'Host', content: `Joining us is {@lobbyist} {@lobbyist-lastname} from {!organization-name}. What stake does your group have in this story?` },
@@ -876,6 +908,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'prosecutor-1',
+    name: 'The Prosecutor Presents Evidence',
     topic: 'crime',
     lines: [
       { speaker: 'Host', content: `Prosecutor {@prosecutor} {@prosecutor-lastname} is here with us. What charges are you considering?` },
@@ -905,6 +938,7 @@ const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.segment,
     id: 'defense-1',
+    name: 'The Defense Presents an Alibi',
     topic: 'crime',
     lines: [
       { speaker: 'Host', content: `Now to defense attorney {@defense} {@defense-lastname}. What's your client's side of the story?` },

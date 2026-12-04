@@ -34,6 +34,7 @@ export interface RoomData {
 
   export interface Segment {
     id: string;
+    name: string;
     tag: string;
     topic: string;
     lines: ScriptLine[];

@@ -6,6 +6,7 @@ import cors from "cors";
 import { currentSegments, segments, segmentTags } from "./segments";
 import { getRandomElement, segmentContainsOnlyTheseRoles, segmentHasTopic, selectSegments } from "./segment-selection";
 import { assignPrompts } from "./prompt-assignments";
+import { createScriptReview } from "./script-review";
 import {
   Player,
   RoomData,
@@ -122,6 +123,26 @@ export const getSegments = functions.https.onRequest((req, res) => {
         .status(500)
         .send({ success: false, message: "Error getting segments" });
     }
+  });
+});
+
+export const getScriptReview = functions.https.onRequest((req, res) => {
+  corsHandler(req, res, () => {
+    if (req.method !== "GET") {
+      res.set("Allow", "GET").status(405).json({ message: "Use GET to load a script review." });
+      return;
+    }
+
+    const { topic = "other", segmentIds } = req.query;
+    const review = segmentIds === undefined || typeof segmentIds === "string"
+      ? createScriptReview(topic, segmentIds?.split(","))
+      : null;
+    if (!review) {
+      res.status(400).json({ message: "Choose a valid topic, opening, stories, and closing." });
+      return;
+    }
+
+    res.set("Cache-Control", "no-store").json(review);
   });
 });
 

@@ -188,13 +188,18 @@ export default function HomePage() {
             onSelect={setSelectedGameType}
             labelledBy="choose-game"
           />
-          <button
-            type="button"
-            className="btn btn-primary w-full sm:w-auto"
-            onClick={() => setShowCreateRoomForm(true)}
-          >
-            {createButtonLabel} <span aria-hidden="true">→</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              className="btn btn-primary w-full sm:w-auto"
+              onClick={() => setShowCreateRoomForm(true)}
+            >
+              {createButtonLabel} <span aria-hidden="true">→</span>
+            </button>
+            {selectedGameType === GAME_TYPES.BROADCAST && (
+              <Link to="/script-review" className="text-link">Review scripts</Link>
+            )}
+          </div>
         </section>
       )}
       {isTestMode && (

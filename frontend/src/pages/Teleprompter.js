@@ -374,7 +374,7 @@ function ReadingWindow({ layout, playback, clockOffset }) {
 
     return (
         <section className="teleprompter-stage" aria-label="Teleprompter script" ref={stageRef}>
-            <div className="teleprompter-window" ref={windowRef} style={{ width: READING_WIDTH, height: READING_HEIGHT }}>
+            <div className="teleprompter-window teleprompter-type" ref={windowRef} style={{ width: READING_WIDTH, height: READING_HEIGHT }}>
                 <div className="teleprompter-track" ref={trackRef}
                     style={{ paddingTop: layout.startPadding, '--teleprompter-row-height': ROW_HEIGHT + 'px' }}>
                     {layout.turns.map(({ rows, gap }, index) => (

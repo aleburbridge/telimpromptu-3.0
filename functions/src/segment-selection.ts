@@ -8,7 +8,7 @@ export function segmentHasTopic(segment: Segment, topic: string) {
   return segment.topic === "any" || segment.topic.toLowerCase() === topic.toLowerCase();
 }
 
-function getSegmentRoles(segment: Segment) {
+export function getSegmentRoles(segment: Segment) {
   return new Set(segment.lines.map(({ speaker }) => speaker.toLowerCase())
     .filter(role => role !== "mother-child"));
 }
@@ -17,10 +17,31 @@ export function segmentContainsOnlyTheseRoles(segment: Segment, roles: string[])
   return [...getSegmentRoles(segment)].every(role => roles.includes(role));
 }
 
-export function selectSegments(topic: string, roles: string[]) {
-  const eligible = currentSegments.filter(segment =>
+export function getEligibleSegments(topic: string, roles: string[]) {
+  return currentSegments.filter(segment =>
     segmentHasTopic(segment, topic) && segmentContainsOnlyTheseRoles(segment, roles),
   );
+}
+
+export function canIncludeSegment(segment: Segment, rolesCovered: ReadonlySet<string>) {
+  return !(rolesCovered.has("mother") && getSegmentRoles(segment).has("mother"));
+}
+
+function isUncoveredGuest(role: string, rolesCovered: ReadonlySet<string>) {
+  return role !== "host" && role !== "cohost" && !rolesCovered.has(role);
+}
+
+export function getStoryChoices(stories: Segment[], rolesCovered: ReadonlySet<string>, role?: string) {
+  return stories.filter(segment =>
+    canIncludeSegment(segment, rolesCovered) &&
+    [...getSegmentRoles(segment)].some(speaker =>
+      isUncoveredGuest(speaker, rolesCovered) && (role === undefined || speaker === role),
+    ),
+  );
+}
+
+export function selectSegments(topic: string, roles: string[]) {
+  const eligible = getEligibleSegments(topic, roles);
   const intro = getRandomElement(eligible.filter(segment => segment.tag === segmentTags.introduction));
   const closing = getRandomElement(eligible.filter(segment => segment.tag === segmentTags.closing));
   const stories = eligible.filter(segment => segment.tag === segmentTags.segment);
@@ -28,12 +49,8 @@ export function selectSegments(topic: string, roles: string[]) {
   const rolesCovered = getSegmentRoles(closing);
 
   for (const role of roles) {
-    if (rolesCovered.has(role) || role === "host" || role === "cohost") continue;
-
-    const choices = stories.filter(segment => {
-      const speakers = getSegmentRoles(segment);
-      return speakers.has(role) && !(rolesCovered.has("mother") && speakers.has("mother"));
-    });
+    if (!isUncoveredGuest(role, rolesCovered)) continue;
+    const choices = getStoryChoices(stories, rolesCovered, role);
     if (!choices.length) continue;
 
     const story = getRandomElement(choices);

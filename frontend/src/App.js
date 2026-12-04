@@ -11,6 +11,7 @@ import { SecretPage } from "./pages/SecretPage";
 import Footer from "./components/Footer";
 import PromptAnswering from "./pages/PromptAnswering";
 import Teleprompter from "./pages/Teleprompter";
+import ScriptReview from "./pages/ScriptReview";
 import { UnderDevelopment } from "./pages/UnderDevelopment";
 import FunniesCaptionPage from "./pages/FunniesCaptionPage";
 import FunniesShowcasePage from "./pages/FunniesShowcasePage";
@@ -46,6 +47,7 @@ function App() {
           <Route path="/teleprompter" element={<Teleprompter />} />
           <Route path="/teleprompter/:roomName" element={<Teleprompter />} />
           <Route path="/teleprompter/replay/:resultId" element={<Teleprompter />} />
+          <Route path="/script-review" element={<ScriptReview />} />
           <Route path="/funnies-caption" element={<FunniesCaptionPage />} />
           <Route path="/funnies-showcase" element={<FunniesShowcasePage />} />
           <Route path="/funnies-winners/:resultId?" element={<FunniesWinnersPage />} />
