@@ -31,7 +31,6 @@
   grid-template-columns: minmax(2.875rem, 1fr) auto minmax(2.875rem, 1fr);
   align-items: baseline;
   padding: 1.25rem 1rem calc(1.25rem + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 0.875rem;
   text-align: center;
