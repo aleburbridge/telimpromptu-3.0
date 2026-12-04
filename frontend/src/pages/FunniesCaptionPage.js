@@ -7,6 +7,7 @@ import {
   runTransaction,
   serverTimestamp,
 } from "firebase/firestore";
+import PlayersAndRoles from "../components/PlayersAndRoles";
 import { db, IS_FIREBASE_CONFIGURED } from "../config/firebase";
 import { GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
 import {
@@ -19,7 +20,7 @@ import {
   sanitizeImageSet,
   shuffleArray,
 } from "../utils/funnies-utils";
-import { getRoomIdFromPlayerId } from "../utils/player-utils";
+import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
 
 function draftKey(roomId, playerId) {
   return `funnies:draft:${roomId}:${playerId}`;
@@ -30,14 +31,18 @@ export default function FunniesCaptionPage() {
   const [session, setSession] = useState(null);
   const [captions, setCaptions] = useState({});
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [playersCount, setPlayersCount] = useState(0);
-  const [completedCount, setCompletedCount] = useState(0);
-  const [isPlayerComplete, setIsPlayerComplete] = useState(false);
+  const [players, setPlayers] = useState(null);
+  const [playerIds, setPlayerIds] = useState([]);
+  const [completedPlayerIds, setCompletedPlayerIds] = useState(() => new Set());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   const { roomId, playerId, displayOrder = [] } = session || {};
   const currentImageId = displayOrder[currentIndex];
+  const isPlayerComplete = completedPlayerIds.has(playerId);
+  const pendingPlayerIds = new Set(playerIds.filter((id) => !completedPlayerIds.has(id)));
+  const playersById = new Map(players?.map((player) => [player.id, player]));
+  const roomPlayers = players && playerIds.map((id) => playersById.get(id) || { id });
   const { isComplete } = calculateCompletionState({
     images: displayOrder,
     responses: { [playerId]: captions },
@@ -95,7 +100,7 @@ export default function FunniesCaptionPage() {
           return {
             order,
             responses: decodeResponsesMap(funnies.responses)[storedPlayerId],
-            completed: funnies.completedPlayers?.includes(storedPlayerId) || false,
+            completedPlayerIds: new Set(funnies.completedPlayers || []),
           };
         });
 
@@ -106,7 +111,7 @@ export default function FunniesCaptionPage() {
         }
 
         let draft;
-        if (!initialState.completed) {
+        if (!initialState.completedPlayerIds.has(storedPlayerId)) {
           try {
             draft = JSON.parse(sessionStorage.getItem(draftKey(targetRoomId, storedPlayerId)));
           } catch {
@@ -118,7 +123,7 @@ export default function FunniesCaptionPage() {
           ...initialState.responses,
           ...draft,
         }, initialState.order));
-        setIsPlayerComplete(initialState.completed);
+        setCompletedPlayerIds(initialState.completedPlayerIds);
         setSession({
           roomId: targetRoomId,
           playerId: storedPlayerId,
@@ -138,7 +143,12 @@ export default function FunniesCaptionPage() {
   useEffect(() => {
     if (!roomId) return undefined;
 
-    return onSnapshot(doc(db, "rooms", roomId), (snapshot) => {
+    const handleProgressError = (snapshotError) => {
+      console.error("Failed to track funnies caption progress", snapshotError);
+      setError("We could not load player progress. Please check your connection.");
+    };
+
+    const stopRoom = onSnapshot(doc(db, "rooms", roomId), (snapshot) => {
       if (!snapshot.exists()) {
         setError("This room is no longer available.");
         return;
@@ -147,19 +157,19 @@ export default function FunniesCaptionPage() {
       const data = snapshot.data();
       const playerIds = Array.isArray(data.players) ? [...new Set(data.players)] : [];
       const completed = new Set(data.funnies?.completedPlayers || []);
-      const finishedCount = playerIds.filter((id) => completed.has(id)).length;
-      setPlayersCount(playerIds.length);
-      setCompletedCount(finishedCount);
-      setIsPlayerComplete(completed.has(playerId));
+      setPlayerIds(playerIds);
+      setCompletedPlayerIds(completed);
 
-      if (playerIds.length > 0 && finishedCount === playerIds.length) {
+      if (playerIds.length > 0 && playerIds.every((id) => completed.has(id))) {
         navigate("/funnies-showcase", { replace: true });
       }
-    }, (snapshotError) => {
-      console.error("Failed to track funnies caption progress", snapshotError);
-      setError("We could not load player progress. Please check your connection.");
-    });
-  }, [navigate, playerId, roomId]);
+    }, handleProgressError);
+    const stopPlayers = subscribeToRoomPlayers(roomId, setPlayers, handleProgressError);
+    return () => {
+      stopRoom();
+      stopPlayers();
+    };
+  }, [navigate, roomId]);
 
   const handleCaptionChange = (event) => {
     const nextCaptions = { ...captions, [currentImageId]: event.target.value };
@@ -207,7 +217,7 @@ export default function FunniesCaptionPage() {
           "funnies.updatedAt": serverTimestamp(),
         });
       });
-      setIsPlayerComplete(true);
+      setCompletedPlayerIds((completed) => new Set(completed).add(playerId));
       try {
         sessionStorage.removeItem(draftKey(roomId, playerId));
       } catch {
@@ -301,13 +311,20 @@ export default function FunniesCaptionPage() {
 
       <aside className="panel space-y-2">
         <p className="section-label">Player progress</p>
-        <p>{completedCount} of {playersCount || "?"} players finished.</p>
+        <p>{playerIds.length - pendingPlayerIds.size} of {playerIds.length || "?"} players finished.</p>
         {isPlayerComplete && (
           <p className="font-semibold text-accent" role="status">
             Your captions are in. Waiting for the other players…
           </p>
         )}
       </aside>
+      {isPlayerComplete && (
+        <PlayersAndRoles
+          players={roomPlayers}
+          pendingPlayerIds={pendingPlayerIds}
+          pendingLabel="Has unsubmitted captions"
+        />
+      )}
     </div>
   );
 }

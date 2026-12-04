@@ -2,7 +2,7 @@ import React from "react";
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { arrayUnion, collection, doc, getDocFromServer, onSnapshot, runTransaction } from "firebase/firestore";
-import { getListOfPlayersFromRoomId, getRoomIdFromPlayerId } from "../utils/player-utils";
+import { getListOfPlayersFromRoomId, getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
 import { buildVoteKey, encodeResponsesMap } from "../utils/funnies-utils";
 import FunniesCaptionPage from "./FunniesCaptionPage";
 import FunniesShowcasePage from "./FunniesShowcasePage";
@@ -21,6 +21,7 @@ jest.mock("firebase/firestore", () => ({
 jest.mock("../utils/player-utils", () => ({
   getListOfPlayersFromRoomId: jest.fn(),
   getRoomIdFromPlayerId: jest.fn(),
+  subscribeToRoomPlayers: jest.fn(),
 }));
 
 const images = ["/comicstrips/1.png", "/comicstrips/2.png", "/comicstrips/3.png", "/comicstrips/4.png"];
@@ -86,6 +87,10 @@ beforeEach(() => {
   arrayUnion.mockImplementation((value) => ({ append: value }));
   getRoomIdFromPlayerId.mockResolvedValue("room");
   getListOfPlayersFromRoomId.mockResolvedValue(players);
+  subscribeToRoomPlayers.mockImplementation((roomId, onPlayers) => {
+    onPlayers(players);
+    return () => {};
+  });
   onSnapshot.mockImplementation((ref, listen) => {
     listeners.add(listen);
     listen(snapshot());
@@ -156,6 +161,31 @@ test("keeps drafts while revisiting comics and submits every caption together", 
   }).alex);
   await publishRoom();
   expect(await view.findByRole("heading", { name: "Funnies Showcase" })).toBeTruthy();
+});
+
+test("shows who is still writing after a player submits their captions", async () => {
+  const thirdPlayer = { id: "cam", playerName: "Cam" };
+  room.players.push(thirdPlayer.id);
+  subscribeToRoomPlayers.mockImplementationOnce((roomId, onPlayers) => {
+    onPlayers([...players, thirdPlayer, { id: "former", playerName: "Former player" }]);
+    return () => {};
+  });
+
+  const view = within(renderPlayer("bea", "/funnies-caption").container);
+  expect(await view.findByText("Your captions are in. Waiting for the other players…")).toBeTruthy();
+  const roster = within(await view.findByRole("region", { name: "Players and roles" }));
+  const playerRow = (name) => within(roster.getByText(name).closest("li"));
+  const pendingLabel = "Has unsubmitted captions";
+  expect(playerRow("Alex").getByText(pendingLabel)).toBeTruthy();
+  expect(playerRow("Cam").getByText(pendingLabel)).toBeTruthy();
+  expect(playerRow("Bea").queryByText(pendingLabel)).toBeNull();
+  expect(roster.queryByText("Former player")).toBeNull();
+
+  room.funnies.completedPlayers.push("alex");
+  await publishRoom();
+  expect(playerRow("Alex").queryByText(pendingLabel)).toBeNull();
+  expect(playerRow("Cam").getByText(pendingLabel)).toBeTruthy();
+  expect(view.getByText("2 of 3 players finished.")).toBeTruthy();
 });
 
 test("shares reveals and advancement across players, and ignores a stale second click", async () => {
