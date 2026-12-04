@@ -106,11 +106,13 @@ export default function WaitingRoomPage() {
         <ul className="player-list">
           {players.map(player => {
             const name = player.playerName || "Unnamed Player";
+            const isCurrentPlayer = player.id === playerId;
             return (
               <li key={player.id} className="flex flex-wrap items-center justify-between gap-x-3 py-2">
-                {player.id === playerId ? (
-                  <label className="flex flex-wrap items-center gap-x-2">
-                    <span className="min-w-0 break-words font-medium">{name} (you)</span>
+                <span className="min-w-0 break-words font-medium">{name}{isCurrentPlayer && " (you)"}</span>
+                {isCurrentPlayer ? (
+                  <label className="ml-auto flex items-center gap-x-2">
+                    <span className="text-sm text-muted">Ready</span>
                     <input
                       type="checkbox"
                       className="readiness-check"
@@ -119,15 +121,11 @@ export default function WaitingRoomPage() {
                       disabled={savingReady || starting || room?.isJoinable === false}
                       onChange={handleReady}
                     />
-                    <span className="text-sm text-muted">Ready</span>
                   </label>
                 ) : (
-                  <>
-                    <span className="min-w-0 break-words font-medium">{name}</span>
-                    <span className={player.isReady ? "text-sm text-accent" : "text-sm text-muted"}>
-                      {player.isReady ? "Ready" : "Waiting"}
-                    </span>
-                  </>
+                  <span className={`ml-auto text-sm ${player.isReady ? "text-accent" : "text-muted"}`}>
+                    {player.isReady ? "Ready" : "Waiting"}
+                  </span>
                 )}
               </li>
             );
