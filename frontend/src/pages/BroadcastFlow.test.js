@@ -1,11 +1,12 @@
 import React from 'react';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { collection, deleteDoc, doc, getDocFromServer, getDocs, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import AllRoomsList from '../components/AllRoomsList';
 import axios from '../config/axios';
 import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from '../utils/player-utils';
 import useTypingActivity from '../utils/use-typing-activity';
+import JoinRoomPage from './JoinRoomPage';
 import WaitingRoomPage from './WaitingRoomPage';
 import TopicVotePage from './TopicVotePage';
 import Teleprompter from './Teleprompter';
@@ -15,8 +16,9 @@ jest.mock('../config/firebase', () => ({
     playerCollectionRef: 'players',
     roomsCollectionRef: 'rooms',
 }));
-jest.mock('../config/axios', () => ({ get: jest.fn() }));
+jest.mock('../config/axios', () => ({ get: jest.fn(), post: jest.fn() }));
 jest.mock('../utils/player-utils', () => ({
+    getPlayerDataFromPlayerId: jest.fn(),
     getRoomIdFromPlayerId: jest.fn(),
     subscribeToRoomPlayers: jest.fn(),
 }));
@@ -24,6 +26,7 @@ jest.mock('firebase/firestore', () => ({
     collection: jest.fn(),
     deleteDoc: jest.fn(),
     doc: jest.fn(),
+    getDoc: jest.fn(),
     getDocFromServer: jest.fn(),
     getDocs: jest.fn(),
     onSnapshot: jest.fn(),
@@ -83,6 +86,51 @@ beforeEach(() => {
 });
 
 afterEach(() => localStorage.clear());
+
+test('joins from Active rooms in one request and opens the lobby without a lookup', async () => {
+    localStorage.clear();
+    onSnapshot.mockImplementation((ref, listen) => {
+        if (ref === 'db/rooms') {
+            listen({ docs: [snapshot({ ...room, createdAt: new Date() }, 'test-room')] });
+        }
+        return jest.fn();
+    });
+    axios.post.mockRejectedValueOnce({ response: { data: { message: 'Wrong password' } } });
+    axios.post.mockResolvedValueOnce({
+        data: { success: true, roomId: 'test-room', playerId: 'alex', roomName: 'Pet', gameType: 'broadcast' },
+    });
+    render(
+        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <Routes>
+                <Route path="/" element={<AllRoomsList />} />
+                <Route path="/join-room" element={<JoinRoomPage />} />
+                <Route path="/waiting-room" element={<WaitingRoomPage />} />
+            </Routes>
+        </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pet Broadcast' }));
+    expect(screen.getByRole('heading', { name: 'Join Pet' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Alex' } });
+    fireEvent.change(screen.getByLabelText('Room password'), { target: { value: 'incorrect' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Wrong password');
+    expect(localStorage.getItem('playerId')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Room password'), { target: { value: 'a + b' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Join Room' }));
+    await screen.findByRole('region', { name: 'Pet' });
+    expect(axios.post).toHaveBeenCalledTimes(2);
+    const [url, body, options] = axios.post.mock.calls[1];
+    expect(url).toMatch(/\/joinRoom$/);
+    expect(Object.fromEntries(body)).toEqual({ roomId: 'test-room', playerName: 'Alex', password: 'a + b' });
+    expect(options.headers['Content-Type']).toBe('application/x-www-form-urlencoded');
+    expect(localStorage.getItem('playerId')).toBe('alex');
+    expect(localStorage.getItem('gameType')).toBe('broadcast');
+    expect(getDoc).not.toHaveBeenCalled();
+    expect(getRoomIdFromPlayerId).not.toHaveBeenCalled();
+    expect(subscribeToRoomPlayers).toHaveBeenCalledWith('test-room', expect.any(Function), expect.any(Function));
+});
 
 test('keeps players in the lobby until a single enabled Start Game click closes the room', async () => {
     renderFlow('/waiting-room');

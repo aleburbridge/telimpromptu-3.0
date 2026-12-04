@@ -10,8 +10,8 @@ export default function WaitingRoomPage() {
   const navigate = useNavigate();
   const { state } = useLocation();
   const playerId = localStorage.getItem("playerId");
-  const createdRoom = state?.playerId === playerId ? state : null;
-  const [roomId, setRoomId] = useState(createdRoom?.roomId ?? "");
+  const initialRoom = state?.playerId === playerId ? state : null;
+  const [roomId, setRoomId] = useState(initialRoom?.roomId ?? "");
   const [room, setRoom] = useState(null);
   const [players, setPlayers] = useState([]);
   const [savingReady, setSavingReady] = useState(false);
@@ -101,7 +101,7 @@ export default function WaitingRoomPage() {
       </header>
       <section className="panel space-y-3" aria-labelledby="waiting-room-name">
         <h2 id="waiting-room-name" className="section-title break-words">
-          {room?.roomName || createdRoom?.roomName || "Players"}
+          {room?.roomName || initialRoom?.roomName || "Players"}
         </h2>
         <ul className="player-list">
           {players.map(player => {

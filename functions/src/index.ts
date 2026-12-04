@@ -141,53 +141,72 @@ function newPlayerData(playerName: string, roomId: string) {
   };
 }
 
-export const savePlayerToDb = functions.https.onRequest((req, res) => {
-  corsHandler(req, res, async () => {
-    try {
-      const { playerName, roomId } = req.body;
-
-      if (!playerName || !roomId) {
-        return res
-          .status(400)
-          .send({
+function savePlayer(requirePassword: boolean) {
+  return functions.https.onRequest((req, res) => {
+    corsHandler(req, res, async () => {
+      try {
+        const { playerName, roomId, password } = req.body ?? {};
+        if (typeof playerName !== "string" || !playerName ||
+            typeof roomId !== "string" || !roomId || roomId.includes("/")) {
+          return res.status(400).send({
             success: false,
             message: "playerName and roomId are required",
           });
-      }
-
-      const roomRef = roomsCollectionRef.doc(roomId);
-      const playerRef = playersCollectionRef.doc();
-      const names = playersCollectionRef
-        .where("playerName", "==", playerName)
-        .where("roomId", "==", roomId);
-      const error = await firestore.runTransaction(async (transaction) => {
-        const room = (await transaction.get(roomRef)).data();
-        if (!room) return { status: 404, message: "Room not found" };
-        if (room.isJoinable === false) {
-          return { status: 409, message: "You can no longer join this room" };
         }
-        if (!(await transaction.get(names)).empty) {
-          return { status: 409, message: "Name taken" };
+        if (requirePassword && (typeof password !== "string" || !password)) {
+          return res.status(400).send({ success: false, message: "Room password is required" });
         }
 
-        transaction.create(playerRef, newPlayerData(playerName, roomId));
-        transaction.update(roomRef, { players: FieldValue.arrayUnion(playerRef.id) });
-        return null;
-      });
+        const roomRef = roomsCollectionRef.doc(roomId);
+        const playerRef = playersCollectionRef.doc();
+        const names = playersCollectionRef
+          .where("playerName", "==", playerName)
+          .where("roomId", "==", roomId)
+          .limit(1);
+        const result = await firestore.runTransaction(async (transaction) => {
+          const [roomSnapshot, matchingNames] = await Promise.all([
+            transaction.get(roomRef),
+            transaction.get(names),
+          ]);
+          const room = roomSnapshot.data();
+          if (!room) return { status: 404, message: "Room not found" };
+          if (requirePassword && room.password !== password) {
+            return { status: 403, message: "Wrong password" };
+          }
+          if (room.isJoinable === false) {
+            return { status: 409, message: "You can no longer join this room" };
+          }
+          if (!matchingNames.empty) return { status: 409, message: "Name taken" };
 
-      if (error) return res.status(error.status).send({ success: false, message: error.message });
-      return res.status(200).send({ success: true, playerId: playerRef.id });
-    } catch (error) {
-      console.error("Error in player creation process: ", error);
-      return res
-        .status(500)
-        .send({
+          transaction.create(playerRef, newPlayerData(playerName, roomId));
+          transaction.update(roomRef, { players: FieldValue.arrayUnion(playerRef.id) });
+          return {
+            roomName: room.roomName ?? "",
+            gameType: normalizeGameType(room.gameType),
+          };
+        });
+
+        if (result.status) {
+          return res.status(result.status).send({ success: false, message: result.message });
+        }
+        return res.status(200).send({
+          success: true,
+          playerId: playerRef.id,
+          ...(requirePassword && { roomId, roomName: result.roomName, gameType: result.gameType }),
+        });
+      } catch (error) {
+        console.error("Error in player creation process:", error);
+        return res.status(500).send({
           success: false,
           message: "Failed to create player due to an error.",
         });
-    }
+      }
+    });
   });
-});
+}
+
+export const savePlayerToDb = savePlayer(false);
+export const joinRoom = savePlayer(true);
 
 // ----------------- ROOM FUNCTIONS -------------------
 

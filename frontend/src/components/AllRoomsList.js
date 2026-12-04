@@ -53,7 +53,11 @@ export default function AllRoomsList({ selectedGameType }) {
 
   const handleRoomClick = (room) => () => {
     navigate("/join-room", {
-      state: { roomIdToJoin: room.id, gameType: room.gameType },
+      state: {
+        roomIdToJoin: room.id,
+        roomName: room.roomName || "",
+        gameType: room.gameType,
+      },
     });
   };
 
