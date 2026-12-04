@@ -1,7 +1,7 @@
 import React from 'react';
 import TypingIndicator from './TypingIndicator';
 
-export default function PlayersAndRoles({ players, typingPlayers }) {
+export default function PlayersAndRoles({ players, pendingPlayerIds }) {
     return (
         <section className="panel space-y-2" aria-label="Players and roles">
             <p className="section-label">Players and roles</p>
@@ -11,7 +11,7 @@ export default function PlayersAndRoles({ players, typingPlayers }) {
                         <li key={id} className="break-words py-2 text-sm">
                             {role && <span className="font-semibold capitalize">{role}: </span>}
                             {playerName || 'Unnamed Player'}
-                            {typingPlayers?.has(id) && <TypingIndicator label="Typing" />}
+                            {pendingPlayerIds?.has(id) && <TypingIndicator label="Has unsubmitted prompts" />}
                         </li>
                     ))}
                 </ul>

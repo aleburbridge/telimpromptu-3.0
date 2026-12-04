@@ -5,7 +5,6 @@ import { roomsCollectionRef } from "../config/firebase";
 import PlayersAndRoles from "../components/PlayersAndRoles";
 import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
 import { fillPromptPlaceholders, getPromptOwners, getSegments, hasPromptAnswer, savePromptAnswer } from "../utils/scripts-utils";
-import useTypingActivity from "../utils/use-typing-activity";
 
 export default function PromptAnswering() {
   const [playerId] = useState(() => localStorage.getItem("playerId"));
@@ -15,7 +14,6 @@ export default function PromptAnswering() {
   const [segments, setSegments] = useState(null);
   const [loadError, setLoadError] = useState("");
   const navigate = useNavigate();
-  const { typingPlayers, markTyping, stopTyping } = useTypingActivity(roomId, playerId);
 
   useEffect(() => {
     let active = true;
@@ -73,12 +71,13 @@ export default function PromptAnswering() {
   const hasAnswer = id => hasPromptAnswer(room?.responses, id);
   const player = players?.find(player => player.id === playerId);
   const owners = getPromptOwners(players ?? []);
-  const pendingPrompts = [...promptsById.values()]
-    .filter(({ id }) => owners.get(id) === playerId && !hasAnswer(id));
+  const unansweredPrompts = [...promptsById.values()].filter(({ id }) => !hasAnswer(id));
+  const pendingPlayerIds = new Set(unansweredPrompts.map(({ id }) => owners.get(id)).filter(Boolean));
+  const pendingPrompts = unansweredPrompts.filter(({ id }) => owners.get(id) === playerId);
   const availablePrompts = pendingPrompts.filter(prompt =>
     [...prompt.description.matchAll(/\{!([\w-]+)\}/g)].every(([, id]) => hasAnswer(id)),
   );
-  const readyToRead = promptsById.size > 0 && [...promptsById.keys()].every(hasAnswer);
+  const readyToRead = promptsById.size > 0 && unansweredPrompts.length === 0;
 
   useEffect(() => {
     if (!loadError && readyToRead) navigate("/teleprompter");
@@ -108,16 +107,16 @@ export default function PromptAnswering() {
           <p className="panel text-muted" role="status">{status}</p>
         ) : (
           fillPromptPlaceholders(availablePrompts, room, players).map(prompt => (
-            <PromptCard key={prompt.id} prompt={prompt} roomId={roomId} markTyping={markTyping} stopTyping={stopTyping} />
+            <PromptCard key={prompt.id} prompt={prompt} roomId={roomId} />
           ))
         )}
       </div>
-      <PlayersAndRoles players={players} typingPlayers={typingPlayers} />
+      <PlayersAndRoles players={players} pendingPlayerIds={pendingPlayerIds} />
     </div>
   );
 }
 
-function PromptCard({ prompt, roomId, markTyping, stopTyping }) {
+function PromptCard({ prompt, roomId }) {
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -126,7 +125,6 @@ function PromptCard({ prompt, roomId, markTyping, stopTyping }) {
   async function submit(event) {
     event.preventDefault();
     if (!answer || saving) return;
-    stopTyping();
     setError("");
     setSaving(true);
     try {
@@ -145,11 +143,7 @@ function PromptCard({ prompt, roomId, markTyping, stopTyping }) {
         <textarea
           className="input"
           value={draft}
-          onChange={event => {
-            setDraft(event.target.value);
-            markTyping();
-          }}
-          onBlur={stopTyping}
+          onChange={event => setDraft(event.target.value)}
           readOnly={saving}
         />
       </label>

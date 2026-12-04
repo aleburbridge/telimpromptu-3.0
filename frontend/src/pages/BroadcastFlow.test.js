@@ -1,12 +1,12 @@
 import React from 'react';
-import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { FieldPath, collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import AllRoomsList from '../components/AllRoomsList';
 import axios from '../config/axios';
 import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from '../utils/player-utils';
-import useTypingActivity from '../utils/use-typing-activity';
 import JoinRoomPage from './JoinRoomPage';
+import PromptAnswering from './PromptAnswering';
 import WaitingRoomPage from './WaitingRoomPage';
 import TopicVotePage from './TopicVotePage';
 import Teleprompter from './Teleprompter';
@@ -23,6 +23,7 @@ jest.mock('../utils/player-utils', () => ({
     subscribeToRoomPlayers: jest.fn(),
 }));
 jest.mock('firebase/firestore', () => ({
+    FieldPath: jest.fn(),
     collection: jest.fn(),
     deleteDoc: jest.fn(),
     doc: jest.fn(),
@@ -59,6 +60,7 @@ function renderFlow(path) {
                 <Route path="/waiting-room" element={<WaitingRoomPage />} />
                 <Route path="/topic-vote" element={<TopicVotePage />} />
                 <Route path="/headline" element={<h1>The headline</h1>} />
+                <Route path="/prompt-answering" element={<PromptAnswering />} />
             </Routes>
         </MemoryRouter>,
     );
@@ -254,32 +256,46 @@ test('keeps a started Broadcast in Active rooms until playback reaches the end',
     }
 });
 
-test('reports typing once for a burst of keystrokes and expires idle activity for other players', () => {
-    jest.useFakeTimers();
-    try {
-        let publishTyping;
-        onSnapshot.mockImplementation((ref, onTyping) => {
-            publishTyping = onTyping;
-            return jest.fn();
-        });
-        const { result, unmount } = renderHook(() => useTypingActivity('test-room', 'alex'));
-        act(() => {
-            result.current.markTyping();
-            result.current.markTyping();
-        });
-        expect(setDoc).toHaveBeenCalledTimes(1);
-        expect(setDoc).toHaveBeenCalledWith('rooms/test-room/typing/alex', { updatedAt: 'server timestamp' });
+test('shows the pencil until each player submits all assigned prompts', async () => {
+    const round = { ...room, segmentIds: ['news'] };
+    axios.get.mockResolvedValue({ data: [{ id: 'news', prompts: [
+        { id: 'event', description: 'Name an event.' },
+        { id: 'place', description: 'Name a place.' },
+        { id: 'reaction', description: 'Describe the reaction to {!event}.' },
+    ] }] });
+    await act(async () => renderFlow('/prompt-answering'));
+    act(() => {
+        publishRoom(snapshot(round));
+        publishPlayers([
+            { ...players[0], prompts: ['event', 'place'] },
+            { ...players[1], prompts: ['reaction'] },
+            players[2],
+        ]);
+    });
 
-        const bekaTypedAt = Date.now();
-        act(() => publishTyping({ docs: [snapshot({ updatedAt: { toMillis: () => bekaTypedAt } }, 'beka')] }));
-        expect(result.current.typingPlayers.has('beka')).toBe(true);
+    const list = screen.getByRole('region', { name: 'Players and roles' });
+    const [alex, beka, sam] = within(list).getAllByRole('listitem');
+    const pencil = player => within(player).queryByText('Has unsubmitted prompts');
+    expect(pencil(alex)).toBeTruthy();
+    expect(pencil(beka)).toBeTruthy();
+    expect(pencil(sam)).toBeNull();
 
-        act(() => jest.advanceTimersByTime(3000));
-        expect(deleteDoc).toHaveBeenCalledWith('rooms/test-room/typing/alex');
-        act(() => jest.advanceTimersByTime(3001));
-        expect(result.current.typingPlayers.has('beka')).toBe(false);
-        unmount();
-    } finally {
-        jest.useRealTimers();
-    }
+    const transaction = { get: () => snapshot(round), update: jest.fn() };
+    runTransaction.mockImplementation((db, submit) => submit(transaction));
+    const eventPrompt = screen.getByRole('textbox', { name: 'Name an event.' });
+    fireEvent.change(eventPrompt, { target: { value: 'A parade' } });
+    fireEvent.blur(eventPrompt);
+    expect(pencil(alex)).toBeTruthy();
+
+    const submitEvent = within(eventPrompt.form).getByRole('button', { name: 'Submit answer' });
+    await act(async () => fireEvent.click(submitEvent));
+    expect(FieldPath).toHaveBeenCalledWith('responses', 'event');
+    expect(transaction.update).toHaveBeenCalledWith('rooms/test-room', expect.any(FieldPath), 'A parade');
+    expect(pencil(alex)).toBeTruthy();
+
+    act(() => publishRoom(snapshot({ ...round, responses: { event: 'A parade' } })));
+    expect(pencil(alex)).toBeTruthy();
+    act(() => publishRoom(snapshot({ ...round, responses: { event: 'A parade', place: 'The park' } })));
+    expect(pencil(alex)).toBeNull();
+    expect(pencil(beka)).toBeTruthy();
 });
