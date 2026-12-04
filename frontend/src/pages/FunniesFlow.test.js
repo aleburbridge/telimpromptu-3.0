@@ -1,7 +1,7 @@
 import React from "react";
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { arrayUnion, collection, doc, getDocFromServer, onSnapshot, runTransaction } from "firebase/firestore";
+import { arrayRemove, arrayUnion, collection, doc, getDocFromServer, onSnapshot, runTransaction } from "firebase/firestore";
 import { getListOfPlayersFromRoomId, getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
 import { buildVoteKey, encodeResponsesMap } from "../utils/funnies-utils";
 import { readPastSessions } from "../utils/past-sessions";
@@ -11,6 +11,7 @@ import FunniesWinnersPage from "./FunniesWinnersPage";
 
 jest.mock("../config/firebase", () => ({ IS_FIREBASE_CONFIGURED: true }));
 jest.mock("firebase/firestore", () => ({
+  arrayRemove: jest.fn(),
   arrayUnion: jest.fn(),
   collection: jest.fn(),
   doc: jest.fn(),
@@ -67,7 +68,7 @@ beforeEach(() => {
     players: players.map(({ id }) => id),
     funnies: {
       images,
-      orders: { alex: images },
+      orders: { alex: images, bea: images },
       responses: encodeResponsesMap({ bea: beaAnswers }),
       completedPlayers: ["bea"],
       votes: {},
@@ -85,6 +86,7 @@ beforeEach(() => {
     return { id: docId, collection: collectionOrId };
   });
   getDocFromServer.mockImplementation(async ({ id }) => ({ data: () => results.get(id) }));
+  arrayRemove.mockImplementation((value) => ({ remove: value }));
   arrayUnion.mockImplementation((value) => ({ append: value }));
   getRoomIdFromPlayerId.mockResolvedValue("room");
   getListOfPlayersFromRoomId.mockResolvedValue(players);
@@ -105,7 +107,9 @@ beforeEach(() => {
         const keys = path.split(".");
         const field = keys.pop();
         const parent = keys.reduce((node, key) => node[key], room);
-        parent[field] = value?.append ? [...new Set([...parent[field], value.append])] : value;
+        if (value?.append) parent[field] = [...new Set([...parent[field], value.append])];
+        else if (value?.remove) parent[field] = parent[field].filter((entry) => entry !== value.remove);
+        else parent[field] = value;
       });
     },
   }));
@@ -187,6 +191,73 @@ test("shows who is still writing after a player submits their captions", async (
   expect(playerRow("Alex").queryByText(pendingLabel)).toBeNull();
   expect(playerRow("Cam").getByText(pendingLabel)).toBeTruthy();
   expect(view.getByText("2 of 3 players finished.")).toBeTruthy();
+});
+
+test("unreadies on request and keeps the captions editable after a reload", async () => {
+  const page = renderPlayer("bea", "/funnies-caption");
+  const view = within(page.container);
+  fireEvent.click(await view.findByRole("button", { name: "Unready" }));
+  const submit = await view.findByRole("button", { name: "Submit Answers" });
+  expect(submit.disabled).toBe(false);
+  expect(room.funnies.completedPlayers).toEqual([]);
+
+  const textbox = view.getByRole("textbox");
+  expect(textbox.value).toBe("Bea 1");
+  fireEvent.change(textbox, { target: { value: "" } });
+  expect(submit.disabled).toBe(true);
+  page.unmount();
+
+  const reloaded = within(renderPlayer("bea", "/funnies-caption").container);
+  const reloadedTextbox = await reloaded.findByRole("textbox");
+  expect(reloadedTextbox.value).toBe("");
+  fireEvent.change(reloadedTextbox, { target: { value: "  New punchline  " } });
+  fireEvent.click(reloaded.getByRole("button", { name: "Submit Answers" }));
+  await reloaded.findByRole("button", { name: "Unready" });
+  expect(room.funnies.completedPlayers).toEqual(["bea"]);
+  expect(room.funnies.responses.bea).toEqual(encodeResponsesMap({
+    bea: { ...beaAnswers, [images[0]]: "New punchline" },
+  }).bea);
+});
+
+test("editing a submitted caption makes other players wait for resubmission", async () => {
+  room.players.push("cam");
+  room.funnies.completedPlayers.push("alex");
+  room.funnies.responses = encodeResponsesMap({ alex: alexAnswers, bea: beaAnswers, cam: alexAnswers });
+
+  const alex = within(renderPlayer("alex", "/funnies-caption").container);
+  await alex.findByRole("button", { name: "Unready" });
+  const bea = within(renderPlayer("bea", "/funnies-caption").container);
+  const textbox = await bea.findByRole("textbox");
+  fireEvent.change(textbox, { target: { value: "Different answer" } });
+  const submit = await bea.findByRole("button", { name: "Submit Answers" });
+  expect(textbox.value).toBe("Different answer");
+  expect(room.funnies.completedPlayers).toEqual(["alex"]);
+  expect(room.funnies.responses.bea).toEqual(encodeResponsesMap({ bea: beaAnswers }).bea);
+  await publishRoom();
+  expect(alex.getByText("1 of 3 players finished.")).toBeTruthy();
+  const beaRow = within(alex.getByText("Bea").closest("li"));
+  expect(beaRow.getByText("Has unsubmitted captions")).toBeTruthy();
+
+  room.funnies.completedPlayers.push("cam");
+  await publishRoom();
+  expect(alex.getByText("2 of 3 players finished.")).toBeTruthy();
+  fireEvent.click(submit);
+  await waitFor(() => expect(room.funnies.completedPlayers).toEqual(["alex", "cam", "bea"]));
+  await publishRoom();
+  fireEvent.click(await alex.findByRole("button", { name: "Reveal Next Caption" }));
+  await waitFor(() => expect(room.funnies.presentation.revealedCount).toBe(2));
+  await publishRoom();
+  expect(alex.getByText("“Different answer”")).toBeTruthy();
+});
+
+test("keeps captions submitted if everyone became ready before the unready request", async () => {
+  const view = within(renderPlayer("bea", "/funnies-caption").container);
+  const unready = await view.findByRole("button", { name: "Unready" });
+  room.funnies.completedPlayers.push("alex");
+  fireEvent.click(unready);
+  expect(await view.findByText("Image 1 of 4")).toBeTruthy();
+  expect(room.funnies.completedPlayers).toEqual(["bea", "alex"]);
+  expect(arrayRemove).not.toHaveBeenCalled();
 });
 
 test("shares reveals and advancement across players, and ignores a stale second click", async () => {

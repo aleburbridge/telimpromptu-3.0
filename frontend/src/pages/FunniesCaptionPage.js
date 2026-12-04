@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  arrayRemove,
   arrayUnion,
   doc,
   onSnapshot,
@@ -34,7 +35,7 @@ export default function FunniesCaptionPage() {
   const [players, setPlayers] = useState(null);
   const [playerIds, setPlayerIds] = useState([]);
   const [completedPlayerIds, setCompletedPlayerIds] = useState(() => new Set());
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionAction, setSubmissionAction] = useState(null);
   const [error, setError] = useState("");
 
   const { roomId, playerId, displayOrder = [] } = session || {};
@@ -180,23 +181,39 @@ export default function FunniesCaptionPage() {
     } catch {
       // The current page still retains the draft when storage is unavailable.
     }
+
+    if (isPlayerComplete) updateSubmission("unready");
   };
 
-  const handleSubmit = async () => {
-    if (!isComplete || isSubmitting || isPlayerComplete) return;
+  const updateSubmission = async (action) => {
+    const isSubmitting = action === "submit";
+    if (submissionAction || (isSubmitting && (!isComplete || isPlayerComplete))) return;
 
-    setIsSubmitting(true);
+    setSubmissionAction(action);
     setError("");
     try {
       const roomRef = doc(db, "rooms", roomId);
-      await runTransaction(db, async (transaction) => {
+      const showcaseStarted = await runTransaction(db, async (transaction) => {
         const snapshot = await transaction.get(roomRef);
-        if (!snapshot.exists() || !snapshot.data().players?.includes(playerId)) {
+        const room = snapshot.data();
+        if (!room?.players?.includes(playerId)) {
           throw new Error("Player is no longer in this room");
         }
 
-        const funnies = snapshot.data().funnies || {};
-        if (funnies.completedPlayers?.includes(playerId)) return;
+        const funnies = room.funnies || {};
+        const completed = new Set(funnies.completedPlayers);
+        if (!isSubmitting) {
+          if (room.players.every((id) => completed.has(id))) return true;
+          if (completed.has(playerId)) {
+            transaction.update(roomRef, {
+              "funnies.completedPlayers": arrayRemove(playerId),
+              "funnies.updatedAt": serverTimestamp(),
+            });
+          }
+          return false;
+        }
+
+        if (completed.has(playerId)) return false;
 
         const images = sanitizeImageSet(funnies.images);
         if (!calculateCompletionState({
@@ -216,18 +233,35 @@ export default function FunniesCaptionPage() {
           "funnies.completedPlayers": arrayUnion(playerId),
           "funnies.updatedAt": serverTimestamp(),
         });
+        return false;
       });
-      setCompletedPlayerIds((completed) => new Set(completed).add(playerId));
-      try {
-        sessionStorage.removeItem(draftKey(roomId, playerId));
-      } catch {
-        // Submission is already saved in the room.
+
+      if (showcaseStarted) {
+        navigate("/funnies-showcase", { replace: true });
+        return;
+      }
+
+      setCompletedPlayerIds((completed) => {
+        const nextCompleted = new Set(completed);
+        if (isSubmitting) nextCompleted.add(playerId);
+        else nextCompleted.delete(playerId);
+        return nextCompleted;
+      });
+
+      if (isSubmitting) {
+        try {
+          sessionStorage.removeItem(draftKey(roomId, playerId));
+        } catch {
+          // Submission is already saved in the room.
+        }
       }
     } catch (submitError) {
-      console.error("Failed to submit captions", submitError);
-      setError("We could not submit your captions. Please try again.");
+      console.error("Failed to update caption submission", submitError);
+      setError(isSubmitting
+        ? "We could not submit your captions. Please try again."
+        : "We could not change your readiness. Select Unready to try again.");
     } finally {
-      setIsSubmitting(false);
+      setSubmissionAction(null);
     }
   };
 
@@ -272,7 +306,7 @@ export default function FunniesCaptionPage() {
           <textarea
             value={captions[currentImageId] || ""}
             onChange={handleCaptionChange}
-            readOnly={isPlayerComplete || isSubmitting}
+            readOnly={submissionAction === "submit"}
             rows={4}
             id="funnies-caption"
             className="input"
@@ -300,11 +334,13 @@ export default function FunniesCaptionPage() {
           </button>
           <button
             type="button"
-            className="btn btn-primary"
-            onClick={handleSubmit}
-            disabled={!isComplete || isSubmitting || isPlayerComplete}
+            className={isPlayerComplete ? "btn btn-secondary" : "btn btn-primary"}
+            onClick={() => updateSubmission(isPlayerComplete ? "unready" : "submit")}
+            disabled={Boolean(submissionAction) || (!isPlayerComplete && !isComplete)}
           >
-            {isSubmitting ? "Submitting…" : "Submit Answers"}
+            {submissionAction === "submit" && "Submitting…"}
+            {submissionAction === "unready" && "Updating…"}
+            {!submissionAction && (isPlayerComplete ? "Unready" : "Submit Answers")}
           </button>
         </div>
       </section>
