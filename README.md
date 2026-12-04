@@ -14,6 +14,7 @@ this will show a special testing button on the homepage
 
 Open `/script-review` or choose **Review scripts** on the home page with Teleprompter selected.
 Select a gold sample response to see its prompt. **Unlock editing** accepts the script editor key.
+Once unlocked, select white dialogue or a segment name to edit it in place.
 Script lines, their speakers, segment names, and prompt hints are saved for future broadcasts. Sample answers, headlines, and cast names are saved for reviews of the selected topic. Players supply those values in a live game.
 
 Run these commands from the repository root to test locally.

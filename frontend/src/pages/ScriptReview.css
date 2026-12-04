@@ -71,16 +71,22 @@
   color: var(--review-answer);
 }
 
-.script-review-prompt-link {
+.script-review-text-action {
   text-decoration: underline;
   text-decoration-color: rgb(255 218 113 / 55%);
   text-underline-offset: 0.2em;
   cursor: pointer;
 }
 
-.script-review-prompt-link:hover,
-.script-review-prompt-link:focus-visible {
+.script-review-text-action:hover,
+.script-review-text-action:focus-visible {
   text-decoration-color: currentColor;
+}
+
+.script-review-script-link {
+  color: inherit;
+  text-decoration-color: rgb(255 255 255 / 55%);
+  text-decoration-style: dotted;
 }
 
 .script-review-prompt-dialog {
@@ -198,7 +204,7 @@
   color: var(--accent);
 }
 
-.script-review-variable.script-review-prompt-link {
+.script-review-variable.script-review-text-action {
   text-decoration-color: currentColor;
 }
 

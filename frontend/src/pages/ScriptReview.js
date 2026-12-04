@@ -156,7 +156,7 @@ export default function ScriptReview() {
           <div className="script-review-preview-header">
             <h2 className="section-title" id="script-review-heading">Teleprompter preview</h2>
             <div className="script-review-legend">
-              <span>Scripted text</span>
+              <span>Scripted text{editorKey && " (select to edit)"}</span>
               <span className="script-review-response">
                 Sample responses{review?.segments.some(segment => segment.prompts?.length) && " (select to view prompt)"}
               </span>
@@ -215,10 +215,12 @@ function ReviewDialogue({ review, onInspect, editor }) {
       return { role, name: player ? `${role} (${player.playerName})` : role };
     });
     const label = index === 0 ? "Opening" : index === segments.length - 1 ? "Closing" : `Story ${index}`;
-    const heading = (
+    const heading = onEdit => (
       <h3 className="script-review-segment-title">
         <span>{label}</span>
-        {segment.name}
+        {onEdit ? (
+          <ReviewTextAction text={segment.name} onActivate={onEdit} className="script-review-script-link" />
+        ) : segment.name}
       </h3>
     );
     return (
@@ -228,31 +230,35 @@ function ReviewDialogue({ review, onInspect, editor }) {
             target={{ field: "name", segmentId: segment.id }} onSave={editor.publish} saving={editor.saving}>
             {heading}
           </InlineScriptEdit>
-        ) : heading}
+        ) : heading()}
         <div className="teleprompter-type script-review-dialogue">
           {dialogue.map(({ speaker, speakerRole, parts }, line) => {
             const continues = speaker === dialogue[line - 1]?.speaker;
-            const content = (
+            const content = onEdit => (
               <p dir="auto">
                 {!continues && (
                   <span className="text-accent">
                     {editor && speakerRole ? (
-                      <PromptLink text={speaker} className="script-review-variable"
-                        onInspect={() => editor.inspectSample({ field: "playerName", key: speakerRole }, speaker)} />
+                      <ReviewTextAction text={speaker} className="script-review-variable" opensDialog
+                        onActivate={() => editor.inspectSample({ field: "playerName", key: speakerRole }, speaker)} />
                     ) : speaker}{": "}
                   </span>
                 )}
                 {parts.map(({ text, promptId, variable }, part) => {
                   if (editor && variable) {
-                    return <PromptLink text={text} className="script-review-variable" key={part}
-                      onInspect={() => editor.inspectSample(variable,
+                    return <ReviewTextAction text={text} className="script-review-variable" key={part} opensDialog
+                      onActivate={() => editor.inspectSample(variable,
                         variable.field === "headline" ? review.headline : players.find(player => player.role === variable.key)?.[variable.field],
                       )} />;
                   }
-                  if (!promptId) return text;
+                  if (!promptId) {
+                    return onEdit && text.trim()
+                      ? <ReviewTextAction text={text} className="script-review-script-link" key={part} onActivate={onEdit} />
+                      : text;
+                  }
                   const prompt = promptsById.get(promptId);
                   return prompt
-                    ? <PromptLink key={part} text={text} onInspect={() => onInspect(prompt)} />
+                    ? <ReviewTextAction key={part} text={text} opensDialog onActivate={() => onInspect(prompt)} />
                     : <span className="script-review-response" key={part}>{text}</span>;
                 })}
               </p>
@@ -266,7 +272,7 @@ function ReviewDialogue({ review, onInspect, editor }) {
                     onSave={editor.publish} saving={editor.saving} multiline>
                     {content}
                   </InlineScriptEdit>
-                ) : content}
+                ) : content()}
               </div>
             );
           })}
@@ -276,19 +282,21 @@ function ReviewDialogue({ review, onInspect, editor }) {
   });
 }
 
-function PromptLink({ text, onInspect, className = "script-review-response" }) {
+function ReviewTextAction({ text, onActivate, className = "script-review-response", opensDialog = false }) {
   return (
-    <a href="#script-review-prompt" role="button" className={`${className} script-review-prompt-link`}
-      aria-haspopup="dialog" aria-controls="script-review-prompt"
+    <a href={opensDialog ? "#script-review-prompt" : "#script-review-preview"} role="button"
+      className={`${className} script-review-text-action`}
+      aria-haspopup={opensDialog ? "dialog" : undefined}
+      aria-controls={opensDialog ? "script-review-prompt" : undefined}
       onClick={event => {
         event.preventDefault();
-        onInspect();
+        onActivate();
       }}
       onKeyDown={event => {
         if (event.key === " ") event.preventDefault();
       }}
       onKeyUp={event => {
-        if (event.key === " ") onInspect();
+        if (event.key === " ") onActivate();
       }}>
       {text}
     </a>

@@ -87,12 +87,12 @@ export function EditForm({ changes, onSave, onCancel, saving, children }) {
   );
 }
 
-export function EditText({ label, value, onChange, multiline }) {
+export function EditText({ label, value, onChange, multiline, autoFocus = false }) {
   const Input = multiline ? "textarea" : "input";
   return (
     <label className="field">
       <span className="field-label">{label}</span>
-      <Input className="input" value={value} onChange={event => onChange(event.target.value)} required />
+      <Input className="input" value={value} onChange={event => onChange(event.target.value)} autoFocus={autoFocus} required />
     </label>
   );
 }
@@ -116,18 +116,22 @@ export function InlineScriptEdit({ label, buttonLabel, target, value, onSave, sa
             </select>
           </label>
         )}
-        <EditText label={label} value={draft.value} multiline={multiline}
+        <EditText label={label} value={draft.value} multiline={multiline} autoFocus
           onChange={value => setDraft(current => ({ ...current, value }))} />
         {multiline && <p className="text-sm text-muted">Placeholders such as {"{!prompt-id}"} insert answers into the script.</p>}
       </EditForm>
     );
   }
 
+  function beginEdit() {
+    if (!saving) setDraft({ before: value, value, originalSpeaker: speaker?.value, speaker: speaker?.value });
+  }
+
   return (
     <>
-      {children}
+      {children(saving ? undefined : beginEdit)}
       <button type="button" className="script-review-edit-line text-link" disabled={saving}
-        onClick={() => setDraft({ before: value, value, originalSpeaker: speaker?.value, speaker: speaker?.value })}>
+        onClick={beginEdit}>
         {buttonLabel}
       </button>
     </>
