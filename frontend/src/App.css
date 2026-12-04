@@ -36,12 +36,14 @@
   text-align: center;
 }
 
-.site-footer a {
+.site-footer a,
+.comic-credits a {
   color: var(--yellow);
   text-decoration: none;
 }
 
-.site-footer a:hover {
+.site-footer a:hover,
+.comic-credits a:hover {
   color: var(--text);
 }
 

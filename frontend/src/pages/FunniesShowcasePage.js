@@ -7,6 +7,8 @@ import {
   getRoomIdFromPlayerId,
 } from "../utils/player-utils";
 import { GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
+import ComicCredits from "../components/ComicCredits";
+import { archiveFunniesResults, funniesWinnersPath } from "../utils/funnies-results";
 import {
   buildVoteKey,
   decodeResponsesMap,
@@ -124,7 +126,7 @@ export default function FunniesShowcasePage() {
 
       const nextRound = getRound(data);
       if (nextRound.hasFinished) {
-        navigate("/funnies-winners", { replace: true });
+        navigate(funniesWinnersPath(data.funnies.resultsId), { replace: true });
         return;
       }
 
@@ -147,7 +149,8 @@ export default function FunniesShowcasePage() {
         const snapshot = await transaction.get(roomRef);
         if (!snapshot.exists()) throw new Error("Room not found");
 
-        const current = getRound(snapshot.data());
+        const currentRoom = snapshot.data();
+        const current = getRound(currentRoom);
         if (
           current.imageIndex !== imageIndex ||
           current.imageId !== imageId ||
@@ -190,10 +193,14 @@ export default function FunniesShowcasePage() {
         }
 
         if (current.canAdvance) {
-          transaction.update(roomRef, {
+          const changes = {
             "funnies.presentation": { imageIndex: imageIndex + 1, revealedCount: 1 },
             "funnies.updatedAt": updatedAt,
-          });
+          };
+          if (current.imageIndex + 1 === current.imageCount) {
+            changes["funnies.resultsId"] = archiveFunniesResults(transaction, currentRoom.funnies, playersMap);
+          }
+          transaction.update(roomRef, changes);
         }
       });
     } catch (updateError) {
@@ -287,7 +294,7 @@ export default function FunniesShowcasePage() {
           </div>
         )}
 
-        <div className="panel space-y-2">
+        <div className="space-y-2">
           <p className="text-sm text-muted" role="status">
             {round.voteCount} of {round.playerIds.length} players voted.
           </p>
@@ -301,6 +308,8 @@ export default function FunniesShowcasePage() {
           </button>
           {actionError && <p className="text-sm text-danger" role="alert">{actionError}</p>}
         </div>
+
+        <ComicCredits />
       </section>
     </div>
   );

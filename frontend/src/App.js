@@ -5,7 +5,7 @@ import JoinRoomPage from "./pages/JoinRoomPage";
 import WaitingRoomPage from "./pages/WaitingRoomPage";
 import HeadlinePage from "./pages/HeadlinePage";
 import TopicVotePage from "./pages/TopicVotePage";
-import { Route, Routes, Link, useLocation } from "react-router-dom";
+import { Route, Routes, Link, useLocation, useMatch } from "react-router-dom";
 import { SecretPage } from "./pages/SecretPage";
 // import { ScriptWritingPage } from './pages/ScriptWritingPage';
 import Footer from "./components/Footer";
@@ -20,6 +20,7 @@ function App() {
   const location = useLocation();
   const isTeleprompterPage = location.pathname.startsWith("/teleprompter");
   const isFunniesPage = location.pathname.startsWith("/funnies");
+  const isFunniesShowcasePage = Boolean(useMatch("/funnies-showcase"));
 
   return (
     <div className="App flex flex-col min-h-screen">
@@ -44,10 +45,10 @@ function App() {
           <Route path="/teleprompter/:roomName" element={<Teleprompter />} />
           <Route path="/funnies-caption" element={<FunniesCaptionPage />} />
           <Route path="/funnies-showcase" element={<FunniesShowcasePage />} />
-          <Route path="/funnies-winners" element={<FunniesWinnersPage />} />
+          <Route path="/funnies-winners/:resultId?" element={<FunniesWinnersPage />} />
         </Routes>
       </main>
-      {!isTeleprompterPage && <Footer showComicCredits={isFunniesPage} />}
+      {!isTeleprompterPage && <Footer showComicCredits={isFunniesPage && !isFunniesShowcasePage} />}
     </div>
   );
 }

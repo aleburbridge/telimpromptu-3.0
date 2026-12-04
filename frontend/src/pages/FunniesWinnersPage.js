@@ -1,212 +1,160 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { doc, onSnapshot } from "firebase/firestore";
+import React, { useEffect, useId, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { doc, getDocFromServer, runTransaction } from "firebase/firestore";
 import { db, IS_FIREBASE_CONFIGURED } from "../config/firebase";
+import { GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
 import {
-  decodeResponsesMap,
-  filterCaptionsByImages,
-  sanitizeImageSet,
-  tallyVotesByCaption,
-} from "../utils/funnies-utils";
+  archiveFunniesResults,
+  FUNNIES_RESULTS_COLLECTION,
+  funniesWinnersPath,
+  hasFinishedFunnies,
+} from "../utils/funnies-results";
 import {
   getListOfPlayersFromRoomId,
   getRoomIdFromPlayerId,
 } from "../utils/player-utils";
 
-function groupResponsesByImage({ images, responses, playersMap }) {
-  if (!Array.isArray(images) || images.length === 0) {
-    return [];
-  }
+async function getOrArchiveRoomResults(roomId) {
+  const players = await getListOfPlayersFromRoomId(roomId);
+  const playersMap = Object.fromEntries(
+    players.map((player) => [player.id, player.playerName || "Player"]),
+  );
+  const roomRef = doc(db, "rooms", roomId);
 
-  return images.map((imageId) => {
-    const groupedResponses = Object.entries(responses || {})
-      .map(([playerId, playerResponses]) => {
-        const caption = playerResponses?.[imageId];
-        if (!caption || typeof caption !== "string") {
-          return null;
-        }
-        return {
-          playerId,
-          playerName: playersMap[playerId] || "Anonymous Player",
-          caption,
-        };
-      })
-      .filter(Boolean)
-      .sort((a, b) => a.playerName.localeCompare(b.playerName));
+  return runTransaction(db, async (transaction) => {
+    const room = (await transaction.get(roomRef)).data();
+    if (!room || normalizeGameType(room.gameType) !== GAME_TYPES.FUNNIES) {
+      return "/";
+    }
+    if (!hasFinishedFunnies(room.funnies)) {
+      return "/funnies-showcase";
+    }
 
-    return {
-      imageId,
-      responses: groupedResponses,
-    };
+    let { resultsId } = room.funnies;
+    if (!resultsId) {
+      resultsId = archiveFunniesResults(transaction, room.funnies, playersMap);
+      transaction.update(roomRef, { "funnies.resultsId": resultsId });
+    }
+    return funniesWinnersPath(resultsId);
   });
 }
 
-function selectWinningEntry(responses, tallies) {
-  if (!Array.isArray(responses) || responses.length === 0) {
-    return null;
-  }
-
-  const enriched = responses.map((response) => ({
-    ...response,
-    votes: tallies?.[response.playerId] || 0,
-  }));
-
-  enriched.sort((first, second) => {
-    if (second.votes !== first.votes) {
-      return second.votes - first.votes;
-    }
-    return first.playerName.localeCompare(second.playerName);
-  });
-
-  return enriched[0];
+function isResultsPanel(panel) {
+  return panel
+    && typeof panel.imageId === "string"
+    && /^\/comicstrips\/[\w-]+\.(?:png|jpe?g)$/i.test(panel.imageId)
+    && Array.isArray(panel.captions)
+    && panel.captions.every((entry) => entry
+      && typeof entry.caption === "string"
+      && typeof entry.playerName === "string"
+      && Number.isInteger(entry.votes)
+      && entry.votes >= 0);
 }
 
-export default function FunniesWinnersPage() {
-  const navigate = useNavigate();
+function ResultsShareLink({ resultId }) {
+  const inputId = useId();
+  const [message, setMessage] = useState("");
+  const url = new URL(funniesWinnersPath(resultId), window.location.origin).href;
 
-  const [roomId, setRoomId] = useState("");
-  const [playersMap, setPlayersMap] = useState({});
-  const [images, setImages] = useState([]);
-  const [responses, setResponses] = useState({});
-  const [votes, setVotes] = useState({});
-  const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
-
-  const goHome = useCallback(() => {
-    navigate("/");
-  }, [navigate]);
-
-  useEffect(() => {
-    const initialize = async () => {
-      if (!IS_FIREBASE_CONFIGURED) {
-        setError(
-          "This environment is not connected to Firebase, so winners cannot be displayed.",
-        );
-        setIsLoading(false);
-        return;
-      }
-
-      const storedPlayerId = localStorage.getItem("playerId");
-      if (!storedPlayerId) {
-        goHome();
-        return;
-      }
-      setIsLoading(true);
-      try {
-        const derivedRoomId = await getRoomIdFromPlayerId(storedPlayerId);
-        if (!derivedRoomId) {
-          goHome();
-          return;
-        }
-        setRoomId(derivedRoomId);
-
-        const players = await getListOfPlayersFromRoomId(derivedRoomId);
-        const map = players.reduce((accumulator, player) => {
-          accumulator[player.id] = player.playerName || "Player";
-          return accumulator;
-        }, {});
-        setPlayersMap(map);
-      } catch (initializeError) {
-        console.error("Failed to load winners page", initializeError);
-        setError("We couldn't load the winners. Please try again.");
-        setIsLoading(false);
-      }
-    };
-
-    initialize();
-  }, [goHome]);
-
-  useEffect(() => {
-    if (!roomId || !IS_FIREBASE_CONFIGURED) {
-      return undefined;
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setMessage("Link copied.");
+    } catch {
+      setMessage("Select the link to copy it manually.");
     }
+  }
 
-    const roomRef = doc(db, "rooms", roomId);
-    const unsubscribe = onSnapshot(
-      roomRef,
-      (snapshot) => {
-        if (!snapshot.exists()) {
-          setError("This room is no longer available.");
-          return;
-        }
-        const data = snapshot.data() || {};
-        const funniesData = data.funnies || {};
-
-        const rawImages = Array.isArray(funniesData.images)
-          ? funniesData.images
-          : [];
-        const normalizedImages = sanitizeImageSet(rawImages);
-        setImages(normalizedImages);
-
-        const decodedResponses = decodeResponsesMap(funniesData.responses);
-        const filteredResponses = Object.entries(decodedResponses).reduce(
-          (accumulator, [playerId, playerResponses]) => {
-            accumulator[playerId] = filterCaptionsByImages(
-              playerResponses,
-              normalizedImages,
-            );
-            return accumulator;
-          },
-          {},
-        );
-        setResponses(filteredResponses);
-
-        const votesMap =
-          funniesData.votes && typeof funniesData.votes === "object"
-            ? funniesData.votes
-            : {};
-        setVotes(votesMap);
-        setIsLoading(false);
-      },
-      (snapshotError) => {
-        console.error("Realtime snapshot error while loading winners", snapshotError);
-        setError("We couldn't load the winners. Please try again.");
-      },
-    );
-
-    return () => unsubscribe();
-  }, [roomId]);
-
-  const voteTallies = useMemo(() => tallyVotesByCaption(votes), [votes]);
-
-  const showcaseGroups = useMemo(
-    () => groupResponsesByImage({ images, responses, playersMap }),
-    [images, responses, playersMap],
-  );
-
-  const winningSlides = useMemo(
-    () =>
-      showcaseGroups.map((group, index) => {
-        const winningEntry = selectWinningEntry(
-          group.responses,
-          voteTallies[group.imageId] || {},
-        );
-        return {
-          ...group,
-          displayIndex: index + 1,
-          winner: winningEntry,
-        };
-      }),
-    [showcaseGroups, voteTallies],
-  );
-
-  if (error) {
-    return (
-      <div className="page-frame space-y-4">
-        <h1 className="page-title">The Winners</h1>
-        <p className="text-danger" role="alert">{error}</p>
-        <button type="button" className="btn btn-secondary" onClick={goHome}>
-          Back to Home
-        </button>
+  return (
+    <div className="space-y-2">
+      <label className="field-label" htmlFor={inputId}>Share results</label>
+      <div className="flex flex-wrap gap-2">
+        <input
+          id={inputId}
+          className="input min-w-0 sm:w-auto sm:flex-1"
+          type="url"
+          readOnly
+          value={url}
+          onFocus={(event) => event.currentTarget.select()}
+        />
+        <button type="button" className="btn btn-secondary" onClick={copyLink}>Copy link</button>
       </div>
-    );
-  }
+      <p className="text-sm text-muted">Anyone with the link can see the captions, player names, and vote totals.</p>
+      {message && <p className="text-sm text-muted" role="status">{message}</p>}
+    </div>
+  );
+}
 
-  if (isLoading) {
+function CaptionEntry({ entry }) {
+  return (
+    <>
+      <p className="text-sm font-semibold text-muted break-words">{entry.playerName}</p>
+      <p className="funnies-caption-text">&ldquo;{entry.caption}&rdquo;</p>
+      <p className="text-sm text-accent">{entry.votes} {entry.votes === 1 ? "vote" : "votes"}</p>
+    </>
+  );
+}
+
+function FunniesResults({ resultId }) {
+  const navigate = useNavigate();
+  const [panels, setPanels] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadResults() {
+      if (!IS_FIREBASE_CONFIGURED) {
+        setError("This environment is not connected to Firebase, so winners cannot be displayed.");
+        return;
+      }
+
+      try {
+        if (!resultId) {
+          const playerId = localStorage.getItem("playerId");
+          const roomId = playerId && await getRoomIdFromPlayerId(playerId);
+          if (!active) return;
+          const path = roomId ? await getOrArchiveRoomResults(roomId) : "/";
+          if (active) navigate(path, { replace: true });
+          return;
+        }
+
+        if (!/^[A-Za-z0-9]{20}$/.test(resultId)) {
+          setError("We couldn't find results for this link.");
+          return;
+        }
+
+        const snapshot = await getDocFromServer(doc(db, FUNNIES_RESULTS_COLLECTION, resultId));
+        if (!active) return;
+        const savedPanels = snapshot.data()?.panels;
+        if (!Array.isArray(savedPanels) || !savedPanels.length || !savedPanels.every(isResultsPanel)) {
+          setError("We couldn't find results for this link.");
+          return;
+        }
+        setPanels(savedPanels);
+      } catch (loadError) {
+        if (!active) return;
+        console.error("Failed to load Funnies results", loadError);
+        setError("We couldn't load the winners. Please try again.");
+      }
+    }
+
+    loadResults();
+    return () => { active = false; };
+  }, [navigate, resultId]);
+
+  if (!panels) {
     return (
       <div className="page-frame space-y-4">
         <h1 className="page-title">The Winners</h1>
-        <p className="text-muted" role="status">Setting the stage…</p>
+        {error ? (
+          <>
+            <p className="text-danger" role="alert">{error}</p>
+            <Link to="/" className="btn btn-secondary">Back to Home</Link>
+          </>
+        ) : (
+          <p className="text-muted" role="status">Setting the stage…</p>
+        )}
       </div>
     );
   }
@@ -215,55 +163,54 @@ export default function FunniesWinnersPage() {
     <div className="page-frame page-frame--wide space-y-6">
       <section className="space-y-6">
         <h1 className="page-title">The Winners</h1>
+        <ResultsShareLink resultId={resultId} />
 
         <div className="funnies-winners-grid">
-          {winningSlides.length ? (
-            winningSlides.map((slide) => (
-              <article key={slide.imageId} className="panel funnies-winners-card">
-                <p className="section-label">
-                  Panel {slide.displayIndex}
-                </p>
+          {panels.map(({ imageId, captions }, index) => {
+            const [winner, ...otherCaptions] = captions;
+            return (
+              <article key={imageId} className="panel funnies-winners-card">
+                <p className="section-label">Panel {index + 1}</p>
                 <div className="funnies-image-frame">
                   <img
-                    src={slide.imageId}
-                    alt={`Winning comic panel ${slide.displayIndex}`}
+                    src={imageId}
+                    alt={"Comic panel " + (index + 1)}
                     className="w-full object-contain"
                   />
                 </div>
-                <div className="space-y-2">
-                  {slide.winner ? (
-                    <>
-                      <p className="text-sm font-semibold text-muted break-words">
-                        {slide.winner.playerName}
-                      </p>
-                      <p className="funnies-caption-text">
-                        &ldquo;{slide.winner.caption}&rdquo;
-                      </p>
-                      <p className="text-sm text-accent">
-                        {slide.winner.votes} vote{slide.winner.votes === 1 ? "" : "s"}
-                      </p>
-                    </>
-                  ) : (
-                    <p className="text-muted">
-                      No captions were submitted for this panel.
-                    </p>
-                  )}
-                </div>
+                {winner ? (
+                  <div className="space-y-2">
+                    <CaptionEntry entry={winner} />
+                    {otherCaptions.length > 0 && (
+                      <details className="space-y-2">
+                        <summary className="cursor-pointer text-sm text-muted">Other captions</summary>
+                        <ul className="space-y-3">
+                          {otherCaptions.map((entry, captionIndex) => (
+                            <li key={captionIndex} className="space-y-1">
+                              <CaptionEntry entry={entry} />
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-muted">No captions were submitted for this panel.</p>
+                )}
               </article>
-            ))
-          ) : (
-            <p className="col-span-full text-muted">
-              No winning captions yet.
-            </p>
-          )}
+            );
+          })}
         </div>
       </section>
 
       <nav className="flex flex-wrap gap-3">
-        <button type="button" className="btn btn-secondary" onClick={goHome}>
-          Back to Home
-        </button>
+        <Link to="/" className="btn btn-secondary">Back to Home</Link>
       </nav>
     </div>
   );
+}
+
+export default function FunniesWinnersPage() {
+  const { resultId } = useParams();
+  return <FunniesResults key={resultId} resultId={resultId} />;
 }

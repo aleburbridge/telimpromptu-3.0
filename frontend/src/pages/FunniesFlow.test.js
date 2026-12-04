@@ -1,7 +1,7 @@
 import React from "react";
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { arrayUnion, onSnapshot, runTransaction } from "firebase/firestore";
+import { arrayUnion, collection, doc, getDocFromServer, onSnapshot, runTransaction } from "firebase/firestore";
 import { getListOfPlayersFromRoomId, getRoomIdFromPlayerId } from "../utils/player-utils";
 import { buildVoteKey, encodeResponsesMap } from "../utils/funnies-utils";
 import FunniesCaptionPage from "./FunniesCaptionPage";
@@ -11,7 +11,9 @@ import FunniesWinnersPage from "./FunniesWinnersPage";
 jest.mock("../config/firebase", () => ({ IS_FIREBASE_CONFIGURED: true }));
 jest.mock("firebase/firestore", () => ({
   arrayUnion: jest.fn(),
+  collection: jest.fn(),
   doc: jest.fn(),
+  getDocFromServer: jest.fn(),
   onSnapshot: jest.fn(),
   runTransaction: jest.fn(),
   serverTimestamp: jest.fn(),
@@ -31,19 +33,20 @@ const alexAnswers = Object.fromEntries(images.map((image, index) => [image, `Ale
 
 let room;
 let listeners;
+let results;
 function snapshot() {
   const data = JSON.parse(JSON.stringify(room));
-  return { exists: () => true, data: () => data };
+  return { exists: () => Boolean(data), data: () => data };
 }
 
 function renderPlayer(playerId, path) {
-  localStorage.setItem("playerId", playerId);
+  if (playerId) localStorage.setItem("playerId", playerId);
   return render(
     <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <Routes>
         <Route path="/funnies-caption" element={<FunniesCaptionPage />} />
         <Route path="/funnies-showcase" element={<FunniesShowcasePage />} />
-        <Route path="/funnies-winners" element={<FunniesWinnersPage />} />
+        <Route path="/funnies-winners/:resultId?" element={<FunniesWinnersPage />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -69,6 +72,17 @@ beforeEach(() => {
     },
   };
   listeners = new Set();
+  results = new Map();
+  collection.mockImplementation((db, name) => name);
+  let nextResultId = 0;
+  doc.mockImplementation((dbOrCollection, collectionOrId, docId) => {
+    if (dbOrCollection === "funniesResults") {
+      nextResultId += 1;
+      return { id: String(nextResultId).padStart(20, "0") };
+    }
+    return { id: docId, collection: collectionOrId };
+  });
+  getDocFromServer.mockImplementation(async ({ id }) => ({ data: () => results.get(id) }));
   arrayUnion.mockImplementation((value) => ({ append: value }));
   getRoomIdFromPlayerId.mockResolvedValue("room");
   getListOfPlayersFromRoomId.mockResolvedValue(players);
@@ -79,6 +93,7 @@ beforeEach(() => {
   });
   runTransaction.mockImplementation((db, execute) => execute({
     get: async () => snapshot(),
+    set: (ref, data) => results.set(ref.id, data),
     update: (ref, changes) => {
       Object.entries(changes).forEach(([path, value]) => {
         const keys = path.split(".");
@@ -190,7 +205,32 @@ test("shares reveals and advancement across players, and ignores a stale second 
   expect(bea.getByRole("button", { name: "See Winners" }).disabled).toBe(false);
   fireEvent.click(alex.getByRole("button", { name: "See Winners" }));
   await waitFor(() => expect(room.funnies.presentation.imageIndex).toBe(4));
+  await act(async () => fireEvent.click(bea.getByRole("button", { name: "See Winners" })));
+  expect(results.size).toBe(1);
   await publishRoom();
-  expect(await alex.findByRole("heading", { name: "The Winners" })).toBeTruthy();
-  expect(await bea.findByRole("heading", { name: "The Winners" })).toBeTruthy();
+  const shareLink = (await alex.findByRole("textbox", { name: "Share results" })).value;
+  const sharePath = new URL(shareLink).pathname;
+  expect(sharePath).toBe(`/funnies-winners/${room.funnies.resultsId}`);
+  expect((await bea.findByRole("textbox", { name: "Share results" })).value).toBe(shareLink);
+
+  room = null;
+  localStorage.clear();
+  getRoomIdFromPlayerId.mockClear();
+  getListOfPlayersFromRoomId.mockClear();
+  const guest = within(renderPlayer(null, sharePath).container);
+  expect(await guest.findByText("“Alex 4”")).toBeTruthy();
+  const finalPanel = within(guest.getByText("Panel 4").closest("article"));
+  expect(finalPanel.getByText("2 votes")).toBeTruthy();
+  expect(finalPanel.getByText("“Bea 4”")).toBeTruthy();
+  expect(getRoomIdFromPlayerId).not.toHaveBeenCalled();
+  expect(getListOfPlayersFromRoomId).not.toHaveBeenCalled();
+});
+
+test("archives a previously finished room when a player opens the old winners route", async () => {
+  room.funnies.presentation = { imageIndex: images.length, revealedCount: 1 };
+  const player = within(renderPlayer("bea", "/funnies-winners").container);
+  const shareLink = (await player.findByRole("textbox", { name: "Share results" })).value;
+  expect(new URL(shareLink).pathname).toBe(`/funnies-winners/${room.funnies.resultsId}`);
+  expect(results.size).toBe(1);
+  expect(player.getByText("“Bea 1”")).toBeTruthy();
 });
