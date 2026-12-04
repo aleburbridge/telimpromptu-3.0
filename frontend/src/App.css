@@ -113,6 +113,18 @@
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 
+.share-copy-button {
+  width: 2.75rem;
+  flex: none;
+  padding: 0;
+  color: var(--muted);
+}
+
+.share-copy-button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
 .btn-primary {
   background: var(--primary);
   color: #fff;

@@ -26,7 +26,12 @@ jest.mock("../utils/player-utils", () => ({
   subscribeToRoomPlayers: jest.fn(),
 }));
 
-const images = ["/comicstrips/1.png", "/comicstrips/2.png", "/comicstrips/3.png", "/comicstrips/4.png"];
+const images = [
+  "/comicstrips/1.png",
+  "/comicstrips/2.png",
+  "/comicstrips/3.png",
+  "/comicstrips/caran-changing-of-the-guard.webp",
+];
 const players = [
   { id: "alex", playerName: "Alex" },
   { id: "bea", playerName: "Bea" },
@@ -80,8 +85,8 @@ beforeEach(() => {
   let nextResultId = 0;
   doc.mockImplementation((dbOrCollection, collectionOrId, docId) => {
     if (dbOrCollection === "funniesResults") {
-      nextResultId += 1;
-      return { id: String(nextResultId).padStart(20, "0") };
+      const id = collectionOrId ?? String(++nextResultId).padStart(6, "0").padEnd(20, "0");
+      return { id, collection: dbOrCollection };
     }
     return { id: docId, collection: collectionOrId };
   });
@@ -100,7 +105,9 @@ beforeEach(() => {
     return () => listeners.delete(listen);
   });
   runTransaction.mockImplementation((db, execute) => execute({
-    get: async () => snapshot(),
+    get: async (ref) => ref.collection === "funniesResults"
+      ? { exists: () => results.has(ref.id) }
+      : snapshot(),
     set: (ref, data) => results.set(ref.id, data),
     update: (ref, changes) => {
       Object.entries(changes).forEach(([path, value]) => {
@@ -310,10 +317,11 @@ test("shares reveals and advancement across players, and ignores a stale second 
   await act(async () => fireEvent.click(bea.getByRole("button", { name: "See Winners" })));
   expect(results.size).toBe(1);
   await publishRoom();
-  const shareLink = (await alex.findByRole("textbox", { name: "Share results" })).value;
+  const shareLink = (await alex.findByRole("link", { name: /funnies-winners/ })).href;
   const sharePath = new URL(shareLink).pathname;
+  expect(room.funnies.resultsId).toMatch(/^[A-Za-z0-9]{6}$/);
   expect(sharePath).toBe(`/funnies-winners/${room.funnies.resultsId}`);
-  expect((await bea.findByRole("textbox", { name: "Share results" })).value).toBe(shareLink);
+  expect((await bea.findByRole("link", { name: /funnies-winners/ })).href).toBe(shareLink);
   expect(readPastSessions()).toEqual([{ gameType: "funnies", path: sharePath, title: "Caption Comics", playerName: "Alex" }]);
 
   room = null;
@@ -323,6 +331,7 @@ test("shares reveals and advancement across players, and ignores a stale second 
   const guest = within(renderPlayer(null, sharePath).container);
   expect(await guest.findByText("“Alex 4”")).toBeTruthy();
   const finalPanel = within(guest.getByText("Panel 4").closest("article"));
+  expect(finalPanel.getByRole("img", { name: "Comic panel 4" }).getAttribute("src")).toBe(images[3]);
   expect(finalPanel.getByText("2 votes")).toBeTruthy();
   expect(finalPanel.getByText("“Bea 4”")).toBeTruthy();
   expect(getRoomIdFromPlayerId).not.toHaveBeenCalled();
@@ -330,14 +339,43 @@ test("shares reveals and advancement across players, and ignores a stale second 
   expect(readPastSessions()).toEqual([]);
 });
 
-test("archives a previously finished room when a player opens the old winners route", async () => {
+test("archives a finished room from the old winners route and skips an occupied result ID", async () => {
+  const existingResult = { panels: [{ imageId: images[0], captions: [] }] };
+  results.set("000001", existingResult);
   room.funnies.presentation = { imageIndex: images.length, revealedCount: 1 };
   const player = within(renderPlayer("bea", "/funnies-winners").container);
-  const shareLink = (await player.findByRole("textbox", { name: "Share results" })).value;
-  expect(new URL(shareLink).pathname).toBe(`/funnies-winners/${room.funnies.resultsId}`);
-  expect(results.size).toBe(1);
+  const shareLink = (await player.findByRole("link", { name: /funnies-winners/ })).href;
+  expect(room.funnies.resultsId).toBe("000002");
+  expect(new URL(shareLink).pathname).toBe("/funnies-winners/000002");
+  expect(results.size).toBe(2);
+  expect(results.get("000001")).toBe(existingResult);
   expect(player.getByText("“Bea 1”")).toBeTruthy();
   expect(readPastSessions()[0]).toEqual({
     gameType: "funnies", path: new URL(shareLink).pathname, title: "Caption Comics", playerName: "Bea",
   });
+});
+
+test("loads and copies existing twenty-character share links", async () => {
+  const id = "MjacNr7qAkkhZFPhjKq9";
+  const path = `/funnies-winners/${id}`;
+  results.set(id, { panels: [{ imageId: images[0], captions: [] }] });
+  const session = { gameType: "funnies", path, title: "Caption Comics", playerName: "Bea" };
+  localStorage.setItem("pastSessions", JSON.stringify([session]));
+  expect(readPastSessions()).toEqual([session]);
+
+  const writeText = jest.fn().mockResolvedValue(undefined);
+  const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  try {
+    const guest = within(renderPlayer(null, path).container);
+    const link = await guest.findByRole("link", { name: /funnies-winners/ });
+    expect(link.href).toBe(new URL(path, window.location.origin).href);
+    expect(guest.queryByRole("textbox")).toBeNull();
+    fireEvent.click(guest.getByRole("button", { name: "Copy link" }));
+    expect((await guest.findByRole("status")).textContent).toBe("Link copied.");
+    expect(writeText).toHaveBeenCalledWith(link.href);
+  } finally {
+    if (originalClipboard) Object.defineProperty(navigator, "clipboard", originalClipboard);
+    else delete navigator.clipboard;
+  }
 });

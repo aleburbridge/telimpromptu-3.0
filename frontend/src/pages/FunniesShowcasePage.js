@@ -199,7 +199,7 @@ export default function FunniesShowcasePage() {
             "funnies.updatedAt": updatedAt,
           };
           if (current.imageIndex + 1 === current.imageCount) {
-            changes["funnies.resultsId"] = archiveFunniesResults(transaction, currentRoom.funnies, playersMap);
+            changes["funnies.resultsId"] = await archiveFunniesResults(transaction, currentRoom.funnies, playersMap);
           }
           transaction.update(roomRef, changes);
         }

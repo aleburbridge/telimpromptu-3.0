@@ -1,6 +1,6 @@
 const STORAGE_KEY = "pastSessions";
 const SESSION_LIMIT = 12;
-const RESULT_PATH = /^\/(?:funnies-winners|teleprompter\/replay)\/[A-Za-z0-9]{20}$/;
+const RESULT_PATH = /^\/(?:funnies-winners\/[A-Za-z0-9]{6}|(?:funnies-winners|teleprompter\/replay)\/[A-Za-z0-9]{20})$/;
 
 export function readPastSessions() {
   try {

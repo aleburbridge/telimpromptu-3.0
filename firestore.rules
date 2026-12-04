@@ -8,7 +8,7 @@ service cloud.firestore {
 
     match /funniesResults/{resultId} {
       allow get: if true;
-      allow create: if resultId.matches('[A-Za-z0-9]{20}')
+      allow create: if resultId.matches('([A-Za-z0-9]{6}|[A-Za-z0-9]{20})')
         && request.resource.data.keys().hasOnly(['panels', 'createdAt'])
         && request.resource.data.createdAt == request.time
         && request.resource.data.panels is list

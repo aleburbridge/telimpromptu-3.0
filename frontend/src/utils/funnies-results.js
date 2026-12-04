@@ -20,7 +20,7 @@ export function rememberCaptionComicsSession(resultId, roomName, playerName) {
   });
 }
 
-export function archiveFunniesResults(transaction, funnies, playersMap) {
+export async function archiveFunniesResults(transaction, funnies, playersMap) {
   const responses = Object.entries(decodeResponsesMap(funnies.responses));
   const tallies = tallyVotesByCaption(funnies.votes);
   const panels = sanitizeImageSet(funnies.images).map((imageId) => {
@@ -36,9 +36,17 @@ export function archiveFunniesResults(transaction, funnies, playersMap) {
     return { imageId, captions };
   });
 
-  const resultRef = doc(collection(db, FUNNIES_RESULTS_COLLECTION));
-  transaction.set(resultRef, { panels, createdAt: serverTimestamp() });
-  return resultRef.id;
+  const results = collection(db, FUNNIES_RESULTS_COLLECTION);
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const resultRef = doc(results, doc(results).id.slice(0, 6));
+    const existing = await transaction.get(resultRef);
+    if (!existing.exists()) {
+      transaction.set(resultRef, { panels, createdAt: serverTimestamp() });
+      return resultRef.id;
+    }
+  }
+
+  throw new Error("Could not allocate a Funnies result ID.");
 }
 
 export function hasFinishedFunnies(funnies) {

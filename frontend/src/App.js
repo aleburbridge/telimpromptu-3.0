@@ -21,6 +21,8 @@ function App() {
   const isTeleprompterPage = location.pathname.startsWith("/teleprompter");
   const isFunniesPage = location.pathname.startsWith("/funnies");
   const isFunniesShowcasePage = Boolean(useMatch("/funnies-showcase"));
+  const isFunniesWinnersPage = Boolean(useMatch("/funnies-winners/:resultId?"));
+  const showFooterComicCredits = isFunniesPage && !isFunniesShowcasePage && !isFunniesWinnersPage;
 
   return (
     <div className="App flex flex-col min-h-screen">
@@ -49,7 +51,7 @@ function App() {
           <Route path="/funnies-winners/:resultId?" element={<FunniesWinnersPage />} />
         </Routes>
       </main>
-      {!isTeleprompterPage && <Footer showComicCredits={isFunniesPage && !isFunniesShowcasePage} />}
+      {!isTeleprompterPage && <Footer showComicCredits={showFooterComicCredits} />}
     </div>
   );
 }

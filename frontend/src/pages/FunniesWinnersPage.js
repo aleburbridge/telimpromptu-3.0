@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { doc, getDocFromServer, runTransaction } from "firebase/firestore";
 import { db, IS_FIREBASE_CONFIGURED } from "../config/firebase";
+import ComicCredits from "../components/ComicCredits";
 import ShareLink from "../components/ShareLink";
 import { GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
 import {
@@ -34,7 +35,7 @@ async function getOrArchiveRoomResults(roomId, playerId) {
 
     let { resultsId } = room.funnies;
     if (!resultsId) {
-      resultsId = archiveFunniesResults(transaction, room.funnies, playersMap);
+      resultsId = await archiveFunniesResults(transaction, room.funnies, playersMap);
       transaction.update(roomRef, { "funnies.resultsId": resultsId });
     }
     return { path: funniesWinnersPath(resultsId), resultsId, roomName: room.roomName };
@@ -46,7 +47,7 @@ async function getOrArchiveRoomResults(roomId, playerId) {
 function isResultsPanel(panel) {
   return panel
     && typeof panel.imageId === "string"
-    && /^\/comicstrips\/[\w-]+\.(?:png|jpe?g)$/i.test(panel.imageId)
+    && /^\/comicstrips\/[\w-]+\.(?:png|jpe?g|webp)$/i.test(panel.imageId)
     && Array.isArray(panel.captions)
     && panel.captions.every((entry) => entry
       && typeof entry.caption === "string"
@@ -89,7 +90,7 @@ function FunniesResults({ resultId }) {
           return;
         }
 
-        if (!/^[A-Za-z0-9]{20}$/.test(resultId)) {
+        if (!/^(?:[A-Za-z0-9]{6}|[A-Za-z0-9]{20})$/.test(resultId)) {
           setError("We couldn't find results for this link.");
           return;
         }
@@ -121,6 +122,7 @@ function FunniesResults({ resultId }) {
           <>
             <p className="text-danger" role="alert">{error}</p>
             <Link to="/" className="btn btn-secondary">Back to Home</Link>
+            <ComicCredits />
           </>
         ) : (
           <p className="text-muted" role="status">Setting the stage…</p>
@@ -133,11 +135,7 @@ function FunniesResults({ resultId }) {
     <div className="page-frame page-frame--wide space-y-6">
       <section className="space-y-6">
         <h1 className="page-title">The Winners</h1>
-        <ShareLink
-          path={funniesWinnersPath(resultId)}
-          label="Share results"
-          description="Anyone with the link can see the captions, player names, and vote totals."
-        />
+        <ShareLink path={funniesWinnersPath(resultId)} inline />
 
         <div className="funnies-winners-grid">
           {panels.map(({ imageId, captions }, index) => {
@@ -177,9 +175,12 @@ function FunniesResults({ resultId }) {
         </div>
       </section>
 
-      <nav className="flex flex-wrap gap-3">
-        <Link to="/" className="btn btn-secondary">Back to Home</Link>
-      </nav>
+      <div className="space-y-3">
+        <nav className="flex flex-wrap gap-3">
+          <Link to="/" className="btn btn-secondary">Back to Home</Link>
+        </nav>
+        <ComicCredits />
+      </div>
     </div>
   );
 }
