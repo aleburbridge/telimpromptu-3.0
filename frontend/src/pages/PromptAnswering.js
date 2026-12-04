@@ -100,14 +100,14 @@ export default function PromptAnswering() {
     <div className="page-frame space-y-6">
       <header className="space-y-2">
         <p className="section-label">The headline</p>
-        <h1 className="page-title">{room?.headline || "Broadcast prompts"}</h1>
+        <h1 className="page-title">{room?.headline || "Teleprompter prompts"}</h1>
       </header>
       <div className="grid gap-4">
         {status ? (
           <p className="panel text-muted" role="status">{status}</p>
         ) : (
           fillPromptPlaceholders(availablePrompts, room, players).map(prompt => (
-            <PromptCard key={prompt.id} prompt={prompt} roomId={roomId} />
+            <PromptCard key={prompt.id} prompt={prompt} roomId={roomId} players={players} />
           ))
         )}
       </div>
@@ -116,11 +116,12 @@ export default function PromptAnswering() {
   );
 }
 
-function PromptCard({ prompt, roomId }) {
+function PromptCard({ prompt, roomId, players }) {
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const answer = draft.trim();
+  const isPlayerChoice = prompt.type === "player";
+  const answer = isPlayerChoice ? players.find(player => player.id === draft)?.id : draft.trim();
 
   async function submit(event) {
     event.preventDefault();
@@ -140,12 +141,19 @@ function PromptCard({ prompt, roomId }) {
     <form className="panel space-y-4" onSubmit={submit}>
       <label className="field">
         <span className="field-label whitespace-pre-line">{prompt.description}</span>
-        <textarea
-          className="input"
-          value={draft}
-          onChange={event => setDraft(event.target.value)}
-          readOnly={saving}
-        />
+        {isPlayerChoice ? (
+          <select className="input" value={draft} onChange={event => setDraft(event.target.value)} disabled={saving}>
+            <option value="">Choose a player</option>
+            {players.map(({ id, playerName }) => <option key={id} value={id}>{playerName || "Unnamed Player"}</option>)}
+          </select>
+        ) : (
+          <textarea
+            className="input"
+            value={draft}
+            onChange={event => setDraft(event.target.value)}
+            readOnly={saving}
+          />
+        )}
       </label>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <button type="submit" className="btn btn-primary" disabled={!answer || saving}>

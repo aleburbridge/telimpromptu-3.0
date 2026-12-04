@@ -1,33 +1,35 @@
-import React, { useEffect, useId, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { doc, getDocFromServer, runTransaction } from "firebase/firestore";
 import { db, IS_FIREBASE_CONFIGURED } from "../config/firebase";
+import ShareLink from "../components/ShareLink";
 import { GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
 import {
   archiveFunniesResults,
   FUNNIES_RESULTS_COLLECTION,
   funniesWinnersPath,
   hasFinishedFunnies,
+  rememberCaptionComicsSession,
 } from "../utils/funnies-results";
 import {
   getListOfPlayersFromRoomId,
   getRoomIdFromPlayerId,
 } from "../utils/player-utils";
 
-async function getOrArchiveRoomResults(roomId) {
+async function getOrArchiveRoomResults(roomId, playerId) {
   const players = await getListOfPlayersFromRoomId(roomId);
   const playersMap = Object.fromEntries(
     players.map((player) => [player.id, player.playerName || "Player"]),
   );
   const roomRef = doc(db, "rooms", roomId);
 
-  return runTransaction(db, async (transaction) => {
+  const result = await runTransaction(db, async (transaction) => {
     const room = (await transaction.get(roomRef)).data();
     if (!room || normalizeGameType(room.gameType) !== GAME_TYPES.FUNNIES) {
-      return "/";
+      return { path: "/" };
     }
     if (!hasFinishedFunnies(room.funnies)) {
-      return "/funnies-showcase";
+      return { path: "/funnies-showcase" };
     }
 
     let { resultsId } = room.funnies;
@@ -35,8 +37,10 @@ async function getOrArchiveRoomResults(roomId) {
       resultsId = archiveFunniesResults(transaction, room.funnies, playersMap);
       transaction.update(roomRef, { "funnies.resultsId": resultsId });
     }
-    return funniesWinnersPath(resultsId);
+    return { path: funniesWinnersPath(resultsId), resultsId, roomName: room.roomName };
   });
+  rememberCaptionComicsSession(result.resultsId, result.roomName, playersMap[playerId]);
+  return result.path;
 }
 
 function isResultsPanel(panel) {
@@ -49,40 +53,6 @@ function isResultsPanel(panel) {
       && typeof entry.playerName === "string"
       && Number.isInteger(entry.votes)
       && entry.votes >= 0);
-}
-
-function ResultsShareLink({ resultId }) {
-  const inputId = useId();
-  const [message, setMessage] = useState("");
-  const url = new URL(funniesWinnersPath(resultId), window.location.origin).href;
-
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(url);
-      setMessage("Link copied.");
-    } catch {
-      setMessage("Select the link to copy it manually.");
-    }
-  }
-
-  return (
-    <div className="space-y-2">
-      <label className="field-label" htmlFor={inputId}>Share results</label>
-      <div className="flex flex-wrap gap-2">
-        <input
-          id={inputId}
-          className="input min-w-0 sm:w-auto sm:flex-1"
-          type="url"
-          readOnly
-          value={url}
-          onFocus={(event) => event.currentTarget.select()}
-        />
-        <button type="button" className="btn btn-secondary" onClick={copyLink}>Copy link</button>
-      </div>
-      <p className="text-sm text-muted">Anyone with the link can see the captions, player names, and vote totals.</p>
-      {message && <p className="text-sm text-muted" role="status">{message}</p>}
-    </div>
-  );
 }
 
 function CaptionEntry({ entry }) {
@@ -114,7 +84,7 @@ function FunniesResults({ resultId }) {
           const playerId = localStorage.getItem("playerId");
           const roomId = playerId && await getRoomIdFromPlayerId(playerId);
           if (!active) return;
-          const path = roomId ? await getOrArchiveRoomResults(roomId) : "/";
+          const path = roomId ? await getOrArchiveRoomResults(roomId, playerId) : "/";
           if (active) navigate(path, { replace: true });
           return;
         }
@@ -163,7 +133,11 @@ function FunniesResults({ resultId }) {
     <div className="page-frame page-frame--wide space-y-6">
       <section className="space-y-6">
         <h1 className="page-title">The Winners</h1>
-        <ResultsShareLink resultId={resultId} />
+        <ShareLink
+          path={funniesWinnersPath(resultId)}
+          label="Share results"
+          description="Anyone with the link can see the captions, player names, and vote totals."
+        />
 
         <div className="funnies-winners-grid">
           {panels.map(({ imageId, captions }, index) => {

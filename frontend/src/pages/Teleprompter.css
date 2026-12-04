@@ -92,3 +92,8 @@
   font-size: 0.875rem;
   color: var(--muted, #ccc);
 }
+
+.teleprompter-share {
+  width: min(100%, 420px);
+  padding-top: 8px;
+}

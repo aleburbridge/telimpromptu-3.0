@@ -1,11 +1,23 @@
 import { collection, doc, serverTimestamp } from "firebase/firestore";
 import { db } from "../config/firebase";
+import { GAME_TYPES } from "../constants/gameTypes";
 import { decodeResponsesMap, sanitizeImageSet, tallyVotesByCaption } from "./funnies-utils";
+import { rememberSession } from "./past-sessions";
 
 export const FUNNIES_RESULTS_COLLECTION = "funniesResults";
 
 export function funniesWinnersPath(resultId) {
   return resultId ? `/funnies-winners/${resultId}` : "/funnies-winners";
+}
+
+export function rememberCaptionComicsSession(resultId, roomName, playerName) {
+  if (!resultId || !playerName) return;
+  rememberSession({
+    gameType: GAME_TYPES.FUNNIES,
+    path: funniesWinnersPath(resultId),
+    title: roomName || "Caption Comics",
+    playerName,
+  });
 }
 
 export function archiveFunniesResults(transaction, funnies, playersMap) {

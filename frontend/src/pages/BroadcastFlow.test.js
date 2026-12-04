@@ -4,7 +4,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { FieldPath, collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import AllRoomsList from '../components/AllRoomsList';
 import axios from '../config/axios';
+import { readPastSessions } from '../utils/past-sessions';
 import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from '../utils/player-utils';
+import HomePage from './HomePage';
 import JoinRoomPage from './JoinRoomPage';
 import PromptAnswering from './PromptAnswering';
 import WaitingRoomPage from './WaitingRoomPage';
@@ -45,6 +47,7 @@ const players = [
     { id: 'sam', playerName: 'Sam', roomId: 'test-room', isReady: false },
 ];
 const room = { roomName: 'Pet', gameType: 'broadcast', isJoinable: true, players: players.map(player => player.id) };
+const resultId = 'a1234567890123456789';
 
 let publishRoom;
 let publishPlayers;
@@ -70,7 +73,7 @@ beforeEach(() => {
     localStorage.setItem('playerId', 'alex');
     getRoomIdFromPlayerId.mockResolvedValue('test-room');
     collection.mockImplementation((ref, name) => `${ref}/${name}`);
-    doc.mockImplementation((ref, ...path) => [ref, ...path].join('/'));
+    doc.mockImplementation((ref, ...path) => ref === 'db/teleprompterResults' ? { id: resultId } : [ref, ...path].join('/'));
     serverTimestamp.mockReturnValue('server timestamp');
     setDoc.mockResolvedValue();
     deleteDoc.mockResolvedValue();
@@ -111,7 +114,7 @@ test('joins from Active rooms in one request and opens the lobby without a looku
         </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pet Broadcast' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pet Teleprompter' }));
     expect(screen.getByRole('heading', { name: 'Join Pet' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Alex' } });
     fireEvent.change(screen.getByLabelText('Room password'), { target: { value: 'incorrect' } });
@@ -191,7 +194,7 @@ test('shows each live vote alongside the players who have yet to vote', async ()
     expect(sports.disabled).toBe(true);
 });
 
-test('keeps a started Broadcast in Active rooms until playback reaches the end', async () => {
+test('shares a saved Teleprompter, returns home when done, and opens the replay for guests', async () => {
     jest.useFakeTimers();
     const originalResizeObserver = global.ResizeObserver;
     global.ResizeObserver = class {
@@ -214,30 +217,45 @@ test('keeps a started Broadcast in Active rooms until playback reaches the end',
             publish();
             return jest.fn();
         });
-        getDocs.mockResolvedValue({ docs: [] });
+        getDocs.mockResolvedValue({ docs: [snapshot({ ...players[0], role: 'host' }, 'alex')] });
         getDocFromServer.mockResolvedValue(snapshot({ time: { toMillis: () => 10000 } }));
-        axios.get.mockResolvedValue({ data: [{ id: 'news', lines: [
-            { speaker: 'Alex', content: 'Welcome.' },
+        const lines = [
+            { speaker: 'host', content: 'Welcome.' },
             { speaker: 'Sam', content: 'Good night.' },
-        ] }] });
+        ];
+        axios.get.mockResolvedValue({ data: [{ id: 'news', lines }] });
+        const saveResult = jest.fn();
         runTransaction.mockImplementation((db, update) => update({
             get: () => snapshot(broadcast, roomId),
+            set: saveResult,
             update: (ref, changes) => {
                 broadcast = { ...broadcast, ...changes };
                 publish();
             },
         }));
 
+        let view;
         await act(async () => {
-            render(
-                <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-                    <AllRoomsList />
-                    <Teleprompter />
+            view = render(
+                <MemoryRouter initialEntries={['/teleprompter']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+                    <Routes>
+                        <Route path="/teleprompter" element={<><AllRoomsList /><Teleprompter /></>} />
+                        <Route path="/" element={<HomePage />} />
+                    </Routes>
                 </MemoryRouter>,
             );
         });
         const list = screen.getByRole('region', { name: 'Active rooms' });
-        expect(within(list).getByRole('button', { name: 'Pet Broadcast' })).toBeTruthy();
+        expect(within(list).getByRole('button', { name: 'Pet Teleprompter' })).toBeTruthy();
+        const sharePath = new URL(screen.getByRole('textbox', { name: 'Share teleprompter' }).value).pathname;
+        expect(sharePath).toBe('/teleprompter/replay/' + resultId);
+        expect(saveResult).toHaveBeenCalledTimes(1);
+        const archived = saveResult.mock.calls[0][1];
+        expect(archived).toEqual({
+            title: 'Pet',
+            lines: [{ speaker: 'Alex', content: 'Welcome.' }, lines[1]],
+            createdAt: 'server timestamp',
+        });
         act(() => {
             broadcast = { ...broadcast, isJoinable: false };
             publish();
@@ -247,13 +265,65 @@ test('keeps a started Broadcast in Active rooms until playback reaches the end',
         await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Play' })));
         await act(async () => jest.advanceTimersByTime(1279));
         expect(within(list).getByText('Pet')).toBeTruthy();
+        expect(screen.queryByRole('link', { name: 'Back to Home' })).toBeNull();
         await act(async () => jest.advanceTimersByTime(1));
         expect(broadcast.teleprompterCompleted).toBe(true);
         expect(within(list).getByText('No active rooms.')).toBeTruthy();
+
+        fireEvent.click(screen.getByRole('link', { name: 'Back to Home' }));
+        const history = screen.getByRole('region', { name: 'Past sessions' });
+        expect(within(history).getByRole('link', { name: /Pet Teleprompter · Alex · host/ }).getAttribute('href')).toBe(sharePath);
+
+        view.unmount();
+        localStorage.clear();
+        getRoomIdFromPlayerId.mockClear();
+        getDocFromServer.mockResolvedValue(snapshot(archived, resultId));
+        await act(async () => {
+            render(
+                <MemoryRouter initialEntries={[sharePath]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+                    <Routes>
+                        <Route path="/teleprompter/replay/:resultId" element={<Teleprompter />} />
+                    </Routes>
+                </MemoryRouter>,
+            );
+        });
+        expect(screen.getByRole('region', { name: 'Teleprompter script' }).textContent).toContain('Alex: Welcome.');
+        expect(getRoomIdFromPlayerId).not.toHaveBeenCalled();
+        expect(readPastSessions()).toEqual([]);
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Play' })));
+        await act(async () => jest.advanceTimersByTime(1280));
+        expect(screen.getByRole('link', { name: 'Back to Home' }).getAttribute('href')).toBe('/');
     } finally {
         global.ResizeObserver = originalResizeObserver;
         jest.useRealTimers();
     }
+});
+
+test('answers the Mom prompt by selecting any player and unlocks follow-ups with their name', async () => {
+    const round = { ...room, segmentIds: ['mom'] };
+    axios.get.mockResolvedValue({ data: [{ id: 'mom', prompts: [
+        { id: 'whose-mom', type: 'player', description: 'Whose mom is calling?' },
+        { id: 'reaction', description: "Write a line for {!whose-mom}'s mom." },
+    ] }] });
+    await act(async () => renderFlow('/prompt-answering'));
+    act(() => {
+        publishRoom(snapshot(round));
+        publishPlayers([{ ...players[0], prompts: ['whose-mom', 'reaction'] }, ...players.slice(1)]);
+    });
+    const select = screen.getByRole('combobox', { name: 'Whose mom is calling?' });
+    expect(within(select).getAllByRole('option').map(option => option.textContent))
+        .toEqual(['Choose a player', 'Alex', 'Beka', 'Sam']);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    const submit = screen.getByRole('button', { name: 'Submit answer' });
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(select, { target: { value: 'sam' } });
+    const transaction = { get: () => snapshot(round), update: jest.fn() };
+    runTransaction.mockImplementation((db, write) => write(transaction));
+    await act(async () => fireEvent.click(submit));
+    expect(FieldPath).toHaveBeenCalledWith('responses', 'whose-mom');
+    expect(transaction.update).toHaveBeenCalledWith('rooms/test-room', expect.any(FieldPath), 'sam');
+    act(() => publishRoom(snapshot({ ...round, responses: { 'whose-mom': 'sam' } })));
+    expect(screen.getByRole('textbox', { name: "Write a line for Sam's mom." })).toBeTruthy();
 });
 
 test('shows the pencil until each player submits all assigned prompts', async () => {

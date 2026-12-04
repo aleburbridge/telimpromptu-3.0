@@ -1,4 +1,4 @@
-import { fillPromptPlaceholders, getPromptOwners } from "./scripts-utils";
+import { fillPromptPlaceholders, getPromptOwners, renderTeleprompterDialogue } from "./scripts-utils";
 
 jest.mock("../config/firebase", () => ({}));
 jest.mock("../config/axios", () => ({}));
@@ -53,4 +53,28 @@ test("uses the same punctuation in follow-up prompts and leaves answer tokens in
     "The anchor asks “Was it Tuesday?”\n\nAnswer in one sentence.",
     "literal $& or {@host} and literal $& or {@host}. {!unanswered}?",
   ]);
+});
+
+test("the selected player greets their own mom and the other speakers keep their lines", () => {
+  const players = [
+    { id: "a", role: "host", playerName: "Alex" },
+    { id: "b", role: "mother", playerName: "Beka" },
+    { id: "c", role: "guest", playerName: "Alex" },
+  ];
+  const segments = [{ lines: [
+    { speaker: "mother", content: "Hello, {!whose-mom}." },
+    { speaker: "Host", content: "Welcome to the show." },
+    { speaker: "mother", content: "Are you on the air?" },
+    { speaker: "mother-child", content: "Everybody can hear you." },
+  ] }];
+
+  expect(renderTeleprompterDialogue(segments, { responses: { "whose-mom": "c" } }, players)).toEqual([
+    { speaker: "Beka", content: "Hello, Alex." },
+    { speaker: "Alex", content: "Welcome to the show." },
+    { speaker: "Beka", content: "Are you on the air?" },
+    { speaker: "Alex", content: "Hi, Mom! Everybody can hear you." },
+  ]);
+  const hostLines = renderTeleprompterDialogue(segments, { responses: { "whose-mom": "a" } }, players);
+  expect(hostLines[1].content).toBe("Hi, Mom! Welcome to the show.");
+  expect(hostLines[3].content).toBe("Everybody can hear you.");
 });

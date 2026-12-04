@@ -233,16 +233,19 @@ export function fillPromptPlaceholders(prompts, roomData, players) {
   const responses = roomData.responses || {};
   const namesMapping = {};
   players.forEach(player => {
-    namesMapping[player.role] = player.playerName;
-    namesMapping[`${player.role}-lastname`] = player.lastName;
+    const role = player.role?.toLowerCase();
+    if (!role || Object.hasOwn(namesMapping, role)) return;
+    namesMapping[role] = player.playerName;
+    namesMapping[`${role}-lastname`] = player.lastName;
   });
+  const momChild = getMomChild(roomData, players);
 
   return prompts.map(prompt => {
     const text = prompt.description || prompt.content;
     // One pass keeps literal tokens inside player-written text intact.
     const prefilledDescription = text.replace(/\{([!@#])([\w-]+)\}([.!?])?/g, (match, kind, id, ending) => {
       let replacement = namesMapping[id];
-      if (kind === '!') replacement = responses[id];
+      if (kind === '!') replacement = id === 'whose-mom' ? momChild?.playerName : responses[id];
       if (kind === '#') replacement = roomData[id === 'mother-of' ? 'motherOf' : id];
       if (!replacement) return match;
       if (!ending) return replacement;
@@ -253,6 +256,31 @@ export function fillPromptPlaceholders(prompts, roomData, players) {
     });
 
     return { ...prompt, description: prefilledDescription, content: prefilledDescription };
+  });
+}
+
+function getMomChild(room, players) {
+  const childId = room.responses?.['whose-mom'];
+  return childId
+    ? players.find(player => player.id === childId)
+    : players.find(player => player.playerName === room.motherOf);
+}
+
+export function renderTeleprompterDialogue(segments, room, players) {
+  const child = getMomChild(room, players);
+
+  return segments.flatMap(segment => {
+    let greetedMom = false;
+    return fillPromptPlaceholders(segment.lines, room, players).map(({ speaker, content }, index) => {
+      const role = speaker.toLowerCase();
+      const player = role === 'mother-child' ? child : players.find(p => p.role?.toLowerCase() === role);
+      const followsMom = segment.lines[index - 1]?.speaker.toLowerCase() === 'mother';
+      if (!greetedMom && followsMom && role !== 'mother' && player && player.id === child?.id) {
+        content = 'Hi, Mom! ' + content;
+        greetedMom = true;
+      }
+      return { speaker: player?.playerName || speaker, content };
+    });
   });
 }
 

@@ -3,13 +3,11 @@ import * as functions from "firebase-functions";
 import { FieldValue, GrpcStatus } from "firebase-admin/firestore";
 import { createHash } from "node:crypto";
 import cors from "cors";
-import { segments } from "./segments";
+import { currentSegments, segments, segmentTags } from "./segments";
+import { getRandomElement, segmentContainsOnlyTheseRoles, segmentHasTopic, selectSegments } from "./segment-selection";
 import { assignPrompts } from "./prompt-assignments";
 import {
-  Segment,
-  ScriptLine,
   Player,
-  Script,
   RoomData,
   GameType,
   FunniesState,
@@ -558,9 +556,12 @@ export const onTopicAssigned = functions.firestore
       }) as Player));
       if (!players.length) throw new Error(`No players in room ${roomId}`);
 
-      const segmentIds = generateListOfSegmentIds(topic, players.map((player) => player.role));
-      const script = aggregateScriptData(segmentIds);
-      const prompts = assignPrompts(script.lines, script.prompts, players);
+      const scriptSegments = selectSegments(topic, players.map(({ role }) => role));
+      const prompts = assignPrompts(
+        scriptSegments.flatMap(({ lines }) => lines),
+        scriptSegments.flatMap(({ prompts }) => prompts),
+        players,
+      );
       for (const player of players) {
         transaction.update(playersCollectionRef.doc(player.id), {
           role: player.role,
@@ -569,16 +570,13 @@ export const onTopicAssigned = functions.firestore
         });
       }
 
-      const mother = players.find((player) => player.role === "mother");
-      const motherOf = mother && getRandomElement(players.filter((player) => player.id !== mother.id));
       const headlineWriterId = roomData.headlineWriterId && roomData.gamesPlayed < 1
         ? roomData.headlineWriterId
         : getRandomElement(players).id;
       transaction.update(roomRef, {
-        segmentIds,
+        segmentIds: scriptSegments.map(({ id }) => id),
         headlineWriterId,
         rolesAssigned: true,
-        ...(motherOf && { motherOf: motherOf.playerName }),
       });
     });
   });
@@ -587,7 +585,7 @@ function assignRoles(topic: string, players: Player[]) {
   const specificRoles = topicToRolesMap.get(topic.toLowerCase()) || [];
   const anyRoles = topicToRolesMap.get(Topics.Any.toLowerCase()) || [];
   const roles = [...new Set([...specificRoles, ...anyRoles])].filter((role) =>
-    segments.some((segment) =>
+    currentSegments.some((segment) =>
       segment.tag === segmentTags.segment &&
       segmentHasTopic(segment, topic) &&
       segmentContainsOnlyTheseRoles(segment, ["host", "cohost", role]) &&
@@ -602,9 +600,11 @@ function assignRoles(topic: string, players: Player[]) {
 
   const anchors = ["host", "cohost"];
   const guests = roles.length ? roles : ["guestexpert"];
+  const initialRoles = [...anchors, ...guests];
+  const repeatableGuests = guests.filter(role => role !== "mother");
   return players.map((player, index) => ({
     ...player,
-    role: anchors[index] ?? guests[(index - anchors.length) % guests.length],
+    role: initialRoles[index] ?? repeatableGuests[(index - initialRoles.length) % repeatableGuests.length] ?? "guestexpert",
   }));
 }
 
@@ -617,111 +617,3 @@ const getRandomLastName = (role: string) => {
   console.warn(`🔍 [getRandomLastName] No last names found for role: ${role}, using fallback`);
   return "Unknown"; // Fallback last name instead of empty string
 };
-
-// ----------- SCRIPT FUNCTIONS -----------------
-
-const segmentTags = {
-  introduction: "introduction",
-  segment: "segment",
-  closing: "closing",
-};
-
-const getRandomElement = <T>(array: T[]): T => {
-  return array[Math.floor(Math.random() * array.length)];
-};
-
-const segmentHasTopic = (segment: Segment, topic: string) => {
-  return (
-    segment.topic === "any" ||
-    segment.topic.toLowerCase() === topic.toLowerCase()
-  );
-};
-
-const segmentContainsOnlyTheseRoles = (segment: Segment, roles: string[]) => {
-  const segmentRoles = segment.lines.map((l) => l.speaker.toLowerCase());
-  const lowerCaseRoles = roles.map((role) => role.toLowerCase());
-  return segmentRoles.every((role) => lowerCaseRoles.includes(role));
-};
-
-function generateListOfSegmentIds(
-  topic: string,
-  roles: string[],
-) {
-  console.log('🔍 [generateListOfSegmentIds] Building script for topic:', topic, 'with roles:', roles);
-  const out: string[] = [];
-
-  // Add introduction segment
-  const introSegments = segments.filter(
-    (s) =>
-      s.tag === segmentTags.introduction &&
-      segmentHasTopic(s, topic) &&
-      segmentContainsOnlyTheseRoles(s, roles),
-  );
-  const chosenIntroSegment = getRandomElement(introSegments);
-  out.push(chosenIntroSegment.id);
-
-  // Get all available story segments
-  const availableStorySegments = segments.filter(
-    (s) =>
-      s.tag === segmentTags.segment &&
-      segmentHasTopic(s, topic) &&
-      segmentContainsOnlyTheseRoles(s, roles),
-  );
-
-  console.log('🔍 [generateListOfSegmentIds] Available story segments:', availableStorySegments.length);
-
-  // Give each guest a story segment. Multiple versions of the same interview
-  // are alternatives, so a guest won't get reintroduced with a different premise.
-  const rolesCovered = new Set(['host', 'cohost']); // Host and cohost always have lines
-  for (const role of roles.map(role => role.toLowerCase())) {
-    if (rolesCovered.has(role)) continue;
-
-    const segmentsForRole = availableStorySegments.filter(segment =>
-      segment.lines.some(line => line.speaker.toLowerCase() === role),
-    );
-
-    console.log('🔍 [generateListOfSegmentIds] Segments available for role', role + ':', segmentsForRole.length);
-
-    if (segmentsForRole.length > 0) {
-      const chosenSegment = getRandomElement(segmentsForRole);
-      out.push(chosenSegment.id);
-
-      const segmentRoles = chosenSegment.lines.map((line: ScriptLine) => line.speaker.toLowerCase());
-      segmentRoles.forEach((segmentRole: string) => rolesCovered.add(segmentRole));
-
-      console.log('🔍 [generateListOfSegmentIds] Added segment', chosenSegment.id, 'for role', role);
-    } else {
-      console.warn('🔍 [generateListOfSegmentIds] No segments found for role:', role);
-    }
-  }
-
-  // Add closing segment
-  const closingSegments = segments.filter(
-    (s) =>
-      s.tag === segmentTags.closing &&
-      segmentHasTopic(s, topic) &&
-      segmentContainsOnlyTheseRoles(s, roles),
-  );
-  const chosenClosingSegment = getRandomElement(closingSegments);
-  out.push(chosenClosingSegment.id);
-
-  console.log('🔍 [generateListOfSegmentIds] Final segment list:', out);
-  console.log('🔍 [generateListOfSegmentIds] Roles covered:', Array.from(rolesCovered));
-
-  return out;
-}
-
-function aggregateScriptData(segmentIds: string[]): Script {
-  const script: Script = { lines: [], prompts: [] };
-  for (const segmentId of segmentIds) {
-    const eligibleSegments = segments.filter(
-      (s) => s.id.toLowerCase() === segmentId.toLowerCase(),
-    );
-    if (eligibleSegments.length !== 1) {
-      throw new Error(`CAN'T BUILD THE SCRIPT, ${segmentId} does not exist`);
-    }
-    script.lines.push(...eligibleSegments[0].lines);
-    script.prompts.push(...eligibleSegments[0].prompts);
-  }
-  return script;
-}

@@ -1,22 +1,31 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { doc, onSnapshot } from 'firebase/firestore';
-import { useParams } from 'react-router-dom';
+import { doc, getDocFromServer, onSnapshot } from 'firebase/firestore';
+import { Link, useParams } from 'react-router-dom';
+import ShareLink from '../components/ShareLink';
+import { GAME_TYPES } from '../constants/gameTypes';
 import { db } from '../config/firebase';
 import { getRoomIdFromPlayerId } from '../utils/player-utils';
 import { getPlayersInRoom, getRoomIdFromRoomName } from '../utils/room-utils';
-import { fillPromptPlaceholders, fillPromptSpeakers, getSegments } from '../utils/scripts-utils';
+import { getSegments, renderTeleprompterDialogue } from '../utils/scripts-utils';
+import { rememberSession } from '../utils/past-sessions';
 import { layoutDialogue, READING_HEIGHT, READING_WIDTH, ROW_HEIGHT } from '../utils/teleprompter-layout';
 import {
-    getPlayback, getPlaybackEndDelay, getPlaybackPosition, MAX_SPEED, MIN_SPEED, synchronizeClock, updatePlayback,
+    changePlayback, getPlayback, getPlaybackEndDelay, getPlaybackPosition, MAX_SPEED, MIN_SPEED, synchronizeClock, updatePlayback,
 } from '../utils/teleprompter-playback';
+import {
+    archiveTeleprompter, getTeleprompterSegments, hasFinishedTeleprompterScript,
+    TELEPROMPTER_RESULTS_COLLECTION, teleprompterReplayPath,
+} from '../utils/teleprompter-results';
 import './Teleprompter.css';
 
 export default function Teleprompter() {
-    const { roomName } = useParams();
+    const { roomName, resultId } = useParams();
+    if (resultId) return <TeleprompterReplay key={resultId} resultId={resultId} />;
     return <RoomTeleprompter key={roomName ?? ''} roomName={roomName} />;
 }
 
 function RoomTeleprompter({ roomName }) {
+    const [playerId] = useState(() => localStorage.getItem('playerId'));
     const [roomId, setRoomId] = useState(null);
     const [room, setRoom] = useState(null);
     const [connected, setConnected] = useState(false);
@@ -25,6 +34,8 @@ function RoomTeleprompter({ roomName }) {
     const [updating, setUpdating] = useState(false);
     const [loadError, setLoadError] = useState('');
     const [actionMessage, setActionMessage] = useState('');
+    const [archiveError, setArchiveError] = useState(false);
+    const [archiveAttempt, setArchiveAttempt] = useState(0);
     const roomRef = useMemo(() => roomId ? doc(db, 'rooms', roomId) : null, [roomId]);
     const hasSegments = Boolean(room?.segmentIds?.length);
 
@@ -32,7 +43,6 @@ function RoomTeleprompter({ roomName }) {
         let active = true;
         async function findRoom() {
             try {
-                const playerId = localStorage.getItem('playerId');
                 const id = roomName
                     ? await getRoomIdFromRoomName(roomName.toLowerCase())
                     : playerId && await getRoomIdFromPlayerId(playerId);
@@ -49,7 +59,7 @@ function RoomTeleprompter({ roomName }) {
         }
         findRoom();
         return () => { active = false; };
-    }, [roomName]);
+    }, [playerId, roomName]);
 
     useEffect(() => {
         if (!roomRef) return;
@@ -121,13 +131,38 @@ function RoomTeleprompter({ roomName }) {
     }, [connected, hasSegments, roomRef]);
 
     const layout = useMemo(() => {
-        if (!hasSegments || !scriptData) return null;
-        const segments = room.segmentIds.map(id => scriptData.segments.get(id));
-        if (segments.some(segment => !segment)) return null;
-        const lines = segments.flatMap(segment => segment.lines);
-        const filled = fillPromptPlaceholders(lines, room, scriptData.players);
-        return layoutDialogue(fillPromptSpeakers(filled, scriptData.players));
-    }, [hasSegments, room, scriptData]);
+        if (!scriptData) return null;
+        const segments = getTeleprompterSegments(room, scriptData.segments);
+        return segments && layoutDialogue(renderTeleprompterDialogue(segments, room, scriptData.players));
+    }, [room, scriptData]);
+    const resultId = room?.teleprompterResultId;
+    const canArchive = connected && scriptData && hasFinishedTeleprompterScript(
+        room, getTeleprompterSegments(room, scriptData.segments), scriptData.players,
+    );
+
+    useEffect(() => {
+        if (resultId || !canArchive) return;
+        let active = true;
+        setArchiveError(false);
+        archiveTeleprompter(roomRef, scriptData.segments, scriptData.players).catch(error => {
+            console.error('Could not save the teleprompter script:', error);
+            if (active) setArchiveError(true);
+        });
+        return () => { active = false; };
+    }, [archiveAttempt, canArchive, resultId, roomRef, scriptData]);
+
+    const player = scriptData?.players.find(player => player.id === playerId);
+    const title = room?.headline || room?.roomName;
+    useEffect(() => {
+        if (!resultId || !player) return;
+        rememberSession({
+            gameType: GAME_TYPES.BROADCAST,
+            path: teleprompterReplayPath(resultId),
+            title: title || 'Teleprompter',
+            playerName: player.playerName,
+            role: player.role,
+        });
+    }, [player, resultId, title]);
 
     const playback = getPlayback(room ?? {});
     const { anchoredAt, paused, position, speed } = playback;
@@ -165,7 +200,7 @@ function RoomTeleprompter({ roomName }) {
         };
     }, [anchoredAt, clockOffset, completed, end, paused, position, ready, roomRef, speed]);
 
-    async function changePlayback(change) {
+    async function changeRoomPlayback(change) {
         if (!ready || updating) return;
         setUpdating(true);
         setActionMessage('');
@@ -199,25 +234,106 @@ function RoomTeleprompter({ roomName }) {
         : '';
 
     return (
+        <TeleprompterScreen
+            layout={layout} playback={playback} clockOffset={clockOffset}
+            readingMessage={readingMessage} feedback={connectionMessage || actionMessage}
+            disabled={!ready || updating} onChange={changeRoomPlayback}
+            showHome={completed || Boolean(loadError)} resultId={resultId}
+            controls={<>
+                {room?.roomName && <button type="button" onClick={copyRoomLink}>Copy live room link</button>}
+                {!resultId && archiveError && (
+                    <button type="button" onClick={() => setArchiveAttempt(attempt => attempt + 1)}>Retry saving share link</button>
+                )}
+            </>}
+        />
+    );
+}
+
+function TeleprompterReplay({ resultId }) {
+    const [layout, setLayout] = useState(null);
+    const [loadError, setLoadError] = useState('');
+    const [playback, setPlayback] = useState(() => getPlayback({}));
+    const [completed, setCompleted] = useState(false);
+
+    useEffect(() => {
+        let active = true;
+        async function loadReplay() {
+            try {
+                if (!/^[A-Za-z0-9]{20}$/.test(resultId)) throw new Error('Invalid replay ID');
+                const snapshot = await getDocFromServer(doc(db, TELEPROMPTER_RESULTS_COLLECTION, resultId));
+                const lines = snapshot.data()?.lines;
+                if (!Array.isArray(lines) || !lines.length || lines.some(line =>
+                    typeof line?.speaker !== 'string' || typeof line.content !== 'string',
+                )) throw new Error('Missing replay dialogue');
+                if (active) setLayout(layoutDialogue(lines));
+            } catch (error) {
+                if (active) setLoadError('Could not load the teleprompter replay.');
+            }
+        }
+        loadReplay();
+        return () => { active = false; };
+    }, [resultId]);
+
+    useEffect(() => {
+        if (!layout || playback.paused) return;
+        const delay = getPlaybackEndDelay(playback, performance.now(), layout.end);
+        if (delay === null) return;
+        const timer = setTimeout(() => {
+            setPlayback(current => ({ ...current, paused: true, position: layout.end }));
+            setCompleted(true);
+        }, Math.ceil(delay));
+        return () => clearTimeout(timer);
+    }, [layout, playback]);
+
+    function changeReplay(change) {
+        const now = performance.now();
+        if (completed && change.paused === false) {
+            setCompleted(false);
+            setPlayback(current => ({ ...current, paused: false, position: 0, anchoredAt: now }));
+            return;
+        }
+        setPlayback(current => changePlayback(current, change, now, layout.end));
+    }
+
+    return (
+        <TeleprompterScreen
+            layout={layout} playback={playback} clockOffset={0}
+            readingMessage={layout ? '' : loadError || 'Loading the teleprompter replay…'}
+            disabled={!layout} onChange={changeReplay} showHome={completed || Boolean(loadError)}
+            resultId={layout ? resultId : null}
+        />
+    );
+}
+
+function TeleprompterScreen({
+    layout, playback, clockOffset, readingMessage, feedback, disabled, onChange, controls, showHome, resultId,
+}) {
+    return (
         <div className="teleprompter">
             {readingMessage ? (
                 <div className="teleprompter-stage teleprompter-status" role="status">{readingMessage}</div>
             ) : (
                 <ReadingWindow layout={layout} playback={playback} clockOffset={clockOffset} />
             )}
-            <div className="teleprompter-controls" role="group" aria-label="Room playback controls">
-                <button type="button" disabled={!ready || updating || playback.speed <= MIN_SPEED}
-                    onClick={() => changePlayback({ speedStep: -1 })}>Slower</button>
+            <div className="teleprompter-controls" role="group" aria-label="Playback controls">
+                <button type="button" disabled={disabled || playback.speed <= MIN_SPEED}
+                    onClick={() => onChange({ speedStep: -1 })}>Slower</button>
                 <button type="button" className="teleprompter-play"
-                    disabled={!ready || updating} onClick={() => changePlayback({ paused: !playback.paused })}>
+                    disabled={disabled} onClick={() => onChange({ paused: !playback.paused })}>
                     {playback.paused ? 'Play' : 'Pause'}
                 </button>
-                <button type="button" disabled={!ready || updating || playback.speed >= MAX_SPEED}
-                    onClick={() => changePlayback({ speedStep: 1 })}>Faster</button>
+                <button type="button" disabled={disabled || playback.speed >= MAX_SPEED}
+                    onClick={() => onChange({ speedStep: 1 })}>Faster</button>
                 <output aria-label="Playback speed">{playback.speed}</output>
-                {room?.roomName && <button type="button" onClick={copyRoomLink}>Copy link</button>}
+                {controls}
+                {showHome && <Link to="/" className="btn btn-secondary">Back to Home</Link>}
             </div>
-            <div className="teleprompter-feedback" role="status">{connectionMessage || actionMessage}</div>
+            {feedback && <div className="teleprompter-feedback" role="status">{feedback}</div>}
+            {resultId && (
+                <div className="teleprompter-share">
+                    <ShareLink path={teleprompterReplayPath(resultId)} label="Share teleprompter" />
+                </div>
+            )}
         </div>
     );
 }

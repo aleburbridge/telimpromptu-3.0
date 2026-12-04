@@ -8,12 +8,12 @@ export const DEFAULT_GAME_TYPE = GAME_TYPES.BROADCAST;
 export const GAME_OPTIONS = [
   {
     id: GAME_TYPES.BROADCAST,
-    title: "Broadcast",
+    title: "Teleprompter",
     summary: "Write a fill-in-the-blank news script and read it live.",
   },
   {
     id: GAME_TYPES.FUNNIES,
-    title: "Funnies",
+    title: "Caption Comics",
     summary: "Caption comic strips and vote for your favorites.",
   },
 ];

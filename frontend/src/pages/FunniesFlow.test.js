@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { arrayUnion, collection, doc, getDocFromServer, onSnapshot, runTransaction } from "firebase/firestore";
 import { getListOfPlayersFromRoomId, getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
 import { buildVoteKey, encodeResponsesMap } from "../utils/funnies-utils";
+import { readPastSessions } from "../utils/past-sessions";
 import FunniesCaptionPage from "./FunniesCaptionPage";
 import FunniesShowcasePage from "./FunniesShowcasePage";
 import FunniesWinnersPage from "./FunniesWinnersPage";
@@ -160,7 +161,7 @@ test("keeps drafts while revisiting comics and submits every caption together", 
     },
   }).alex);
   await publishRoom();
-  expect(await view.findByRole("heading", { name: "Funnies Showcase" })).toBeTruthy();
+  expect(await view.findByRole("heading", { name: "Caption Comics Showcase" })).toBeTruthy();
 });
 
 test("shows who is still writing after a player submits their captions", async () => {
@@ -242,6 +243,7 @@ test("shares reveals and advancement across players, and ignores a stale second 
   const sharePath = new URL(shareLink).pathname;
   expect(sharePath).toBe(`/funnies-winners/${room.funnies.resultsId}`);
   expect((await bea.findByRole("textbox", { name: "Share results" })).value).toBe(shareLink);
+  expect(readPastSessions()).toEqual([{ gameType: "funnies", path: sharePath, title: "Caption Comics", playerName: "Alex" }]);
 
   room = null;
   localStorage.clear();
@@ -254,6 +256,7 @@ test("shares reveals and advancement across players, and ignores a stale second 
   expect(finalPanel.getByText("“Bea 4”")).toBeTruthy();
   expect(getRoomIdFromPlayerId).not.toHaveBeenCalled();
   expect(getListOfPlayersFromRoomId).not.toHaveBeenCalled();
+  expect(readPastSessions()).toEqual([]);
 });
 
 test("archives a previously finished room when a player opens the old winners route", async () => {
@@ -263,4 +266,7 @@ test("archives a previously finished room when a player opens the old winners ro
   expect(new URL(shareLink).pathname).toBe(`/funnies-winners/${room.funnies.resultsId}`);
   expect(results.size).toBe(1);
   expect(player.getByText("“Bea 1”")).toBeTruthy();
+  expect(readPastSessions()[0]).toEqual({
+    gameType: "funnies", path: new URL(shareLink).pathname, title: "Caption Comics", playerName: "Bea",
+  });
 });

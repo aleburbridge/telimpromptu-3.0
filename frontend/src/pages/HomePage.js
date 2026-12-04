@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import CreateRoomForm from "../components/CreateRoomForm";
 import AllRoomsList from "../components/AllRoomsList";
 import GameTypeSelector from "../components/GameTypeSelector";
@@ -21,6 +21,7 @@ import {
   shuffleArray,
 } from "../utils/funnies-utils";
 import { FUNNIES_IMAGE_PATHS } from "../constants/funniesImages";
+import { readPastSessions } from "../utils/past-sessions";
 
 export default function HomePage() {
   const [showCreateRoomForm, setShowCreateRoomForm] = useState(false);
@@ -33,16 +34,14 @@ export default function HomePage() {
     return DEFAULT_GAME_TYPE;
   });
   const navigate = useNavigate();
+  const pastSessions = readPastSessions();
 
   const isTestMode = process.env.REACT_APP_TEST_MODE === "true";
   const selectedGameOption = getGameOptionById(selectedGameType);
   const createButtonLabel = selectedGameOption
     ? `Create ${selectedGameOption.title} Room`
     : "Create Room";
-  const isFunniesSelected = selectedGameType === GAME_TYPES.FUNNIES;
-  const testButtonLabel = isFunniesSelected
-    ? "Test Funnies Room"
-    : "Test Broadcast Room";
+  const testButtonLabel = `Test ${selectedGameOption.title} Room`;
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -61,7 +60,7 @@ export default function HomePage() {
       const roomResponse = await axios.post(
         `https://${REGION}-${PROJECT_ID}.cloudfunctions.net/saveRoomToDb`,
         {
-          roomName: `${isBroadcast ? "Broadcast" : "Funnies"} Test Room ${timestamp}`,
+          roomName: `${selectedGameOption.title} Test Room ${timestamp}`,
           password: "test123",
           gameType: selectedGameType,
         },
@@ -209,6 +208,26 @@ export default function HomePage() {
         </button>
       )}
       <AllRoomsList selectedGameType={selectedGameType} />
+      {pastSessions.length > 0 && (
+        <section className="rooms-section space-y-3" aria-labelledby="past-sessions">
+          <h2 id="past-sessions" className="section-title">Past sessions</h2>
+          <ul className="grid gap-2">
+            {pastSessions.map(({ path, title, gameType, playerName, role }) => (
+              <li key={path}>
+                <Link to={path} className="room-row">
+                  <span className="min-w-0 break-words">
+                    <span className="block font-semibold">{title}</span>
+                    <span className="block text-sm text-muted">
+                      {[getGameOptionById(normalizeGameType(gameType)).title, playerName, role].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <span className="text-accent" aria-hidden="true">→</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

@@ -27,7 +27,7 @@ function App() {
       {!isTeleprompterPage && (
         <header className="site-header">
           <Link to="/" className="wordmark">
-            {isFunniesPage ? "Telimpromptu Funnies" : "Telimpromptu"}
+            {isFunniesPage ? "Telimpromptu Caption Comics" : "Telimpromptu"}
           </Link>
         </header>
       )}
@@ -43,6 +43,7 @@ function App() {
           <Route path="/prompt-answering" element={<PromptAnswering />} />
           <Route path="/teleprompter" element={<Teleprompter />} />
           <Route path="/teleprompter/:roomName" element={<Teleprompter />} />
+          <Route path="/teleprompter/replay/:resultId" element={<Teleprompter />} />
           <Route path="/funnies-caption" element={<FunniesCaptionPage />} />
           <Route path="/funnies-showcase" element={<FunniesShowcasePage />} />
           <Route path="/funnies-winners/:resultId?" element={<FunniesWinnersPage />} />

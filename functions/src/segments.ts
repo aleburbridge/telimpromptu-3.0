@@ -1,4 +1,4 @@
-import { Segment } from "./types";
+import { PromptObject, Segment } from "./types";
 
 export const segmentTags = {
   introduction: "introduction",
@@ -16,7 +16,12 @@ const anchorExclamation = {
   description: 'Give us a short exclamation of surprise, like “Holy moly”. Leave off the exclamation mark.',
 };
 
-export const segments: Segment[] = [
+type SegmentDraft = Segment & {
+  additionalDialogue: [afterTurn: number, speaker: string, content: string][];
+};
+
+// The original turns and IDs are kept for rooms created before the longer scripts.
+const drafts: SegmentDraft[] = [
   {
     tag: segmentTags.introduction,
     id: 'intro-2',
@@ -26,6 +31,10 @@ export const segments: Segment[] = [
       { speaker: 'Cohost', content: `I'm {@cohost} {@cohost-lastname}. Our top story tonight: {#headline}.` },
       { speaker: 'Host', content: `We've confirmed one detail so far. {!story-info-1}` },
       { speaker: 'Cohost', content: `And we've just learned one more thing. {!story-info-2}` },
+    ],
+    additionalDialogue: [
+      [1, 'Host', `Our reporters have been on this since the first call came in.`],
+      [3, 'Host', `Here's what we know now.`],
     ],
     prompts: [
       { id: 'story-info-1', description: `Give the anchors one new detail about “{#headline}”. Write one sentence they can read as a straight news update.` },
@@ -41,6 +50,10 @@ export const segments: Segment[] = [
       { speaker: 'Cohost', content: `And I'm {@cohost} {@cohost-lastname}. {!outburst-1}` },
       { speaker: 'Host', content: `Right. Let's get to our top story: {#headline}. {!story-info-1}` },
       { speaker: 'Cohost', content: `There's one detail we should add. {!story-info-2}` },
+    ],
+    additionalDialogue: [
+      [1, 'Host', `You said that into the microphone this time.`],
+      [3, 'Host', `Let's hear from the people involved.`],
     ],
     prompts: [
       { id: 'outburst-1', description: `Write one short thing someone could blurt out before their filter kicks in. Give them the whole line, with punctuation.` },
@@ -58,6 +71,10 @@ export const segments: Segment[] = [
       { speaker: 'Host', content: `Our crew has been looking into it. {!story-info-1}` },
       { speaker: 'Cohost', content: `We've also been able to confirm one other detail. {!story-info-2}` },
       { speaker: 'Host', content: `{!catchphrase}! Let's get into it.` },
+    ],
+    additionalDialogue: [
+      [1, 'Host', `When that came across our desk, we sent the nearest available camera crew.`],
+      [3, 'Cohost', `They're ready to go live with us.`],
     ],
     prompts: [
       { id: 'catchphrase', description: `Invent a short catchphrase someone could say with way too much confidence. Leave off the exclamation mark.` },
@@ -82,6 +99,12 @@ export const segments: Segment[] = [
       { speaker: 'Cohost', content: `I think they heard you. So did everyone else. Good night, ma'am.` },
       { speaker: 'mother', content: `{!mother-goodbye}` },
     ],
+    additionalDialogue: [
+      [0, 'Host', `Our producer screened one call. That's the call we're taking.`],
+      [2, 'mother-child', `You're live. Everyone can hear you.`],
+      [4, 'Cohost', `We asked for a viewer's perspective. This is certainly the most personal one we've had.`],
+      [8, 'Host', `I think she hung up.`],
+    ],
     prompts: [
       { id: 'mother-location', description: `Name an oddly specific place someone could be calling from. It should fit “I'm calling from ___.”` },
       { id: 'mother-reaction', description: `{#mother-of}'s mom just called the news. Write her reaction to “{#headline}” in one or two sentences, in her voice.` },
@@ -101,6 +124,10 @@ export const segments: Segment[] = [
       { speaker: 'Cohost', content: `All right. One more. {!expert-question-3}?` },
       { speaker: 'guestexpert', content: `I can't answer that. When I earned my {!expert-credentials}, I took an oath.\n[Place a hand on your heart.]\n{!expert-oath}` },
       { speaker: 'Host', content: `That's as far as we're getting tonight. {@guestexpert}, thanks for coming in.` },
+    ],
+    additionalDialogue: [
+      [1, 'Host', `For anyone just tuning in, that answer comes from someone with a framed certificate and everything.`],
+      [3, 'Cohost', `If you're following along at home, give yourself a little room. I didn't realize that was part of the demonstration.`],
     ],
     prompts: [
       { id: 'expert-credentials', description: `Invent a qualification that fits “holds a ___”, like “doctorate in snack acoustics”. Leave off “a” and the final punctuation.` },
@@ -142,6 +169,11 @@ export const segments: Segment[] = [
       { speaker: 'guestexpert', content: `{!guestexpert-plea}` },
       { speaker: 'Cohost', content: `We're going to leave it there.` },
     ],
+    additionalDialogue: [
+      [1, 'Cohost', `That's a big claim. While our producer checks it, could you hold that certificate up to the camera for us?`],
+      [3, 'guestexpert', `Mine is right here. I brought a frame in case you needed a close-up.`],
+      [5, 'Cohost', `Well, you did get your answer on television.`],
+    ],
     prompts: [
       { id: 'expert-credentials', description: `Invent a qualification that fits “holds a ___”, like “doctorate in snack acoustics”. Leave off “a” and the final punctuation.` },
       { id: 'phony-expert-answer1', description: `A guest with a {!expert-credentials} is weighing in on “{#headline}”. Give them a shaky claim delivered with total confidence.\n\nFinish “Well, ___.”` },
@@ -165,6 +197,10 @@ export const segments: Segment[] = [
       { speaker: 'fieldreporter', content: `{!fieldreporter-familyanswer}` },
       { speaker: 'Host', content: `That's {@fieldreporter} {@fieldreporter-lastname}, reporting live.` },
     ],
+    additionalDialogue: [
+      [0, 'Cohost', `We've got a camera there. If it pans away, our operator is trying a better angle.`],
+      [3, 'fieldreporter', `I asked if I could use their full name. They asked whether anyone could recognize their voice.`],
+    ],
     prompts: [
       { id: 'fieldreporter-fieldreport1', description: `{@fieldreporter} is live at the scene of “{#headline}”. In one or two sentences, describe something specific they can see right now.` },
       { id: 'fieldreporter-quote', description: `Here's what the reporter can see at the scene of “{#headline}”: “{!fieldreporter-fieldreport1}” Write one line from a witness that adds something the camera couldn't show. The script supplies quotation marks.` },
@@ -182,6 +218,10 @@ export const segments: Segment[] = [
       { speaker: 'Host', content: `We've reached someone who was there when it happened. {@witness}, take us back to the moment you realized something was off.` },
       { speaker: 'Witness', content: `[Use a {!witness-voice} voice.]\n{!witness-account1}\n{!witness-account2}` },
       { speaker: 'Cohost', content: `We'll let that speak for itself.` },
+    ],
+    additionalDialogue: [
+      [0, 'Cohost', `Take your time. The viewers are hearing this account for the first time.`],
+      [1, 'Host', `Thank you for calling.`],
     ],
     prompts: [
       { id: 'witness-voice', description: `Give someone a silly voice they can do on the spot, like “sleepy robot” or “whispering pirate”. Enter just the description.` },
@@ -202,6 +242,10 @@ export const segments: Segment[] = [
       { speaker: 'Detective', content: `We found a note at the scene. It reads: “{!detective-note}”` },
       { speaker: 'Host', content: `We'll let you get back to the investigation, Detective.` },
     ],
+    additionalDialogue: [
+      [1, 'Cohost', `We should say that the detective is still at the scene. If you hear rustling, that's the team bagging evidence.`],
+      [5, 'Cohost', `We have a copy in the studio. Someone here has already underlined that bit twice.`],
+    ],
     prompts: [
       { id: 'detective-info1', description: `What unexpected fact did the detective uncover while investigating “{#headline}”? Finish “We discovered that ___.”` },
       { id: 'detective-info2', description: `Name a sight so strange even a veteran detective would remember it.\n\nFinish “I've never seen ___.”` },
@@ -221,6 +265,10 @@ export const segments: Segment[] = [
       { speaker: 'Criminologist', content: `My working theory is that {!criminologist-theory}.` },
       { speaker: 'Cohost', content: `We'll see if the investigation gets there, too.` },
     ],
+    additionalDialogue: [
+      [1, 'Host', `We've put the timeline up on screen. Tell us which part you think the investigators will want to go over again.`],
+      [3, 'Cohost', `That's a detail I would have walked past.`],
+    ],
     prompts: [
       { id: 'criminologist-analysis1', description: `Give a criminologist's first deduction about “{#headline}”.\n\nFinish “From what I've seen, it looks like ___.”` },
       { id: 'criminologist-analysis2', description: `The criminologist thinks “{!criminologist-analysis1}”. Invent a small, weird piece of evidence they take as proof.\n\nFinish “The detail I keep coming back to is that ___.”` },
@@ -239,6 +287,10 @@ export const segments: Segment[] = [
       { speaker: 'Host', content: `If you could go back, would you do anything differently?` },
       { speaker: 'Criminal', content: `Honestly, {!criminal-regret}.` },
       { speaker: 'Cohost', content: `And on the advice of absolutely no one, that was {@criminal}.` },
+    ],
+    additionalDialogue: [
+      [1, 'Host', `For the record, you called us. Our producer asked if you wanted a minute to think it over, and you said you'd had plenty of time.`],
+      [3, 'Cohost', `You've certainly got their full attention now.`],
     ],
     prompts: [
       { id: 'criminal-reason', description: `The person behind “{#headline}” is telling their side of the story. Give them an oddly specific turning point.\n\nFinish “It all started when ___.”` },
@@ -261,6 +313,10 @@ export const segments: Segment[] = [
       { speaker: 'campaignstrategist', content: `{!security-initative-explanation}` },
       { speaker: 'Host', content: `We'll put the name up on screen so you can look that up for yourself.` },
     ],
+    additionalDialogue: [
+      [1, 'Host', `The delegates are still deciding whether to applaud. There's a slide coming up behind you that might help.`],
+      [3, 'campaignstrategist', `We practiced saying it in unison on the campaign bus this morning.`],
+    ],
     prompts: [
       { id: 'national-security-plan', description: `Invent a ridiculous national security measure for the campaign to announce.\n\nFinish “We're starting with ___.” Use an action ending in -ing, like “training squirrels”.` },
       { id: 'security-initiative-name', description: `The campaign's security plan starts with “{!national-security-plan}”. Give the plan a short name that would look good on a podium. The script supplies quotation marks.` },
@@ -281,6 +337,10 @@ export const segments: Segment[] = [
       { speaker: 'Politician', content: `According to our own polling, {!voter-response}.` },
       { speaker: 'Host', content: `The campaign was kind enough to do its own polling. Thank you, {@politician}.` },
     ],
+    additionalDialogue: [
+      [1, 'Host', `Our camera caught your campaign team handing out copies of the proposal. Some people are already on the last page.`],
+      [3, 'Politician', `Page two has a bigger picture of the plan.`],
+    ],
     prompts: [
       { id: 'politician-plan', description: `What does the politician promise to do in response to “{#headline}”? Finish “We've just announced a plan to ___.” Start with a verb.` },
       { id: 'implementation-strategy', description: `The politician wants to “{!politician-plan}”. Give the campaign an unusually specific first step.\n\nFinish “It starts with ___.” Use a noun or an action ending in -ing.` },
@@ -299,6 +359,10 @@ export const segments: Segment[] = [
       { speaker: 'Host', content: `Does anyone agree on what's going to happen next?` },
       { speaker: 'politicalcorrespondent', content: `The closest thing we have to a consensus is that {!expert-prediction}.` },
       { speaker: 'Host', content: `We'll check back in when somebody crosses the street.` },
+    ],
+    additionalDialogue: [
+      [1, 'Cohost', `We can see people gathering on both sides of the street. The ones nearest your microphone seem especially keen to speak.`],
+      [3, 'politicalcorrespondent', `I tried holding the microphone in the middle, but both sides thought I'd chosen the other.`],
     ],
     prompts: [
       { id: 'political-event', description: `Invent a political event happening because of “{#headline}”.\n\nFinish “We're right in the middle of ___.” Give it a name or a short description, like “a city council sing-off”.` },
@@ -325,6 +389,10 @@ export const segments: Segment[] = [
       { speaker: 'guestexpert', content: `I'd say it's likely that {!election-impact}.` },
       { speaker: 'Host', content: `We'll find out on election night.` },
     ],
+    additionalDialogue: [
+      [1, 'Cohost', `Our graphics team has pulled up the chart you sent. Could you point out the bit you want viewers to look at?`],
+      [3, 'guestexpert', `The blue label is printed sideways.`],
+    ],
     prompts: [
       { id: 'expert-opinion1', description: `Give a political expert's unexpected take on “{#headline}”.\n\nFinish “The way I see it, ___.”` },
       { id: 'expert-opinion2', description: `The expert's take is “{!expert-opinion1}”. Invent a statistic or finding they could cite as proof.\n\nFinish “Well, the data shows that ___.”` },
@@ -343,6 +411,10 @@ export const segments: Segment[] = [
       { speaker: 'Host', content: `{!host-exclamation}! How's that going over with the crowd?` },
       { speaker: 'Analyst', content: `I think they're sold. The fans have started {!fan-mascot-action}.` },
       { speaker: 'Cohost', content: `Sounds like the mascot has a fan club already.` },
+    ],
+    additionalDialogue: [
+      [1, 'Cohost', `I can see the mascot heading for the student section. Is security following along for the mascot's sake or the students'?`],
+      [3, 'Analyst', `They're starting a new chant already.`],
     ],
     prompts: [
       { id: 'mascot', description: `Invent a mascot for the team in “{#headline}”. Give it a name or a short description that fits “Meet ___.”` },
@@ -364,6 +436,10 @@ export const segments: Segment[] = [
       { speaker: 'Host', content: `{!host-exclamation}! Hang on, I think I've got it.\n[Try the cheer.]` },
       { speaker: 'Cohost', content: `Thanks, Coach. We'll practice during the break.` },
     ],
+    additionalDialogue: [
+      [3, 'Coach', `We tried teaching the front row first, but they taught the back row a different version. Now they compete to see who's louder.`],
+      [6, 'Cohost', `Here, I'll count you in.`],
+    ],
     prompts: [
       { id: 'new-cheer-name', description: `Name a made-up stadium cheer. A few words will do. The script supplies quotation marks.` },
       { id: 'cheer-description', description: `The coach calls this cheer “{!new-cheer-name}”. Write one or two sentences in the coach's voice explaining what fans should chant or mime. Give the performers something they can do on the spot.` },
@@ -384,6 +460,10 @@ export const segments: Segment[] = [
       { speaker: 'Player', content: `That was the warm-up. I followed it up by {!preparation-2}.` },
       { speaker: 'Cohost', content: `Well, good luck doing all of that again next week.` },
       { speaker: 'Player', content: `{!player-one-liner}!` },
+    ],
+    additionalDialogue: [
+      [2, 'Player', `My teammates put it on a spare jersey. I didn't realize they'd put a microphone in the locker room too.`],
+      [6, 'Host', `Our producer wrote that down to ask if your teammates will admit trying it.`],
     ],
     prompts: [
       {
@@ -415,6 +495,10 @@ export const segments: Segment[] = [
       { speaker: 'Cohost', content: `I was just about to ask you the same thing.` },
       { speaker: 'Host', content: `I'm going to give you two a minute.` },
     ],
+    additionalDialogue: [
+      [1, 'Fan', `Sorry if I'm shouting. The person in the seat next to me has been doing their own commentary for the entire game.`],
+      [7, 'Host', `Our producer is looking up the roster. You two can settle this without us.`],
+    ],
     prompts: [
       { id: 'reaction', description: `You're a fan at the game in “{#headline}”. The anchor asks, “How are you liking the game?” Answer in one sentence as someone with very strong feelings.` },
       { id: 'memorable-event-1', description: `Give the fan a moment from the game in “{#headline}” they'll be telling people about tomorrow.\n\nFinish “Hands down, it was when ___.”` },
@@ -436,6 +520,11 @@ export const segments: Segment[] = [
       { speaker: 'Cohost', content: `I guess we should've seen it coming. After all, {!cohost-statistic}.` },
       { speaker: 'Host', content: `On that note, good night from Telimpromptu News.` },
     ],
+    additionalDialogue: [
+      [0, 'Cohost', `We've heard both sides tonight.`],
+      [1, 'Cohost', `Thanks for watching. We'll see you tomorrow.`],
+      [2, 'Host', `Take care.`],
+    ],
     prompts: [
       { id: 'host-story-description', description: `You're the anchor wrapping up “{#headline}”. Give your one-sentence verdict on the story, with all the gravity of a nightly news sign-off.` },
       { id: 'cohost-statistic', description: `The host wraps up with “{!host-story-description}” Give the cohost a fake statistic that makes that sound like an overreaction.\n\nFinish “After all, ___.”` },
@@ -449,6 +538,10 @@ export const segments: Segment[] = [
       { speaker: 'Host', content: `We've got time for one last word, {@cohost}.` },
       { speaker: 'Cohost', content: `To quote {!musical-artist}, “{!cohost-lyric}”` },
       { speaker: 'Host', content: `We'll leave you with that. Good night from Telimpromptu News.` },
+    ],
+    additionalDialogue: [
+      [0, 'Host', `That's our show tonight.`],
+      [1, 'Cohost', `Thanks for spending your evening with us.`],
     ],
     prompts: [
       {
@@ -472,6 +565,11 @@ export const segments: Segment[] = [
       { speaker: 'Host', content: `And what's the lesson here, if you had to pick one?` },
       { speaker: 'mother', content: `{!mother-moral}` },
     ],
+    additionalDialogue: [
+      [1, 'mother-child', `I'm glad you called.`],
+      [5, 'Cohost', `Thanks for calling, and thanks to everyone watching at home.`],
+      [5, 'Host', `That's our show. Good night from Telimpromptu News.`],
+    ],
     prompts: [
       { id: 'mother-greeting', description: `Write one short, overly familiar greeting a parent might give when a stranger answers the phone.` },
       { id: 'mothers-favorite-part', description: `{#mother-of}'s mom has been following “{#headline}”. Pick a moment she'd take an unusual amount of delight in.\n\nFinish “Oh, definitely when ___.”` },
@@ -493,6 +591,10 @@ export const segments: Segment[] = [
       { speaker: 'bystander', content: `I remembered what my {!relative-type} always told me. “{!family-wisdom}”` },
       { speaker: 'Cohost', content: `Well, wherever they are, I hope they're watching.` },
       { speaker: 'bystander', content: `They are. Hi!` },
+    ],
+    additionalDialogue: [
+      [1, 'Cohost', `Our camera only got there after this happened. You're the first person we've talked to who saw it from the start.`],
+      [6, 'Host', `Would you like to say hello on camera?`],
     ],
     prompts: [
       { id: 'bystander-activity', description: `Give someone a mundane or oddly specific thing to be doing when they're interrupted.\n\nFinish “I was just ___.” Use an action ending in -ing.` },
@@ -516,6 +618,10 @@ export const segments: Segment[] = [
       { speaker: 'Cohost', content: `And what can we do to stop it happening in the first place?` },
       { speaker: 'expert', content: `I recommend {!prevention-method}. That's what I do at home.` },
       { speaker: 'Host', content: `Well, you've given us something to think about tonight.` },
+    ],
+    additionalDialogue: [
+      [1, 'Host', `You brought a whole stack of notes. Our desk only has room for the first three pages, so I've put the rest on my lap.`],
+      [5, 'expert', `I tried to put that on a fridge magnet. We had to print it across two separate fridge magnets.`],
     ],
     prompts: [
       { id: 'expert-specialty', description: `Invent a niche field of study that might come in handy for “{#headline}”.\n\nFinish “who specializes in ___.”` },
@@ -543,6 +649,10 @@ export const segments: Segment[] = [
       { speaker: 'referee', content: `That was {!referee-explanation}. I'd do it again.` },
       { speaker: 'Host', content: `That's {@referee}, who stands by every call.` },
     ],
+    additionalDialogue: [
+      [1, 'Host', `We've frozen the replay at the moment you reached for your whistle. The player nearest you is already making a face.`],
+      [5, 'referee', `If you play it back from my angle, you'll see there's a very good reason I'm pointing over there.`],
+    ],
     prompts: [
       { id: 'referee-experience', description: `Give any length of time, including the unit. For example, “two weeks” or “half a century”.` },
       { id: 'controversial-call', description: `Invent a strange penalty or infraction for a referee to call.\n\nFinish “Even the one where you called a ___?” Leave off the article and question mark.` },
@@ -568,6 +678,10 @@ export const segments: Segment[] = [
       { speaker: 'commentator', content: `“{!disaster-catchphrase}”` },
       { speaker: 'Host', content: `You were ready for just about anything tonight.` },
     ],
+    additionalDialogue: [
+      [1, 'commentator', `My booth partner took their headphones off. For a second I thought they were angry, but it turned out I'd just shouted into both microphones.`],
+      [5, 'Cohost', `The folks in the booth are giving you a thumbs up for that one right now, too.`],
+    ],
     prompts: [
       { id: 'amazing-play', description: `Invent one unbelievable play for the game in “{#headline}”.\n\nFinish “I've never seen anything like ___.” Use a noun phrase, like “a bicycle kick from the bench”.` },
       { id: 'commentator-years', description: `Pick a number, any number. Give just the number, without a unit.` },
@@ -590,6 +704,10 @@ export const segments: Segment[] = [
       { speaker: 'Cohost', content: `Has anything like this happened before?` },
       { speaker: 'sportscaster', content: `The last time we saw numbers like these was {!historical-comparison}.` },
       { speaker: 'Host', content: `We'll have somebody look that up. Thanks, {@sportscaster}.` },
+    ],
+    additionalDialogue: [
+      [1, 'sportscaster', `The grounds crew have stopped what they're doing. One of them tried asking me for an update, and I asked if they'd heard anything first.`],
+      [5, 'Cohost', `Our stats person is holding up a calculator. That's probably an invitation to continue.`],
     ],
     prompts: [
       { id: 'energy-description', description: `Give the sportscaster a vivid adjective or short description for the mood on the field.\n\nFinish “The energy down here is ___.”` },
@@ -614,6 +732,10 @@ export const segments: Segment[] = [
       { speaker: 'Cohost', content: `What about right before the game? Any rituals?` },
       { speaker: 'athlete', content: `Before every game, I have to {!pre-game-ritual}. It's worked for {!ritual-duration}.` },
       { speaker: 'Cohost', content: `We'll let you get back to your routine.` },
+    ],
+    additionalDialogue: [
+      [1, 'athlete', `My neighbor asked if I could do it a little later in the day. I invited them over to try it for themselves.`],
+      [3, 'Cohost', `Our producer put out a plate for you backstage. I think we may need to make a quick swap.`],
     ],
     prompts: [
       { id: 'morning-routine', description: `Give an athlete one very specific thing they do as part of their training.\n\nFinish “Every morning I ___.” Start with a present-tense verb.` },
@@ -643,6 +765,10 @@ export const segments: Segment[] = [
       { speaker: 'Host', content: `And if any of the candidates are watching?` },
       { speaker: 'voter', content: `Then I hope they're listening. {!message-to-politicians}` },
     ],
+    additionalDialogue: [
+      [1, 'voter', `I was halfway to the door when I heard the news. I went back for my glasses so I could be sure I'd read it right.`],
+      [5, 'Cohost', `Everyone at this desk gets a different version of the news sent to their phone. Maybe we should all subscribe to yours.`],
+    ],
     prompts: [
       { id: 'voting-duration', description: `Give any length of time, including the unit. For example, “three days” or “forty years”.` },
       { id: 'top-issue', description: `Name an issue a voter following “{#headline}” might care about way more than anyone else. Give just the issue, like “more shade at bus stops”.` },
@@ -667,6 +793,10 @@ export const segments: Segment[] = [
       { speaker: 'Host', content: `And if you're wrong this time?` },
       { speaker: 'pundit', content: `If I'm wrong, I'll {!if-wrong-promise}.` },
       { speaker: 'Cohost', content: `Good. We've got that on tape.` },
+    ],
+    additionalDialogue: [
+      [1, 'pundit', `The publisher wanted to put my face on the cover. I made them leave room for a sticker that says I called it.`],
+      [7, 'Cohost', `Could you show us the page in your book where you keep that tally?`],
     ],
     prompts: [
       { id: 'book-title', description: `Invent a title for a book that supposedly predicted “{#headline}”. The script supplies quotation marks.` },
@@ -693,6 +823,10 @@ export const segments: Segment[] = [
       { speaker: 'advisor', content: `We {!past-solution}. Their approval rating went up {!approval-increase}%.` },
       { speaker: 'Host', content: `And what's the lesson you took from that?` },
       { speaker: 'advisor', content: `In politics, {!political-wisdom}.` },
+    ],
+    additionalDialogue: [
+      [1, 'advisor', `People often ask if I have a handbook. I do, but if I handed it out, they'd stop calling and I'd have to find another desk.`],
+      [7, 'Cohost', `We've got the old poll and the new one side by side. The pollsters used a brighter shade of blue.`],
     ],
     prompts: [
       { id: 'advisee-type', description: `Give a group of people a political advisor might brag about advising.\n\nFinish “has given political advice to ___.”` },
@@ -723,6 +857,10 @@ export const segments: Segment[] = [
       { speaker: 'Host', content: `In case they're watching now, what would you like them to hear?` },
       { speaker: 'lobbyist', content: `Remember, {!lobbyist-message}.` },
     ],
+    additionalDialogue: [
+      [1, 'lobbyist', `We had so many people show up to our first meeting that the library asked us to move to the room with the folding chairs.`],
+      [7, 'lobbyist', `I'm bringing a diagram. The last time I tried to explain it out loud, the meeting went straight through lunch.`],
+    ],
     prompts: [
       { id: 'organization-name', description: `Invent the name of a group that might send a lobbyist to talk about “{#headline}”. Give its full name, including “the” if it needs it.` },
       { id: 'organization-mission', description: `The group is called “{!organization-name}”. What cause do they take extremely seriously? Finish “our mission to ___.” Start with a verb.` },
@@ -751,6 +889,10 @@ export const segments: Segment[] = [
       { speaker: 'Host', content: `Anything the community should take away from this?` },
       { speaker: 'prosecutor', content: `{!prosecutor-message}` },
     ],
+    additionalDialogue: [
+      [1, 'Host', `We have the filing here in the studio. Our legal correspondent flagged the second page and asked me to read it twice.`],
+      [5, 'prosecutor', `We had to ask for a second evidence bag to get it closed.`],
+    ],
     prompts: [
       { id: 'charge-list', description: `Invent one or two oddly specific charges someone could face over “{#headline}”.\n\nFinish “We're looking at ___.”` },
       { id: 'evidence-type', description: `Name one piece of evidence a prosecutor could hold up in court. Make it an object or record.\n\nFinish “We have ___ that clearly shows…”` },
@@ -776,6 +918,10 @@ export const segments: Segment[] = [
       { speaker: 'Host', content: `One last thing for the folks watching at home?` },
       { speaker: 'defense', content: `Just remember, {!legal-principle}.` },
     ],
+    additionalDialogue: [
+      [1, 'Host', `We've heard a few accounts tonight. Your office sent over a timeline with a different start time, so we've put that up on the screen.`],
+      [5, 'defense', `We asked them to write everything down that same night before speaking to anyone else.`],
+    ],
     prompts: [
       { id: 'innocence-claim', description: `Give the defense attorney a flattering description of their client.\n\nFinish “My client is ___, {@host}.” Use an adjective or noun phrase.` },
       { id: 'alternative-theory', description: `Come up with the defense's alternative explanation for “{#headline}”.\n\nFinish “What actually happened is ___.” Try starting with “that”.` },
@@ -788,3 +934,38 @@ export const segments: Segment[] = [
     ],
   },
 ];
+
+const whoseMom: PromptObject = {
+  id: 'whose-mom',
+  description: "Whose mom is calling?",
+  type: 'player',
+};
+
+export const currentSegments: Segment[] = drafts.map(({ additionalDialogue, ...segment }) => {
+  const hasMother = segment.lines.some(({ speaker }) => speaker === 'mother');
+  const usePlayerChoice = (text: string) => text.replace(/\{#mother-of\}/g, '{!whose-mom}');
+  const lines = segment.lines.flatMap((line, index) => [
+    line,
+    ...additionalDialogue
+      .filter(([afterTurn]) => afterTurn === index)
+      .map(([, speaker, content]) => ({ speaker, content })),
+  ]);
+
+  return {
+    ...segment,
+    id: `${segment.id}-v2`,
+    lines: hasMother
+      ? lines.map(line => ({ ...line, content: usePlayerChoice(line.content) }))
+      : lines,
+    prompts: hasMother
+      ? [whoseMom, ...segment.prompts.map(prompt => ({
+        ...prompt,
+        description: prompt.id === 'mother-greeting'
+          ? 'Write a short greeting from a parent who thinks they are on a private call.'
+          : usePlayerChoice(prompt.description ?? ''),
+      }))]
+      : segment.prompts,
+  };
+});
+
+export const segments: Segment[] = [...drafts.map(({ additionalDialogue, ...segment }) => segment), ...currentSegments];

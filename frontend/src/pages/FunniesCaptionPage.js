@@ -132,7 +132,7 @@ export default function FunniesCaptionPage() {
       } catch (initializeError) {
         if (!active) return;
         console.error("Failed to initialize funnies session", initializeError);
-        setError("We could not start this Funnies game. Please try again.");
+        setError("We could not start this Caption Comics game. Please try again.");
       }
     };
 
@@ -234,7 +234,7 @@ export default function FunniesCaptionPage() {
   if (!session) {
     return (
       <div className="page-frame space-y-4">
-        <h1 className="page-title">Funnies Edition</h1>
+        <h1 className="page-title">Caption Comics</h1>
         {error ? (
           <>
             <p className="text-danger" role="alert">{error}</p>
@@ -243,7 +243,7 @@ export default function FunniesCaptionPage() {
             </button>
           </>
         ) : (
-          <p className="text-muted" role="status">Setting up your Funnies game…</p>
+          <p className="text-muted" role="status">Setting up your Caption Comics game…</p>
         )}
       </div>
     );

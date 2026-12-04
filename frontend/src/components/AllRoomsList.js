@@ -76,7 +76,7 @@ export default function AllRoomsList({ selectedGameType }) {
       {!!roomsList?.length && (
         <ul className="grid gap-2">
           {roomsList.map((room) => {
-            const gameLabel = getGameOptionById(room.gameType)?.title || "Broadcast";
+            const gameLabel = getGameOptionById(room.gameType).title;
             const isJoinable = room.isJoinable !== false;
             const RoomRow = isJoinable ? "button" : "div";
             return (

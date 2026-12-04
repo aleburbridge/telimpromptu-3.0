@@ -1,0 +1,39 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { currentSegments, segments } = require("../lib/segments");
+const { selectSegments } = require("../lib/segment-selection");
+
+const isMomScene = ({ lines }) => lines.some(({ speaker }) => speaker === "mother");
+
+test("adds about half as many words to every segment and keeps older room IDs", () => {
+  const count = ({ lines }) =>
+    lines.reduce((total, { content }) => total + content.trim().split(/\s+/).length, 0);
+
+  for (const updated of currentSegments) {
+    const original = segments.find(({ id }) => updated.id === id + "-v2");
+    assert.ok(original, updated.id);
+    assert.ok(Math.abs(count(updated) - 1.5 * count(original)) <= 1, updated.id);
+  }
+});
+
+test("casts one Mom scene at most, with a single player-choice prompt", t => {
+  const random = t.mock.method(Math, "random", () => 0);
+  const anchors = ["host", "cohost"];
+
+  for (const draw of [0, 0.5, 0.99]) {
+    random.mock.mockImplementation(() => draw);
+    for (const topic of ["crime", "sports", "politics", "other"]) {
+      const script = selectSegments(topic, [...anchors, "mother", "mother", "guestexpert"]);
+      assert.equal(script[0].tag, "introduction");
+      assert.equal(script.at(-1).tag, "closing");
+      assert.equal(script.filter(isMomScene).length, 1);
+      assert.equal(isMomScene(script.at(-1)), draw === 0.99);
+      assert.deepEqual(
+        script.flatMap(({ prompts }) => prompts).filter(prompt => prompt.type === "player"),
+        [{ id: "whose-mom", description: "Whose mom is calling?", type: "player" }],
+      );
+      assert.ok(script.some(({ lines }) => lines.some(({ speaker }) => speaker === "guestexpert")));
+      assert.ok(!selectSegments(topic, [...anchors, "guestexpert"]).some(isMomScene));
+    }
+  }
+});

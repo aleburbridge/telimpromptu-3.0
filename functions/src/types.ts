@@ -61,6 +61,7 @@ export interface RoomData {
   export interface PromptObject {
     id?: string;
     description?: string;
+    type?: 'player';
     subPrompts?: PromptObject[];
     groupId?: string;
   }
