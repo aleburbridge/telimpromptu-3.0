@@ -19,11 +19,11 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-test("requires the password and removes a panel after the server confirms deletion", async () => {
+test("requires the script editor key and removes a panel after the server confirms deletion", async () => {
   let removedImages = remainingPanels;
   global.fetch = jest.fn(async (url, request) => {
-    if (request.headers.Authorization !== "Bearer catalog-password") {
-      return { ok: false, json: async () => ({ message: "The password was not accepted." }) };
+    if (request.headers.Authorization !== "Bearer script-editor-key") {
+      return { ok: false, json: async () => ({ message: "The editor key was not accepted." }) };
     }
     if (request.method === "DELETE") {
       removedImages = [...removedImages, JSON.parse(request.body).imageId];
@@ -37,16 +37,16 @@ test("requires the password and removes a panel after the server confirms deleti
     </MemoryRouter>,
   );
 
-  function unlock(password) {
-    fireEvent.change(screen.getByLabelText("Catalog password"), { target: { value: password } });
+  function unlock(key) {
+    fireEvent.change(screen.getByLabelText("Script editor key"), { target: { value: key } });
     fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
   }
 
-  unlock("wrong-password");
-  expect((await screen.findByRole("alert")).textContent).toBe("The password was not accepted.");
+  unlock("wrong-key");
+  expect((await screen.findByRole("alert")).textContent).toBe("The editor key was not accepted.");
   expect(screen.queryByRole("list", { name: "Available comic panels" })).toBeNull();
 
-  unlock("catalog-password");
+  unlock("script-editor-key");
   const removeButton = await screen.findByRole("button", { name: "Delete Panel 1" });
   fireEvent.click(removeButton);
   expect(global.fetch).toHaveBeenCalledTimes(2);
@@ -55,7 +55,7 @@ test("requires the password and removes a panel after the server confirms deleti
   expect(removedImages).toContain(firstPanel);
 
   fireEvent.click(screen.getByRole("button", { name: "Lock catalog" }));
-  unlock("catalog-password");
+  unlock("script-editor-key");
   await screen.findByRole("button", { name: "Delete Panel 2" });
   expect(screen.queryByRole("link", { name: "Open Panel 1 at full size" })).toBeNull();
 });

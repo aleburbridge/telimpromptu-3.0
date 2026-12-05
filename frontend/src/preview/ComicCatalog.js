@@ -99,7 +99,7 @@ export default function ComicCatalog() {
         <>
           <form className="comic-catalog-password" onSubmit={unlock}>
             <label className="field">
-              <span className="field-label">Catalog password</span>
+              <span className="field-label">Script editor key</span>
               <input className="input" type="password" autoComplete="current-password" required
                 value={password} onChange={event => setPassword(event.target.value)} disabled={pending} />
             </label>

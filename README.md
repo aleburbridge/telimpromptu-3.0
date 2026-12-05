@@ -41,17 +41,16 @@ firebase deploy --only functions:getScriptReview,functions:updateScriptReview,fu
 
 ## Comic catalog
 
-Open **Comic catalog** from `/dev-preview` or visit `/dev-preview/comics`. Enter the catalog password to view the provided panels. Select a thumbnail to view it full size. Confirming a deletion removes that panel from future Funnies games. Games that already assigned the panel and saved results can still display it.
+Open **Comic catalog** from `/dev-preview` or visit `/dev-preview/comics`. Enter the same editor key used on `/script-review` to view the provided panels. Select a thumbnail to view it full size. Confirming a deletion removes that panel from future Funnies games. Games that already assigned the panel and saved results can still display it.
 
-The password is stored in Firebase Secret Manager as `FUNNIES_CATALOG_PASSWORD`. For a new environment, set a randomly generated password and deploy the Firestore rules before the management function.
+The catalog and script review share `SCRIPT_REVIEW_EDITOR_KEY` in Firebase Secret Manager. For a new environment, set the key as described above and deploy the Firestore rules before the management function. After changing the key, redeploy both `updateScriptReview` and `manageFunniesCatalog`.
 
 ```sh
-firebase functions:secrets:set FUNNIES_CATALOG_PASSWORD --config firebase.hosting.json
 firebase deploy --only firestore:rules --config firebase.hosting.json
 firebase deploy --only functions:manageFunniesCatalog --config firebase.hosting.json
 ```
 
-For local gallery testing with the Functions and Firestore emulators, set `FUNNIES_CATALOG_PASSWORD` in `functions/.secret.local` and point `REACT_APP_FUNNIES_CATALOG_URL` at the emulator's `manageFunniesCatalog` URL when starting the frontend.
+For local gallery testing with the Functions and Firestore emulators, set `SCRIPT_REVIEW_EDITOR_KEY` in `functions/.secret.local` and point `REACT_APP_FUNNIES_CATALOG_URL` at the emulator's `manageFunniesCatalog` URL when starting the frontend.
 
 ## How to Play
 

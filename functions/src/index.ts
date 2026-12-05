@@ -23,6 +23,14 @@ const playersCollectionRef = firestore.collection("players");
 const roomsCollectionRef = firestore.collection("rooms");
 
 const corsHandler = cors({ origin: true });
+const EDITOR_KEY_SECRET = "SCRIPT_REVIEW_EDITOR_KEY";
+
+function hasEditorKey(authorization: string | undefined): boolean {
+  const key = process.env[EDITOR_KEY_SECRET];
+  if (!key || !authorization) return false;
+  const hash = (value: string) => createHash("sha256").update(value).digest();
+  return timingSafeEqual(hash(authorization), hash(`Bearer ${key}`));
+}
 
 const SUPPORTED_GAME_TYPES: readonly GameType[] = ["broadcast", "funnies"];
 const DEFAULT_GAME_TYPE: GameType = "broadcast";
@@ -159,7 +167,7 @@ export const getScriptReview = functions.https.onRequest((req, res) => {
   });
 });
 
-export const updateScriptReview = functions.runWith({ secrets: ["SCRIPT_REVIEW_EDITOR_KEY"] }).https.onRequest((req, res) => {
+export const updateScriptReview = functions.runWith({ secrets: [EDITOR_KEY_SECRET] }).https.onRequest((req, res) => {
   corsHandler(req, res, async () => {
     res.set("Cache-Control", "no-store");
     if (req.method !== "GET" && req.method !== "POST") {
@@ -167,10 +175,7 @@ export const updateScriptReview = functions.runWith({ secrets: ["SCRIPT_REVIEW_E
       return;
     }
 
-    const key = process.env.SCRIPT_REVIEW_EDITOR_KEY;
-    const authorization = req.get("Authorization") ?? "";
-    const hash = (value: string) => createHash("sha256").update(value).digest();
-    if (!key || !timingSafeEqual(hash(authorization), hash(`Bearer ${key}`))) {
+    if (!hasEditorKey(req.get("Authorization"))) {
       res.status(403).json({ message: "The editor key was not accepted." });
       return;
     }
@@ -193,7 +198,7 @@ export const updateScriptReview = functions.runWith({ secrets: ["SCRIPT_REVIEW_E
   });
 });
 
-export const manageFunniesCatalog = functions.runWith({ secrets: ["FUNNIES_CATALOG_PASSWORD"] }).https.onRequest((req, res) => {
+export const manageFunniesCatalog = functions.runWith({ secrets: [EDITOR_KEY_SECRET] }).https.onRequest((req, res) => {
   corsHandler(req, res, async () => {
     res.set("Cache-Control", "no-store");
     if (req.method !== "GET" && req.method !== "DELETE") {
@@ -201,11 +206,8 @@ export const manageFunniesCatalog = functions.runWith({ secrets: ["FUNNIES_CATAL
       return;
     }
 
-    const password = process.env.FUNNIES_CATALOG_PASSWORD;
-    const authorization = req.get("Authorization") ?? "";
-    const hash = (value: string) => createHash("sha256").update(value).digest();
-    if (!password || !timingSafeEqual(hash(authorization), hash(`Bearer ${password}`))) {
-      res.status(403).json({ message: "The comic catalog password was not accepted." });
+    if (!hasEditorKey(req.get("Authorization"))) {
+      res.status(403).json({ message: "The editor key was not accepted." });
       return;
     }
 
