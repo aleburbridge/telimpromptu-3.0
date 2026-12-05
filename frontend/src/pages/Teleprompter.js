@@ -359,6 +359,19 @@ function ReadingWindow({ layout, playback, clockOffset }) {
     }, []);
 
     useLayoutEffect(() => {
+        // Fit wide glyphs within the shared playback rows on every device.
+        const observer = new ResizeObserver(entries => {
+            for (const { target, contentRect } of entries) {
+                const rowWidth = target.parentElement.clientWidth;
+                const scale = contentRect.width > rowWidth ? rowWidth / contentRect.width : 1;
+                target.style.setProperty('--row-scale', scale);
+            }
+        });
+        trackRef.current.querySelectorAll('.teleprompter-row-text').forEach(text => observer.observe(text));
+        return () => observer.disconnect();
+    }, [layout]);
+
+    useLayoutEffect(() => {
         const track = trackRef.current;
         let frame;
         function renderPosition() {
@@ -382,7 +395,9 @@ function ReadingWindow({ layout, playback, clockOffset }) {
                         <p key={index} style={{ marginBottom: gap }}>
                             {rows.map(({ speaker, content }, row) => (
                                 <span dir="auto" className="teleprompter-row" key={row}>
-                                    <span className="text-accent">{speaker}</span>{content}
+                                    <span className="teleprompter-row-text">
+                                        <span className="text-accent">{speaker}</span>{content}
+                                    </span>
                                 </span>
                             ))}
                         </p>

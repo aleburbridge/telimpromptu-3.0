@@ -33,7 +33,7 @@
 }
 
 .teleprompter-type {
-  font: 22px monospace;
+  font-size: 22px;
   text-align: start;
   -webkit-text-size-adjust: none;
   text-size-adjust: none;
@@ -49,6 +49,16 @@
   display: block;
   white-space: pre;
   height: var(--teleprompter-row-height);
+}
+
+.teleprompter-row-text {
+  display: inline-block;
+  transform: scaleX(var(--row-scale, 1));
+  transform-origin: left;
+}
+
+.teleprompter-row-text:dir(rtl) {
+  transform-origin: right;
 }
 
 .teleprompter-controls {

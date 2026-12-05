@@ -184,7 +184,8 @@
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
-  font: 1rem/1.5 system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
   white-space: normal;
 }
 

@@ -346,8 +346,10 @@ summary:hover {
   padding-inline: clamp(0.55rem, 5cqw, 1rem);
   background: var(--canvas);
   color: var(--text);
-  font: 600 clamp(0.75rem, 1.65vw, 1.125rem)/1.45 monospace;
+  font-weight: 600;
+  font-size: clamp(0.75rem, 1.65vw, 1.125rem);
   font-size: clamp(0.6rem, 5.8cqw, 1.125rem);
+  line-height: 1.45;
 }
 
 .preview-script strong {
@@ -628,7 +630,8 @@ summary:hover {
 }
 
 .funnies-caption-text {
-  font: 1.125rem/1.6 Georgia, serif;
+  font-size: 1.125rem;
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
