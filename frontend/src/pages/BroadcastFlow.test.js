@@ -93,7 +93,7 @@ beforeEach(() => {
 
 afterEach(() => localStorage.clear());
 
-test('returns from room setup to the game picker through the header', async () => {
+test('shows game descriptions in setup and returns to the game picker through the header', async () => {
     onSnapshot.mockImplementationOnce((ref, listen) => {
         listen({ docs: [] });
         return jest.fn();
@@ -107,11 +107,13 @@ test('returns from room setup to the game picker through the header', async () =
     fireEvent.click(screen.getByRole('link', { name: 'Create Room' }));
     const setup = await screen.findByRole('form', { name: 'Room setup' });
     expect(within(setup).getByRole('button', { name: 'Create Room' })).toBeTruthy();
-    fireEvent.click(within(setup).getByRole('button', { name: 'Comics' }));
+    expect(within(setup).getByRole('button', { name: /Teleprompter Write a fill-in-the-blank news script/ })).toBeTruthy();
+    fireEvent.click(within(setup).getByRole('button', { name: /Comics Caption comic strips/ }));
 
     fireEvent.click(screen.getByRole('link', { name: 'Telimpromptu' }));
-    const picker = await screen.findByRole('region', { name: 'Choose a game' });
+    const picker = await screen.findByRole('group', { name: 'Game' });
     expect(within(picker).getByRole('button', { name: /^Comics/, pressed: true })).toBeTruthy();
+    expect(screen.queryByText('Choose a game')).toBeNull();
     expect(screen.queryByRole('form', { name: 'Room setup' })).toBeNull();
 });
 

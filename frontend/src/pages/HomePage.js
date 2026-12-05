@@ -178,12 +178,10 @@ export default function HomePage() {
           onGameTypeChange={setSelectedGameType}
         />
       ) : (
-        <section className="space-y-6" aria-labelledby="choose-game">
-          <h1 id="choose-game" className="page-title">Choose a game</h1>
+        <div className="space-y-6">
           <GameTypeSelector
             selectedGame={selectedGameType}
             onSelect={setSelectedGameType}
-            labelledBy="choose-game"
           />
           <div className="flex flex-wrap items-center gap-4">
             <Link to="/?create" className="btn btn-primary w-full sm:w-auto">
@@ -193,7 +191,7 @@ export default function HomePage() {
               <Link to="/script-review" className="text-link">Review scripts</Link>
             )}
           </div>
-        </section>
+        </div>
       )}
       {isTestMode && (
         <button

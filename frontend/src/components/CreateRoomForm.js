@@ -96,7 +96,6 @@ export default function CreateRoomForm({
       <GameTypeSelector
         selectedGame={gameType}
         onSelect={handleGameSelection}
-        showSummary={false}
       />
       <input type="hidden" name="gameType" value={gameType} />
 
