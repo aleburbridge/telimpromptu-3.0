@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { CopyIcon, DashIcon, HomeIcon, PauseIcon, PlayIcon, PlusIcon, SyncIcon } from '@primer/octicons-react';
 import { doc, getDocFromServer, onSnapshot } from 'firebase/firestore';
 import { Link, useParams } from 'react-router-dom';
 import ShareLink from '../components/ShareLink';
@@ -241,9 +242,12 @@ function RoomTeleprompter({ roomName }) {
             disabled={!ready || updating} onChange={changeRoomPlayback}
             showHome={completed || Boolean(loadError)} resultId={resultId}
             controls={<>
-                {room?.roomName && <button type="button" onClick={copyRoomLink}>Copy live room link</button>}
+                {room?.roomName && (
+                    <TeleprompterButton label="Copy live room link" icon={CopyIcon} onClick={copyRoomLink} />
+                )}
                 {!resultId && archiveError && (
-                    <button type="button" onClick={() => setArchiveAttempt(attempt => attempt + 1)}>Retry saving share link</button>
+                    <TeleprompterButton label="Retry saving share link" icon={SyncIcon}
+                        onClick={() => setArchiveAttempt(attempt => attempt + 1)} />
                 )}
             </>}
         />
@@ -317,25 +321,36 @@ function TeleprompterScreen({
                 <ReadingWindow layout={layout} playback={playback} clockOffset={clockOffset} />
             )}
             <div className="teleprompter-controls" role="group" aria-label="Playback controls">
-                <button type="button" disabled={disabled || playback.speed <= MIN_SPEED}
-                    onClick={() => onChange({ speedStep: -1 })}>Slower</button>
-                <button type="button" className="teleprompter-play"
-                    disabled={disabled} onClick={() => onChange({ paused: !playback.paused })}>
-                    {playback.paused ? 'Play' : 'Pause'}
-                </button>
-                <button type="button" disabled={disabled || playback.speed >= MAX_SPEED}
-                    onClick={() => onChange({ speedStep: 1 })}>Faster</button>
+                <TeleprompterButton label="Slower" icon={DashIcon} disabled={disabled || playback.speed <= MIN_SPEED}
+                    onClick={() => onChange({ speedStep: -1 })} />
+                <TeleprompterButton label={playback.paused ? 'Play' : 'Pause'} icon={playback.paused ? PlayIcon : PauseIcon}
+                    disabled={disabled} onClick={() => onChange({ paused: !playback.paused })} />
+                <TeleprompterButton label="Faster" icon={PlusIcon} disabled={disabled || playback.speed >= MAX_SPEED}
+                    onClick={() => onChange({ speedStep: 1 })} />
                 <output aria-label="Playback speed">{playback.speed}</output>
                 {controls}
-                {showHome && <Link to="/" className="btn btn-secondary">Back to Home</Link>}
+                {showHome && (
+                    <Link to="/" className="btn btn-secondary teleprompter-control" aria-label="Back to Home" title="Back to Home">
+                        <HomeIcon size={20} aria-hidden="true" />
+                    </Link>
+                )}
             </div>
             {feedback && <div className="teleprompter-feedback" role="status">{feedback}</div>}
             {resultId && (
                 <div className="teleprompter-share">
-                    <ShareLink path={teleprompterReplayPath(resultId)} label="Share teleprompter" />
+                    <ShareLink path={teleprompterReplayPath(resultId)} label="Share teleprompter" iconOnly />
                 </div>
             )}
         </div>
+    );
+}
+
+function TeleprompterButton({ label, icon: Icon, disabled, onClick }) {
+    return (
+        <button type="button" className="btn btn-secondary teleprompter-control" aria-label={label} title={label}
+            disabled={disabled} onClick={onClick}>
+            <Icon size={20} aria-hidden="true" />
+        </button>
     );
 }
 

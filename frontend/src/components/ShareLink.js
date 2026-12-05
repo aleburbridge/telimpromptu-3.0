@@ -1,6 +1,7 @@
+import { CopyIcon } from "@primer/octicons-react";
 import { useId, useState } from "react";
 
-export default function ShareLink({ path, label, inline = false }) {
+export default function ShareLink({ path, label, inline = false, iconOnly = false }) {
   const inputId = useId();
   const [message, setMessage] = useState("");
   const url = new URL(path, window.location.origin).href;
@@ -59,7 +60,15 @@ export default function ShareLink({ path, label, inline = false }) {
           value={url}
           onFocus={event => event.currentTarget.select()}
         />
-        <button type="button" className="btn btn-secondary" onClick={copyLink}>Copy link</button>
+        <button
+          type="button"
+          className={iconOnly ? "btn btn-secondary share-copy-button" : "btn btn-secondary"}
+          onClick={copyLink}
+          aria-label={iconOnly ? "Copy link" : undefined}
+          title={iconOnly ? "Copy link" : undefined}
+        >
+          {iconOnly ? <CopyIcon size={20} aria-hidden="true" /> : "Copy link"}
+        </button>
       </div>
       {message && <p className="text-sm text-muted" role="status">{message}</p>}
     </div>

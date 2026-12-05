@@ -6,7 +6,7 @@
   align-items: center;
   padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
     max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
-  background: var(--canvas);
+  background: #000;
   color: var(--text);
 }
 
@@ -70,26 +70,13 @@
   padding-top: 8px;
 }
 
-.teleprompter-controls button {
-  min-height: 44px;
-  padding-inline: clamp(8px, 3vw, 16px);
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  font-size: 0.875rem;
+.teleprompter-control {
+  width: 44px;
+  padding: 0;
 }
 
-.teleprompter-controls button:hover:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--surface-hover);
-}
-
-.teleprompter-controls button:disabled {
+.teleprompter-control:disabled {
   opacity: 0.55;
-}
-
-.teleprompter-controls .teleprompter-play {
-  min-width: 64px;
 }
 
 .teleprompter-controls output {
