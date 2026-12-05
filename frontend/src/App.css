@@ -449,6 +449,16 @@ button.room-row:hover {
   touch-action: none;
 }
 
+.funnies-player-drawing {
+  background: white;
+}
+
+.funnies-highlighter[aria-pressed="true"] {
+  border-color: var(--yellow);
+  background: var(--selected);
+  color: var(--yellow);
+}
+
 .funnies-color-button {
   width: 2.5rem;
   height: 2.5rem;

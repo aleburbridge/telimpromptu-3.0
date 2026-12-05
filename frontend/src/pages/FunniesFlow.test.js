@@ -385,7 +385,8 @@ test("loads and copies existing twenty-character share links", async () => {
 test("lets players caption their own drawing and archives every drawing in a larger room", async () => {
   const artists = ["alex", "bea", "cam", "dev", "eve"];
   const drawings = artists.map((id) => `drawing_room_${id}`);
-  const drawing = "data:image/jpeg;base64,AA==";
+  const drawing = "data:image/png;base64,AA==";
+  const olderDrawing = "data:image/jpeg;base64,AA==";
   room = {
     gameType: "funnies",
     comicSource: "drawn",
@@ -399,7 +400,9 @@ test("lets players caption their own drawing and archives every drawing in a lar
     },
   };
   getDocFromServer.mockImplementation(async ({ collection, id }) => ({
-    data: () => collection === "funniesDrawings" ? { image: drawing } : results.get(id),
+    data: () => collection === "funniesDrawings"
+      ? { image: id === drawings[4] ? olderDrawing : drawing }
+      : results.get(id),
   }));
 
   const page = renderPlayer("alex", "/funnies-caption");
@@ -419,7 +422,8 @@ test("lets players caption their own drawing and archives every drawing in a lar
   room.funnies.presentation = { imageIndex: drawings.length, revealedCount: 1 };
   const winners = within(renderPlayer("alex", "/funnies-winners").container);
   const fifthComic = await winners.findByRole("img", { name: "Comic panel 5" });
-  expect(fifthComic.getAttribute("src")).toBe(drawing);
+  expect(fifthComic.getAttribute("src")).toBe(olderDrawing);
+  expect((await winners.findByRole("img", { name: "Comic panel 1" })).getAttribute("src")).toBe(drawing);
   expect(winners.getByText(`“Punchline for ${drawings[4]}”`)).toBeTruthy();
   expect(results.get(room.funnies.resultsId).panels.map(({ imageId }) => imageId)).toEqual(drawings);
 });

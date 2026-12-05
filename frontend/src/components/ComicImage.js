@@ -21,7 +21,7 @@ function PlayerDrawing({ imageId, alt, className }) {
       {image === null ? "Could not load this drawing." : "Loading drawing…"}
     </p>;
   }
-  return <img src={image} alt={alt} className={className} />;
+  return <img src={image} alt={alt} className={`funnies-player-drawing ${className}`} />;
 }
 
 export default function ComicImage({ imageId, alt, className }) {

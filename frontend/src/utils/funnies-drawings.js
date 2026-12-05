@@ -28,7 +28,7 @@ export function playerDrawingRef(roomId, playerId) {
 
 export function drawingImage(data) {
   const image = data?.image;
-  return typeof image === "string" && image.startsWith("data:image/jpeg;base64,")
+  return typeof image === "string" && /^data:image\/(?:jpeg|png);base64,/.test(image)
     ? image
     : null;
 }

@@ -10,10 +10,35 @@ const COLORS = [
   { name: "Purple", value: "#8845ad" },
 ];
 const UNDO_LIMIT = 12;
+const HIGHLIGHTER = { color: "#ffec8b", width: 42 };
+const MAX_IMAGE_LENGTH = 1_000_000;
 
-function fillPaper(context) {
-  context.fillStyle = "white";
-  context.fillRect(0, 0, context.canvas.width, context.canvas.height);
+function removeJpegPaper(context) {
+  const { width, height } = context.canvas;
+  const pixels = context.getImageData(0, 0, width, height);
+  const { data } = pixels;
+  // Recover transparency from the white background baked into older drafts.
+  for (let offset = 0; offset < data.length; offset += 4) {
+    const alpha = 255 - Math.min(data[offset], data[offset + 1], data[offset + 2]);
+    data[offset + 3] = alpha;
+    if (alpha === 0) continue;
+    for (let channel = offset; channel < offset + 3; channel += 1) {
+      data[channel] = 255 - (255 - data[channel]) * 255 / alpha;
+    }
+  }
+  context.putImageData(pixels, 0, 0);
+}
+
+function encodeDrawing(canvas) {
+  const image = canvas.toDataURL("image/png");
+  if (image.length <= MAX_IMAGE_LENGTH) return image;
+
+  // Keep dense drawings within the Firestore document size limit.
+  const smallerCanvas = document.createElement("canvas");
+  smallerCanvas.width = canvas.width / 2;
+  smallerCanvas.height = canvas.height / 2;
+  smallerCanvas.getContext("2d").drawImage(canvas, 0, 0, smallerCanvas.width, smallerCanvas.height);
+  return smallerCanvas.toDataURL("image/png");
 }
 
 const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled, onChange }, ref) {
@@ -25,11 +50,12 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
   const [canUndo, setCanUndo] = useState(false);
   const [color, setColor] = useState(COLORS[0].value);
   const [width, setWidth] = useState(8);
+  const [highlighting, setHighlighting] = useState(false);
   const locked = disabled || !ready;
 
   useEffect(() => {
     const context = canvasRef.current.getContext("2d", { willReadFrequently: true });
-    fillPaper(context);
+    context.clearRect(0, 0, context.canvas.width, context.canvas.height);
     if (!initialImage) {
       setReady(true);
       return;
@@ -37,7 +63,8 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
 
     const image = new Image();
     image.onload = () => {
-      context.drawImage(image, 0, 0);
+      context.drawImage(image, 0, 0, context.canvas.width, context.canvas.height);
+      if (initialImage.startsWith("data:image/jpeg;")) removeJpegPaper(context);
       setReady(true);
     };
     image.onerror = () => {
@@ -52,7 +79,7 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
   useImperativeHandle(ref, () => ({
     getImage() {
       if (!ready) return undefined;
-      return hasInk ? canvasRef.current.toDataURL("image/jpeg", 0.85) : null;
+      return hasInk ? encodeDrawing(canvasRef.current) : null;
     },
   }), [hasInk, ready]);
 
@@ -73,6 +100,8 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
     const context = canvas.getContext("2d");
     const activeStroke = stroke.current;
 
+    context.save();
+    context.globalCompositeOperation = activeStroke.behind ? "destination-over" : "source-over";
     context.beginPath();
     if (activeStroke.point) {
       context.strokeStyle = activeStroke.color;
@@ -86,6 +115,7 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
       context.arc(x, y, activeStroke.width / 2, 0, 2 * Math.PI);
       context.fill();
     }
+    context.restore();
     activeStroke.point = [x, y];
     onChange(true);
   }
@@ -94,7 +124,8 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
     if (locked || stroke.current || event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     rememberCanvas(canvasRef.current.getContext("2d"));
-    stroke.current = { pointerId: event.pointerId, color, width };
+    const brush = highlighting ? HIGHLIGHTER : { color, width };
+    stroke.current = { pointerId: event.pointerId, ...brush, behind: highlighting };
     draw(event);
     setHasInk(true);
   }
@@ -117,7 +148,7 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
     const context = canvasRef.current.getContext("2d");
     stroke.current = null;
     rememberCanvas(context);
-    fillPaper(context);
+    context.clearRect(0, 0, context.canvas.width, context.canvas.height);
     setHasInk(false);
     onChange(false);
   }
@@ -150,8 +181,8 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
               style={{ "--brush-color": value }}
               aria-label={name}
               title={name}
-              aria-pressed={color === value}
-              disabled={locked}
+              aria-pressed={!highlighting && color === value}
+              disabled={locked || highlighting}
               onClick={() => setColor(value)}
             />
           ))}
@@ -159,7 +190,7 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
         <select
           className="input funnies-brush-size"
           aria-label="Brush size"
-          disabled={locked}
+          disabled={locked || highlighting}
           value={width}
           onChange={(event) => setWidth(Number(event.target.value))}
         >
@@ -167,6 +198,15 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
           <option value={8}>Medium</option>
           <option value={20}>Thick</option>
         </select>
+        <button
+          type="button"
+          className="btn btn-secondary funnies-highlighter"
+          aria-pressed={highlighting}
+          disabled={locked}
+          onClick={() => setHighlighting(!highlighting)}
+        >
+          Highlighter
+        </button>
         <button type="button" className="btn btn-secondary" onClick={undo} disabled={locked || !canUndo}>Undo</button>
         <button type="button" className="btn btn-secondary" onClick={clear} disabled={locked || !hasInk}>Clear</button>
       </div>
