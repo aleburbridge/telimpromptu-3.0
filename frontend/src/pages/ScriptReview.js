@@ -234,6 +234,7 @@ function ReviewDialogue({ review, onInspect, editor }) {
         <div className="teleprompter-type script-review-dialogue">
           {dialogue.map(({ speaker, speakerRole, parts }, line) => {
             const continues = speaker === dialogue[line - 1]?.speaker;
+            const hasEditableText = parts.some(({ text, promptId, variable }) => !promptId && !variable && text.trim());
             const content = onEdit => (
               <p dir="auto">
                 {!continues && (
@@ -261,12 +262,18 @@ function ReviewDialogue({ review, onInspect, editor }) {
                     ? <ReviewTextAction key={part} text={text} opensDialog onActivate={() => onInspect(prompt)} />
                     : <span className="script-review-response" key={part}>{text}</span>;
                 })}
+                {onEdit && !hasEditableText && (
+                  <button type="button" className="ms-2 inline-grid min-h-6 min-w-6 place-items-center align-middle text-accent"
+                    aria-label="Edit script line" title="Edit script line" onClick={onEdit}>
+                    <span aria-hidden="true">✎</span>
+                  </button>
+                )}
               </p>
             );
             return (
               <div className={continues ? "script-review-turn script-review-continuation" : "script-review-turn"} key={line}>
                 {editor ? (
-                  <InlineScriptEdit label="Script line" buttonLabel="Edit line" value={segment.lines[line].content}
+                  <InlineScriptEdit label="Script line" value={segment.lines[line].content}
                     target={{ field: "line", segmentId: segment.id, key: String(line) }}
                     speaker={speakerOptions?.length ? { options: speakerOptions, value: segment.lines[line].speaker } : undefined}
                     onSave={editor.publish} saving={editor.saving} multiline>

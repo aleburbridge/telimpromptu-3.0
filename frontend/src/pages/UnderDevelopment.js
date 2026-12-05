@@ -7,7 +7,7 @@ export const UnderDevelopment = () => (
       <h1 className="page-title">Under construction</h1>
       <p className="text-muted">Script writing is still in development.</p>
     </div>
-    <img className="block w-full rounded-sm" src="/error.png" alt="" />
+    <img className="block w-full rounded-[var(--radius-panel)]" src="/error.png" alt="" />
     <Link to="/" className="text-link">← Back to games</Link>
   </div>
 );

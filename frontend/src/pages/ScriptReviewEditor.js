@@ -130,10 +130,12 @@ export function InlineScriptEdit({ label, buttonLabel, target, value, onSave, sa
   return (
     <>
       {children(saving ? undefined : beginEdit)}
-      <button type="button" className="script-review-edit-line text-link" disabled={saving}
-        onClick={beginEdit}>
-        {buttonLabel}
-      </button>
+      {buttonLabel && (
+        <button type="button" className="script-review-edit-line text-link" disabled={saving}
+          onClick={beginEdit}>
+          {buttonLabel}
+        </button>
+      )}
     </>
   );
 }

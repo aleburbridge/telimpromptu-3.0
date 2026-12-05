@@ -64,7 +64,7 @@
   min-height: 44px;
   padding-inline: clamp(8px, 3vw, 16px);
   border: 1px solid var(--control-line, #555);
-  border-radius: var(--radius, 6px);
+  border-radius: var(--radius, 12px);
   background: var(--surface, #181818);
   font-size: 0.875rem;
 }

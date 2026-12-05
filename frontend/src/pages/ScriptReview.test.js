@@ -12,7 +12,10 @@ test("clicking white dialogue opens its inline editor and saves the script templ
   const intro = {
     id: "intro",
     name: "News opening",
-    lines: [{ speaker: "Host", content: original }],
+    lines: [
+      { speaker: "Host", content: original },
+      { speaker: "Host", content: "{!answer}" },
+    ],
     prompts: [{ id: "answer", description: "What's the news?" }],
     speakers: ["Host"],
   };
@@ -46,7 +49,12 @@ test("clicking white dialogue opens its inline editor and saves the script templ
     fireEvent.click(screen.getByRole("button", { name: "Unlock editing", exact: true }));
     fireEvent.change(screen.getByLabelText("Script editor key"), { target: { value: "test-key" } });
     fireEvent.click(screen.getByRole("button", { name: "Unlock", exact: true }));
-    fireEvent.click(await preview.findByRole("button", { name: "Good evening.", exact: true }));
+    const dialogue = await preview.findByRole("button", { name: "Good evening.", exact: true });
+    expect(preview.queryByText("Edit line", { exact: true })).toBeNull();
+    fireEvent.click(preview.getByRole("button", { name: "Edit script line", exact: true }));
+    expect(preview.getByRole("textbox", { name: "Script line", exact: true }).value).toBe("{!answer}");
+    fireEvent.click(preview.getByRole("button", { name: "Cancel", exact: true }));
+    fireEvent.click(dialogue);
 
     const input = preview.getByRole("textbox", { name: "Script line", exact: true });
     expect(input.value).toBe(original);
