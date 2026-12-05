@@ -251,7 +251,17 @@ function BroadcastPreview() {
   );
 }
 
-const FORECAST_ANSWERS = ["meatballs", "silly rain", "chicanery", "tomfoolery", "shenanigans"];
+const FORECAST_ANSWERS = [
+  "meatballs",
+  "silly rain",
+  "chicanery",
+  "tomfoolery",
+  "shenanigans",
+  "debauchery",
+  "buffonery",
+  "balderdash",
+  "skylarking",
+];
 
 function ForecastAnswer() {
   const [answer, setAnswer] = useState("");
@@ -260,13 +270,14 @@ function ForecastAnswer() {
     const motionPreference = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     if (!motionPreference) return;
 
+    const answers = shuffleArray(FORECAST_ANSWERS);
     let wordIndex = 0;
     let characterCount = 0;
     let erasing = false;
     let timer;
 
     function tick() {
-      const word = FORECAST_ANSWERS[wordIndex];
+      const word = answers[wordIndex];
       characterCount += erasing ? -1 : 1;
       setAnswer(word.slice(0, characterCount));
 
@@ -275,7 +286,7 @@ function ForecastAnswer() {
         timer = window.setTimeout(tick, 3400);
       } else if (characterCount === 0) {
         erasing = false;
-        wordIndex = (wordIndex + 1) % FORECAST_ANSWERS.length;
+        wordIndex = (wordIndex + 1) % answers.length;
         timer = window.setTimeout(tick, 840);
       } else {
         const delay = erasing ? 45 : 180 + Math.floor(Math.random() * 61);
