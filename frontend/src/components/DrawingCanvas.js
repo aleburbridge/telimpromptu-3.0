@@ -1,17 +1,37 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { TrashIcon, UndoIcon } from "@primer/octicons-react";
+import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 
+const HIGHLIGHTER_YELLOW = "#ffec8b";
 const COLORS = [
   { name: "Black", value: "#241b24" },
   { name: "Red", value: "#cf3048" },
   { name: "Orange", value: "#e98324" },
-  { name: "Yellow", value: "#e7b91b" },
+  { name: "Yellow", value: "#e7b91b", highlighterValue: HIGHLIGHTER_YELLOW },
   { name: "Green", value: "#25844d" },
   { name: "Blue", value: "#2863ca" },
   { name: "Purple", value: "#8845ad" },
 ];
+const BRUSH_SIZES = {
+  Small: { dot: 6, pen: 3, highlighter: 24, eraser: 12 },
+  Medium: { dot: 12, pen: 8, highlighter: 42, eraser: 30 },
+  Large: { dot: 20, pen: 20, highlighter: 64, eraser: 60 },
+};
+const COMPOSITE_OPERATIONS = {
+  pen: "source-over",
+  highlighter: "destination-over",
+  eraser: "destination-out",
+};
 const UNDO_LIMIT = 12;
-const HIGHLIGHTER = { color: "#ffec8b", width: 42 };
 const MAX_IMAGE_LENGTH = 1_000_000;
+
+function canvasHasInk(context) {
+  const { width, height } = context.canvas;
+  const { data } = context.getImageData(0, 0, width, height);
+  for (let alpha = 3; alpha < data.length; alpha += 4) {
+    if (data[alpha]) return true;
+  }
+  return false;
+}
 
 function removeJpegPaper(context) {
   const { width, height } = context.canvas;
@@ -48,10 +68,19 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
   const [ready, setReady] = useState(false);
   const [hasInk, setHasInk] = useState(Boolean(initialImage));
   const [canUndo, setCanUndo] = useState(false);
-  const [color, setColor] = useState(COLORS[0].value);
-  const [width, setWidth] = useState(8);
-  const [highlighting, setHighlighting] = useState(false);
+  const [tool, setTool] = useState("pen");
+  const [brushes, setBrushes] = useState({
+    pen: { color: COLORS[0].value, size: "Medium" },
+    highlighter: { color: HIGHLIGHTER_YELLOW, size: "Medium" },
+    eraser: { size: "Medium" },
+  });
+  const sizeGroup = useId();
   const locked = disabled || !ready;
+  const highlighting = tool === "highlighter";
+  const erasing = tool === "eraser";
+  const { size } = brushes[tool];
+  const { color } = brushes[erasing ? "pen" : tool];
+  const colorLabel = highlighting ? "Highlighter color" : "Brush color";
 
   useEffect(() => {
     const context = canvasRef.current.getContext("2d", { willReadFrequently: true });
@@ -79,9 +108,19 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
   useImperativeHandle(ref, () => ({
     getImage() {
       if (!ready) return undefined;
-      return hasInk ? encodeDrawing(canvasRef.current) : null;
+      if (!hasInk) return null;
+      const canvas = canvasRef.current;
+      if (stroke.current?.compositeOperation === "destination-out" && !canvasHasInk(canvas.getContext("2d"))) return null;
+      return encodeDrawing(canvas);
     },
   }), [hasInk, ready]);
+
+  function updateBrush(settings) {
+    setBrushes((previous) => ({
+      ...previous,
+      [tool]: { ...previous[tool], ...settings },
+    }));
+  }
 
   function rememberCanvas(context) {
     history.current.push({
@@ -101,7 +140,7 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
     const activeStroke = stroke.current;
 
     context.save();
-    context.globalCompositeOperation = activeStroke.behind ? "destination-over" : "source-over";
+    context.globalCompositeOperation = activeStroke.compositeOperation;
     context.beginPath();
     if (activeStroke.point) {
       context.strokeStyle = activeStroke.color;
@@ -121,17 +160,28 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
   }
 
   function startStroke(event) {
-    if (locked || stroke.current || event.button !== 0) return;
+    if (locked || stroke.current || event.button !== 0 || (erasing && !hasInk)) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     rememberCanvas(canvasRef.current.getContext("2d"));
-    const brush = highlighting ? HIGHLIGHTER : { color, width };
-    stroke.current = { pointerId: event.pointerId, ...brush, behind: highlighting };
+    stroke.current = {
+      pointerId: event.pointerId,
+      color,
+      width: BRUSH_SIZES[size][tool],
+      compositeOperation: COMPOSITE_OPERATIONS[tool],
+    };
     draw(event);
     setHasInk(true);
   }
 
   function endStroke(event) {
-    if (stroke.current?.pointerId === event.pointerId) stroke.current = null;
+    const activeStroke = stroke.current;
+    if (activeStroke?.pointerId !== event.pointerId) return;
+    stroke.current = null;
+    if (activeStroke.compositeOperation === "destination-out") {
+      const remainingInk = canvasHasInk(canvasRef.current.getContext("2d"));
+      setHasInk(remainingInk);
+      onChange(remainingInk);
+    }
   }
 
   function undo() {
@@ -172,43 +222,91 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
         />
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Brush color">
-          {COLORS.map(({ name, value }) => (
-            <button
-              key={value}
-              type="button"
-              className="funnies-color-button"
-              style={{ "--brush-color": value }}
-              aria-label={name}
-              title={name}
-              aria-pressed={!highlighting && color === value}
-              disabled={locked || highlighting}
-              onClick={() => setColor(value)}
-            />
+        <div className="funnies-colors" role="group" aria-label={colorLabel}>
+          {COLORS.map(({ name, value, highlighterValue }) => {
+            const swatch = highlighting ? highlighterValue ?? value : value;
+            return (
+              <button
+                key={name}
+                type="button"
+                className="funnies-color-button"
+                style={{ "--brush-color": swatch }}
+                aria-label={name}
+                title={name}
+                aria-pressed={!erasing && color === swatch}
+                disabled={locked || erasing}
+                onClick={() => updateBrush({ color: swatch })}
+              />
+            );
+          })}
+          <input
+            type="color"
+            className="funnies-custom-color"
+            aria-label={`Custom ${colorLabel.toLowerCase()}`}
+            title="Custom color"
+            disabled={locked || erasing}
+            value={color}
+            onChange={(event) => updateBrush({ color: event.target.value })}
+          />
+        </div>
+        <div className="funnies-brush-sizes" role="radiogroup" aria-label={erasing ? "Eraser size" : "Brush size"}>
+          {Object.entries(BRUSH_SIZES).map(([label, { dot }]) => (
+            <label key={label} title={label}>
+              <input
+                type="radio"
+                className="sr-only"
+                name={sizeGroup}
+                aria-label={label}
+                checked={size === label}
+                disabled={locked}
+                onChange={() => updateBrush({ size: label })}
+              />
+              <span style={{ "--brush-dot-size": `${dot}px` }} aria-hidden="true" />
+            </label>
           ))}
         </div>
-        <select
-          className="input funnies-brush-size"
-          aria-label="Brush size"
-          disabled={locked || highlighting}
-          value={width}
-          onChange={(event) => setWidth(Number(event.target.value))}
-        >
-          <option value={3}>Fine</option>
-          <option value={8}>Medium</option>
-          <option value={20}>Thick</option>
-        </select>
         <button
           type="button"
-          className="btn btn-secondary funnies-highlighter"
+          className="btn btn-secondary funnies-tool"
           aria-pressed={highlighting}
           disabled={locked}
-          onClick={() => setHighlighting(!highlighting)}
+          onClick={() => setTool(highlighting ? "pen" : "highlighter")}
         >
           Highlighter
         </button>
-        <button type="button" className="btn btn-secondary" onClick={undo} disabled={locked || !canUndo}>Undo</button>
-        <button type="button" className="btn btn-secondary" onClick={clear} disabled={locked || !hasInk}>Clear</button>
+        <button
+          type="button"
+          className="btn btn-secondary funnies-icon-button funnies-tool"
+          aria-label="Eraser"
+          aria-pressed={erasing}
+          title="Eraser"
+          disabled={locked}
+          onClick={() => setTool(erasing ? "pen" : "eraser")}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21M22 21H7M5 11l9 9" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary funnies-icon-button"
+          aria-label="Undo"
+          title="Undo"
+          onClick={undo}
+          disabled={locked || !canUndo}
+        >
+          <UndoIcon />
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary funnies-icon-button"
+          aria-label="Clear drawing"
+          title="Clear drawing"
+          onClick={clear}
+          disabled={locked || !hasInk}
+        >
+          <TrashIcon />
+        </button>
       </div>
     </div>
   );

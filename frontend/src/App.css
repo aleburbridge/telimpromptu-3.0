@@ -668,17 +668,38 @@ summary:hover {
   background: white;
 }
 
-.funnies-highlighter[aria-pressed="true"] {
-  border-color: var(--yellow);
+.funnies-tool[aria-pressed="true"],
+.funnies-brush-sizes input:checked + span {
   background: var(--selected);
-  color: var(--yellow);
+  color: var(--accent);
 }
 
-.funnies-color-button {
+.funnies-tool[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+.funnies-icon-button {
+  width: 2.75rem;
+  padding: 0;
+}
+
+.funnies-colors {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.funnies-color-button,
+.funnies-custom-color {
   width: 2.5rem;
   height: 2.5rem;
   border: 2px solid transparent;
   border-radius: 50%;
+  cursor: pointer;
+}
+
+.funnies-color-button {
   background: var(--brush-color) padding-box;
 }
 
@@ -687,12 +708,80 @@ summary:hover {
   box-shadow: inset 0 0 0 2px var(--surface);
 }
 
-.funnies-color-button:disabled {
+.funnies-custom-color {
+  appearance: none;
+  padding: 0.2rem;
+  background: conic-gradient(#f25265, #ffb451, #f4e45a, #5bcb88, #5599ff, #b475e7, #f25265);
+}
+
+.funnies-custom-color::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.funnies-custom-color::-webkit-color-swatch {
+  border: 2px solid var(--canvas);
+  border-radius: 50%;
+}
+
+.funnies-custom-color::-moz-color-swatch {
+  border: 2px solid var(--canvas);
+  border-radius: 50%;
+}
+
+.funnies-color-button:disabled,
+.funnies-custom-color:disabled,
+.funnies-brush-sizes input:disabled + span {
+  cursor: not-allowed;
   opacity: 0.55;
 }
 
-.funnies-brush-size {
-  width: auto;
+.funnies-brush-sizes {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--control-line);
+  border-radius: 999px;
+}
+
+.funnies-brush-sizes span {
+  display: grid;
+  width: 2.625rem;
+  height: 2.625rem;
+  place-items: center;
+  cursor: pointer;
+}
+
+.funnies-brush-sizes label + label {
+  border-inline-start: 1px solid var(--control-line);
+}
+
+.funnies-brush-sizes span::before {
+  width: var(--brush-dot-size);
+  height: var(--brush-dot-size);
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.funnies-brush-sizes input:not(:checked, :disabled) + span:hover {
+  background: var(--surface-hover);
+}
+
+.funnies-brush-sizes input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+.funnies-submit {
+  background: var(--accent);
+  color: var(--canvas);
+}
+
+.funnies-submit:hover:not(:disabled) {
+  background: var(--text);
+}
+
+.funnies-submit:disabled {
+  background: var(--surface);
 }
 
 .funnies-caption-text {
@@ -751,6 +840,16 @@ summary:hover {
 }
 
 @media (max-width: 480px) {
+  .funnies-colors {
+    gap: 0.25rem;
+  }
+
+  .funnies-color-button,
+  .funnies-custom-color {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
   .game-options {
     grid-template-columns: 1fr;
   }

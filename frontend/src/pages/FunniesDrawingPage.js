@@ -172,11 +172,11 @@ export default function FunniesDrawingPage({ preview }) {
           <DrawingCanvas ref={canvas} initialImage={initialImage} disabled={finished || outOfTime || submitting} onChange={handleDrawingChange} />
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn funnies-submit"
             disabled={!hasInk || submitting}
             onClick={preview?.onSubmit ?? (() => setSubmitting(true))}
           >
-            {submitting ? "Submitting…" : "Submit drawing"}
+            {submitting ? "Submitting…" : "Submit"}
           </button>
         </div>
       )}
