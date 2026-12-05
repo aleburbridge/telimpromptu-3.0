@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { getRoomDataFromRoomId } from '../utils/room-utils.js';
 import { getPlayerDataFromPlayerId } from '../utils/player-utils.js';
 import axios from '../config/axios';
@@ -92,11 +92,12 @@ export default function JoinRoomPage() {
 
     return (
         <div className="page-frame page-frame--small space-y-6">
-            <Link to="/" className="text-link text-sm">← Back to games</Link>
-            <header className="space-y-2">
-                <p className="section-label">{gameLabel}</p>
-                <h1 className="page-title">{room?.roomName ? `Join ${room.roomName}` : 'Join a room'}</h1>
-            </header>
+            {room && (
+                <header className="space-y-2">
+                    <p className="section-label">{gameLabel}</p>
+                    <h1 className="page-title">{room.roomName ? `Join ${room.roomName}` : 'Join a room'}</h1>
+                </header>
+            )}
             {roomStatus ? (
                 <p className="panel text-muted" role="status">
                     {roomStatus}

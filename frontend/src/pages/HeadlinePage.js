@@ -87,7 +87,7 @@ export default function HeadlinePage() {
         <div className="page-frame page-frame--small space-y-6">
             <header className="space-y-2">
                 <p className="section-label break-words">{room.roomName}</p>
-                <p className="text-muted">Topic: {topicEmoji} {topic}</p>
+                {!isHeadlineWriter && <p className="text-muted">{topicEmoji} {topic}</p>}
             </header>
 
             {isHeadlineWriter && (
@@ -106,10 +106,10 @@ export default function HeadlinePage() {
                             {saving ? 'Saving…' : 'Submit'}
                         </button>
                         <button type="button" className="text-link" onClick={() => setIdea(getRandomIdea(topic))}>
-                            Want an idea?
+                            Suggest an idea
                         </button>
                     </div>
-                    {idea && <p className="text-muted">Idea: {idea}</p>}
+                    {idea && <p className="text-muted" role="status">{idea}</p>}
                 </form>
             )}
             {error && <p className="text-sm text-danger" role="alert">{error}</p>}

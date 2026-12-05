@@ -6,7 +6,7 @@ import {
   getListOfPlayersFromRoomId,
   getRoomIdFromPlayerId,
 } from "../utils/player-utils";
-import { COMICS_TITLE, GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
+import { GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
 import ComicCredits from "../components/ComicCredits";
 import { archiveFunniesResults, funniesWinnersPath, rememberFunniesSession } from "../utils/funnies-results";
 import {
@@ -214,21 +214,16 @@ export default function FunniesShowcasePage() {
 
   if (loadError) {
     return (
-      <div className="page-frame space-y-4">
-        <h1 className="page-title">{COMICS_TITLE} Showcase</h1>
+      <div className="page-frame">
         <p className="text-danger" role="alert">{loadError}</p>
-        <button type="button" className="btn btn-secondary" onClick={() => navigate("/")}>
-          Back to Home
-        </button>
       </div>
     );
   }
 
   if (!imageId) {
     return (
-      <div className="page-frame space-y-4">
-        <h1 className="page-title">{COMICS_TITLE} Showcase</h1>
-        <p className="text-muted" role="status">Preparing your captions…</p>
+      <div className="page-frame">
+        <p className="text-muted" role="status">Loading captions…</p>
       </div>
     );
   }
@@ -240,7 +235,7 @@ export default function FunniesShowcasePage() {
           <p className="section-label" aria-live="polite">
             Image {imageIndex + 1} of {imageCount}
           </p>
-          <h1 className="page-title">{COMICS_TITLE} Showcase</h1>
+          <h1 className="page-title">Caption showcase</h1>
         </header>
 
         <div className="funnies-image-frame">

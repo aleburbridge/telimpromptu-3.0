@@ -9,7 +9,6 @@ import { DEFAULT_GAME_TYPE } from "../constants/gameTypes";
 export default function CreateRoomForm({
   selectedGameType = DEFAULT_GAME_TYPE,
   onGameTypeChange,
-  onBack,
 }) {
   const navigate = useNavigate();
   const [error, setError] = useState(false);
@@ -93,23 +92,13 @@ export default function CreateRoomForm({
   };
 
   return (
-    <form className="space-y-6" onSubmit={handleSubmit}>
-      <div className="space-y-3">
-        <button type="button" className="text-link text-sm" onClick={onBack}>
-          <span aria-hidden="true">←</span> Back to games
-        </button>
-        <h1 className="room-setup-title">Create a room</h1>
-      </div>
-
-      <div className="space-y-3">
-        <p id="create-game-label" className="section-label">Select a game</p>
-        <GameTypeSelector
-          selectedGame={gameType}
-          onSelect={handleGameSelection}
-          labelledBy="create-game-label"
-        />
-        <input type="hidden" name="gameType" value={gameType} />
-      </div>
+    <form className="space-y-6" aria-label="Room setup" onSubmit={handleSubmit}>
+      <GameTypeSelector
+        selectedGame={gameType}
+        onSelect={handleGameSelection}
+        showSummary={false}
+      />
+      <input type="hidden" name="gameType" value={gameType} />
 
       <div className="form-fields">
         <label className="field">

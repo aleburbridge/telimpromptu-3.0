@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { playerCollectionRef, roomsCollectionRef } from "../config/firebase";
 import { doc, onSnapshot, updateDoc } from "firebase/firestore";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
 import { canStartRoom, MIN_PLAYERS, startRoom } from "../utils/room-utils";
 import { GAME_TYPES, getGameOptionById, normalizeGameType } from "../constants/gameTypes";
@@ -144,7 +144,6 @@ export default function WaitingRoomPage() {
           {starting ? "Starting…" : "Start Game"}
         </button>
       </div>
-      <Link to="/" className="text-link text-sm">← Leave Room</Link>
     </div>
   );
 }

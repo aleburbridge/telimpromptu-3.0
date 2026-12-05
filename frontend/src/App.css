@@ -8,7 +8,6 @@
 }
 
 .wordmark,
-.room-setup-title,
 .page-title {
   font-size: 1.5rem;
   font-weight: 750;
@@ -20,7 +19,6 @@
   letter-spacing: -0.02em;
 }
 
-.room-setup-title,
 .page-title {
   line-height: 1.25;
   overflow-wrap: anywhere;

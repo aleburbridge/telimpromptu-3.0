@@ -105,10 +105,7 @@ export default function PromptAnswering() {
 
   return (
     <div className="page-frame space-y-6">
-      <header className="space-y-2">
-        <p className="section-label">The headline</p>
-        <h1 className="page-title">{room?.headline || "Teleprompter prompts"}</h1>
-      </header>
+      <h1 className="page-title">{room?.headline || "Teleprompter prompts"}</h1>
       <div className="grid gap-4">
         {status ? (
           <p className="panel text-muted" role="status">{status}</p>

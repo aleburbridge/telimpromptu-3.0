@@ -2,6 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { FieldPath, collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import App from '../App';
 import AllRoomsList from '../components/AllRoomsList';
 import axios from '../config/axios';
 import { readPastSessions } from '../utils/past-sessions';
@@ -91,6 +92,28 @@ beforeEach(() => {
 });
 
 afterEach(() => localStorage.clear());
+
+test('returns from room setup to the game picker through the header', async () => {
+    onSnapshot.mockImplementationOnce((ref, listen) => {
+        listen({ docs: [] });
+        return jest.fn();
+    });
+    render(
+        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <App />
+        </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: 'Create Room' }));
+    const setup = await screen.findByRole('form', { name: 'Room setup' });
+    expect(within(setup).getByRole('button', { name: 'Create Room' })).toBeTruthy();
+    fireEvent.click(within(setup).getByRole('button', { name: 'Comics' }));
+
+    fireEvent.click(screen.getByRole('link', { name: 'Telimpromptu' }));
+    const picker = await screen.findByRole('region', { name: 'Choose a game' });
+    expect(within(picker).getByRole('button', { name: /^Comics/, pressed: true })).toBeTruthy();
+    expect(screen.queryByRole('form', { name: 'Room setup' })).toBeNull();
+});
 
 test('joins from Active rooms in one request and opens the lobby without a lookup', async () => {
     localStorage.clear();

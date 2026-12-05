@@ -267,17 +267,11 @@ export default function FunniesCaptionPage() {
 
   if (!session) {
     return (
-      <div className="page-frame space-y-4">
-        <h1 className="page-title">{COMICS_TITLE}</h1>
+      <div className="page-frame">
         {error ? (
-          <>
-            <p className="text-danger" role="alert">{error}</p>
-            <button type="button" className="btn btn-secondary" onClick={() => navigate("/")}>
-              Back to Home
-            </button>
-          </>
+          <p className="text-danger" role="alert">{error}</p>
         ) : (
-          <p className="text-muted" role="status">Setting up your {COMICS_TITLE} game…</p>
+          <p className="text-muted" role="status">Loading comics…</p>
         )}
       </div>
     );
@@ -286,12 +280,9 @@ export default function FunniesCaptionPage() {
   return (
     <div className="page-frame space-y-6">
       <section className="space-y-6">
-        <header className="space-y-2">
-          <p className="section-label" aria-live="polite">
-            Caption {currentIndex + 1} of {displayOrder.length}
-          </p>
-          <h1 className="page-title">Newsroom Caption Desk</h1>
-        </header>
+        <h1 className="page-title" aria-live="polite">
+          Caption {currentIndex + 1} of {displayOrder.length}
+        </h1>
 
         <div className="funnies-image-frame">
           <img
@@ -310,7 +301,6 @@ export default function FunniesCaptionPage() {
             rows={4}
             id="funnies-caption"
             className="input"
-            placeholder="Type something hilarious"
           />
           {error && <p className="text-sm text-danger" role="alert">{error}</p>}
         </div>
@@ -346,7 +336,6 @@ export default function FunniesCaptionPage() {
       </section>
 
       <aside className="panel space-y-2">
-        <p className="section-label">Player progress</p>
         <p>{playerIds.length - pendingPlayerIds.size} of {playerIds.length || "?"} players finished.</p>
         {isPlayerComplete && (
           <p className="font-semibold text-accent" role="status">

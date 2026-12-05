@@ -172,7 +172,7 @@ test("keeps drafts while revisiting comics and submits every caption together", 
     },
   }).alex);
   await publishRoom();
-  expect(await view.findByRole("heading", { name: "Comics Showcase" })).toBeTruthy();
+  expect(await view.findByRole("heading", { name: "Caption showcase" })).toBeTruthy();
 });
 
 test("shows who is still writing after a player submits their captions", async () => {
@@ -330,8 +330,9 @@ test("shares reveals and advancement across players, and ignores a stale second 
   getListOfPlayersFromRoomId.mockClear();
   const guest = within(renderPlayer(null, sharePath).container);
   expect(await guest.findByText("“Alex 4”")).toBeTruthy();
-  const finalPanel = within(guest.getByText("Panel 4").closest("article"));
-  expect(finalPanel.getByRole("img", { name: "Comic panel 4" }).getAttribute("src")).toBe(images[3]);
+  const finalImage = guest.getByRole("img", { name: "Comic panel 4" });
+  expect(finalImage.getAttribute("src")).toBe(images[3]);
+  const finalPanel = within(finalImage.closest("article"));
   expect(finalPanel.getByText("2 votes")).toBeTruthy();
   expect(finalPanel.getByText("“Bea 4”")).toBeTruthy();
   expect(getRoomIdFromPlayerId).not.toHaveBeenCalled();

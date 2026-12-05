@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { doc, getDocFromServer, runTransaction } from "firebase/firestore";
 import { db, IS_FIREBASE_CONFIGURED } from "../config/firebase";
 import ComicCredits from "../components/ComicCredits";
@@ -117,15 +117,13 @@ function FunniesResults({ resultId }) {
   if (!panels) {
     return (
       <div className="page-frame space-y-4">
-        <h1 className="page-title">The Winners</h1>
         {error ? (
           <>
             <p className="text-danger" role="alert">{error}</p>
-            <Link to="/" className="btn btn-secondary">Back to Home</Link>
             <ComicCredits />
           </>
         ) : (
-          <p className="text-muted" role="status">Setting the stage…</p>
+          <p className="text-muted" role="status">Loading winners…</p>
         )}
       </div>
     );
@@ -134,7 +132,7 @@ function FunniesResults({ resultId }) {
   return (
     <div className="page-frame page-frame--wide space-y-6">
       <section className="space-y-6">
-        <h1 className="page-title">The Winners</h1>
+        <h1 className="page-title">Winners</h1>
         <ShareLink path={funniesWinnersPath(resultId)} inline />
 
         <div className="funnies-winners-grid">
@@ -142,7 +140,6 @@ function FunniesResults({ resultId }) {
             const [winner, ...otherCaptions] = captions;
             return (
               <article key={imageId} className="panel funnies-winners-card">
-                <p className="section-label">Panel {index + 1}</p>
                 <div className="funnies-image-frame">
                   <img
                     src={imageId}
@@ -175,12 +172,7 @@ function FunniesResults({ resultId }) {
         </div>
       </section>
 
-      <div className="space-y-3">
-        <nav className="flex flex-wrap gap-3">
-          <Link to="/" className="btn btn-secondary">Back to Home</Link>
-        </nav>
-        <ComicCredits />
-      </div>
+      <ComicCredits />
     </div>
   );
 }

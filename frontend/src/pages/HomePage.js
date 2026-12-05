@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import CreateRoomForm from "../components/CreateRoomForm";
 import AllRoomsList from "../components/AllRoomsList";
 import GameTypeSelector from "../components/GameTypeSelector";
@@ -24,7 +24,8 @@ import { FUNNIES_IMAGE_PATHS } from "../constants/funniesImages";
 import { readPastSessions } from "../utils/past-sessions";
 
 export default function HomePage() {
-  const [showCreateRoomForm, setShowCreateRoomForm] = useState(false);
+  const [searchParams] = useSearchParams();
+  const showCreateRoomForm = searchParams.has("create");
   const [isCreatingTestRoom, setIsCreatingTestRoom] = useState(false);
   const [selectedGameType, setSelectedGameType] = useState(() => {
     if (typeof window !== "undefined") {
@@ -38,9 +39,6 @@ export default function HomePage() {
 
   const isTestMode = process.env.REACT_APP_TEST_MODE === "true";
   const selectedGameOption = getGameOptionById(selectedGameType);
-  const createButtonLabel = selectedGameOption
-    ? `Create ${selectedGameOption.title} Room`
-    : "Create Room";
   const testButtonLabel = `Test ${selectedGameOption.title} Room`;
 
   useEffect(() => {
@@ -178,24 +176,19 @@ export default function HomePage() {
         <CreateRoomForm
           selectedGameType={selectedGameType}
           onGameTypeChange={setSelectedGameType}
-          onBack={() => setShowCreateRoomForm(false)}
         />
       ) : (
         <section className="space-y-6" aria-labelledby="choose-game">
-          <h1 id="choose-game" className="room-setup-title">Choose a game</h1>
+          <h1 id="choose-game" className="page-title">Choose a game</h1>
           <GameTypeSelector
             selectedGame={selectedGameType}
             onSelect={setSelectedGameType}
             labelledBy="choose-game"
           />
           <div className="flex flex-wrap items-center gap-4">
-            <button
-              type="button"
-              className="btn btn-primary w-full sm:w-auto"
-              onClick={() => setShowCreateRoomForm(true)}
-            >
-              {createButtonLabel} <span aria-hidden="true">→</span>
-            </button>
+            <Link to="/?create" className="btn btn-primary w-full sm:w-auto">
+              Create Room <span aria-hidden="true">→</span>
+            </Link>
             {selectedGameType === GAME_TYPES.BROADCAST && (
               <Link to="/script-review" className="text-link">Review scripts</Link>
             )}

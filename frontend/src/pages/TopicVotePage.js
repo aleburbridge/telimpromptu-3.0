@@ -67,7 +67,7 @@ export default function TopicVotePage() {
                 ) : player?.topicVote ? (
                     <p className="text-muted" role="status">Waiting for other players…</p>
                 ) : (
-                    <p className="text-muted">Each vote gives its topic a better chance of being picked.</p>
+                    <p className="text-muted">Each vote increases a topic’s chances.</p>
                 )}
             </header>
             <div className="grid grid-cols-2 gap-3">
