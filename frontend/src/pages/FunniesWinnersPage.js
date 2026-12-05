@@ -63,7 +63,7 @@ function CaptionEntry({ entry }) {
   return (
     <>
       <p className="text-sm font-semibold text-muted break-words">{entry.playerName}</p>
-      <p className="funnies-caption-text">&ldquo;{entry.caption}&rdquo;</p>
+      <p className="funnies-caption-text">{entry.caption}</p>
       <p className="text-sm text-accent">{entry.votes} {entry.votes === 1 ? "vote" : "votes"}</p>
     </>
   );

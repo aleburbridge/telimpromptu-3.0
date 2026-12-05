@@ -239,9 +239,10 @@ test("editing a submitted caption makes other players wait for resubmission", as
   await alex.findByRole("button", { name: "Unready" });
   const bea = within(renderPlayer("bea", "/funnies-caption").container);
   const textbox = await bea.findByRole("textbox");
-  fireEvent.change(textbox, { target: { value: "Different answer" } });
+  const editedCaption = 'She said, "Different answer."';
+  fireEvent.change(textbox, { target: { value: editedCaption } });
   const submit = await bea.findByRole("button", { name: "Submit Answers" });
-  expect(textbox.value).toBe("Different answer");
+  expect(textbox.value).toBe(editedCaption);
   expect(room.funnies.completedPlayers).toEqual(["alex"]);
   expect(room.funnies.responses.bea).toEqual(encodeResponsesMap({ bea: beaAnswers }).bea);
   await publishRoom();
@@ -258,7 +259,7 @@ test("editing a submitted caption makes other players wait for resubmission", as
   fireEvent.click(await alex.findByRole("button", { name: "Reveal Next Caption" }));
   await waitFor(() => expect(room.funnies.presentation.revealedCount).toBe(2));
   await publishRoom();
-  expect(alex.getByText("“Different answer”")).toBeTruthy();
+  expect(alex.getByText(editedCaption)).toBeTruthy();
 });
 
 test("keeps captions submitted if everyone became ready before the unready request", async () => {
@@ -280,12 +281,12 @@ test("waits for every player to vote before advancing the showcase or opening wi
   const bea = within(renderPlayer("bea", "/funnies-showcase").container);
   await bea.findByText("Comic 1 of 4");
 
-  expect(bea.queryByText("“Bea 1”")).toBeNull();
+  expect(bea.queryByText("Bea 1")).toBeNull();
   expect(bea.getByRole("button", { name: "Need 2 more votes" }).disabled).toBe(true);
   fireEvent.click(alex.getByRole("button", { name: "Reveal Next Caption" }));
   await waitFor(() => expect(room.funnies.presentation.revealedCount).toBe(2));
   await publishRoom();
-  expect(bea.getByText("“Bea 1”")).toBeTruthy();
+  expect(bea.getByText("Bea 1")).toBeTruthy();
 
   fireEvent.click(alex.getAllByRole("button", { name: "Vote" })[1]);
   await waitFor(() => expect(room.funnies.votes[buildVoteKey(images[0], "alex")]).toBeTruthy());
@@ -317,7 +318,7 @@ test("waits for every player to vote before advancing the showcase or opening wi
   expect(bea.getByText("Comic 2 of 4")).toBeTruthy();
   expect(window.scrollTo).toHaveBeenCalledTimes(4);
   expect(window.scrollTo).toHaveBeenLastCalledWith(0, 0);
-  expect(bea.queryByText("“Bea 2”")).toBeNull();
+  expect(bea.queryByText("Bea 2")).toBeNull();
   expect(bea.getByRole("button", { name: "Need 2 more votes" }).disabled).toBe(true);
 
   room.funnies.presentation = { imageIndex: 3, revealedCount: 1 };
@@ -356,12 +357,12 @@ test("waits for every player to vote before advancing the showcase or opening wi
   getRoomIdFromPlayerId.mockClear();
   getListOfPlayersFromRoomId.mockClear();
   const guest = within(renderPlayer(null, sharePath).container);
-  expect(await guest.findByText("“Alex 4”")).toBeTruthy();
+  expect(await guest.findByText("Alex 4")).toBeTruthy();
   const finalImage = guest.getByRole("img", { name: "Comic panel 4" });
   expect(finalImage.getAttribute("src")).toBe(images[3]);
   const finalPanel = within(finalImage.closest("article"));
   expect(finalPanel.getByText("2 votes")).toBeTruthy();
-  expect(finalPanel.getByText("“Bea 4”")).toBeTruthy();
+  expect(finalPanel.getByText("Bea 4")).toBeTruthy();
   expect(guest.queryByText("Winners")).toBeNull();
   expect(guest.queryByText(/'s drawing/)).toBeNull();
   expect(getRoomIdFromPlayerId).not.toHaveBeenCalled();
@@ -379,7 +380,7 @@ test("archives a finished room from the old winners route and skips an occupied 
   expect(new URL(shareLink).pathname).toBe("/funnies-winners/000002");
   expect(results.size).toBe(2);
   expect(results.get("000001")).toBe(existingResult);
-  expect(player.getByText("“Bea 1”")).toBeTruthy();
+  expect(player.getByText("Bea 1")).toBeTruthy();
   expect(readPastSessions()[0]).toEqual({
     gameType: "funnies", path: new URL(shareLink).pathname, title: "Comics", playerName: "Bea",
   });
@@ -456,7 +457,7 @@ test("lets players caption their own drawing and archives every drawing in a lar
   const fifthComic = await winners.findByRole("img", { name: "Comic panel 5" });
   expect(fifthComic.getAttribute("src")).toBe(olderDrawing);
   expect((await winners.findByRole("img", { name: "Comic panel 1" })).getAttribute("src")).toBe(drawing);
-  expect(winners.getByText(`“Punchline for ${drawings[4]}”`)).toBeTruthy();
+  expect(winners.getByText(`Punchline for ${drawings[4]}`)).toBeTruthy();
   expect(results.get(room.funnies.resultsId).panels.map(({ imageId, artistName }) => [imageId, artistName]))
     .toEqual(artists.map((id, index) => [drawings[index], artistNames[id]]));
   expect(within(fifthComic.closest("figure")).getByText("Eve's drawing")).toBeTruthy();
