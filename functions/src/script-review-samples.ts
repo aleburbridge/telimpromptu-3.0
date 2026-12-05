@@ -33,6 +33,7 @@ export const reviewSampleResponses: Readonly<Record<string, string>> = {
   "outburst-1": "Who microwaved fish in the newsroom again?",
   catchphrase: "Keep your eyebrows up",
   "host-exclamation": "Good gravy",
+  "host-opinion": "I think whoever scheduled this before my lunch break owes me an apology.",
 
   "whose-mom": "host",
   "mother-location": "the express checkout, behind a man buying thirty lemons",

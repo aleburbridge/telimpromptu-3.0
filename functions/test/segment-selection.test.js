@@ -5,13 +5,15 @@ const { selectSegments } = require("../lib/segment-selection");
 
 const isMomScene = ({ lines }) => lines.some(({ speaker }) => speaker === "mother");
 
-test("adds about half as many words to every segment and keeps older room IDs", () => {
+test("adds about half as many words to expanded segments and keeps older room IDs", () => {
   const count = ({ lines }) =>
     lines.reduce((total, { content }) => total + content.trim().split(/\s+/).length, 0);
 
-  for (const updated of currentSegments) {
-    const original = segments.find(({ id }) => updated.id === id + "-v2");
-    assert.ok(original, updated.id);
+  const activeById = new Map(currentSegments.map(segment => [segment.id, segment]));
+  for (const original of segments) {
+    if (activeById.has(original.id)) continue;
+    const updated = activeById.get(original.id + "-v2");
+    assert.ok(updated, original.id);
     assert.ok(Math.abs(count(updated) - 1.5 * count(original)) <= 1, updated.id);
   }
 });

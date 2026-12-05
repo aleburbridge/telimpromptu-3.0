@@ -20,6 +20,23 @@ type SegmentDraft = Segment & {
   additionalDialogue: [afterTurn: number, speaker: string, content: string][];
 };
 
+const hostOpinionOpening: Segment = {
+  tag: segmentTags.introduction,
+  id: 'intro-host-opinion',
+  name: 'The Host’s Personal Opinion',
+  topic: 'any',
+  lines: [
+    { speaker: 'Host', content: `I'm {@host} {@host-lastname}, and you're watching Telimpromptu News.` },
+    { speaker: 'Cohost', content: `I'm {@cohost} {@cohost-lastname}. Our top story tonight: {#headline}.` },
+    { speaker: 'Host', content: 'And if I can drop the unbiased newsreporter decorum for a moment and give my personal opinion' },
+    { speaker: 'Host', content: '{!host-opinion}' },
+    { speaker: 'Cohost', content: 'And now back to the part of the news we can verify.' },
+  ],
+  prompts: [
+    { id: 'host-opinion', description: 'Give the host a funny personal opinion about “{#headline}”. Write one sentence in the first person.' },
+  ],
+};
+
 // The original turns and IDs are kept for rooms created before the longer scripts.
 const drafts: SegmentDraft[] = [
   {
@@ -975,7 +992,7 @@ const whoseMom: PromptObject = {
   type: 'player',
 };
 
-export const currentSegments: Segment[] = drafts.map(({ additionalDialogue, ...segment }) => {
+const expandedSegments: Segment[] = drafts.map(({ additionalDialogue, ...segment }) => {
   const hasMother = segment.lines.some(({ speaker }) => speaker === 'mother');
   const usePlayerChoice = (text: string) => text.replace(/\{#mother-of\}/g, '{!whose-mom}');
   const lines = segment.lines.flatMap((line, index) => [
@@ -1001,5 +1018,7 @@ export const currentSegments: Segment[] = drafts.map(({ additionalDialogue, ...s
       : segment.prompts,
   };
 });
+
+export const currentSegments: Segment[] = [...expandedSegments, hostOpinionOpening];
 
 export const segments: Segment[] = [...drafts.map(({ additionalDialogue, ...segment }) => segment), ...currentSegments];
