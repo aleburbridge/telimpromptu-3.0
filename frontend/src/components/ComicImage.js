@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getDocFromServer } from "firebase/firestore";
+import { FUNNIES_IMAGE_PATHS } from "../constants/funniesImages";
 import { drawingImage, drawingRef, isDrawingComic } from "../utils/funnies-drawings";
 
 function PlayerDrawing({ imageId, alt, className }) {
@@ -25,7 +26,11 @@ function PlayerDrawing({ imageId, alt, className }) {
 }
 
 export default function ComicImage({ imageId, alt, className }) {
-  return isDrawingComic(imageId)
-    ? <PlayerDrawing key={imageId} imageId={imageId} alt={alt} className={className} />
-    : <img src={imageId} alt={alt} className={className} />;
+  if (isDrawingComic(imageId)) {
+    return <PlayerDrawing key={imageId} imageId={imageId} alt={alt} className={className} />;
+  }
+  if (imageId?.startsWith("/comicstrips/") && !FUNNIES_IMAGE_PATHS.includes(imageId)) {
+    return <p className="text-muted">This comic is no longer available</p>;
+  }
+  return <img src={imageId} alt={alt} className={className} />;
 }

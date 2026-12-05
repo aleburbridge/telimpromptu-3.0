@@ -104,11 +104,11 @@ const comics = [
     "I raise you the sunbeam by the window.",
     "Nobody leaves until we find out who ate the chips.",
   ]],
-  ["goldfish-genius-octopus-encounter.webp", [
-    "I asked for an extra hand. This is excessive.",
-    "You must be from the group chat.",
-    "The hug was optional on the reservation form.",
-    "I said I wanted to meet more people, not more elbows.",
+  ["goldfish-genius-underwater-rescue.webp", [
+    "Does it count as a walk-in if we swam here?",
+    "The listing did say waterfront.",
+    "Wait here. I’ll see if they validate parking.",
+    "Ask him if the flippers go in the coat closet.",
   ]],
   ["the-red-umbrella-chick-in-the-rain.webp", [
     "Weather report says a hundred percent chance of me staying here.",
@@ -116,11 +116,11 @@ const comics = [
     "I’m waiting for the puddle to get deep enough to take the ferry.",
     "I hear the worms are doing curbside pickup now.",
   ]],
-  ["springloaded-propeller-hat.webp", [
-    "It’s business casual until I pull the cord.",
+  ["springloaded-space-somersault.webp", [
+    "I bounced once. Nobody said there’d be a second planet.",
     "They can’t make me use the stairs now.",
-    "And you said there was no room for growth in hats.",
-    "That’s the carry-on. I’m wearing the checked bag.",
+    "My watch says I’ve done zero steps.",
+    "The return trip is mostly downhill.",
   ]],
 ];
 

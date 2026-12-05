@@ -1,10 +1,5 @@
 const BOOK_DASH_CREDITS = [
   {
-    title: "A Very Important Tree",
-    slug: "a-very-important-tree",
-    creators: "Heni Andrag, Liam Longland, Elana Bregin, and Carla Lever",
-  },
-  {
     title: "An unexpected adventure",
     slug: "an-unexpected-adventure",
     creators: "Carina Jooste, Emma Bosman, Nadene Kriel, and Melissa Fagan",
@@ -108,6 +103,39 @@ export default function ComicCredits() {
           Hokusai Manga
         </a>{" "}
         by Katsushika Hokusai.
+      </p>
+      <p>
+        Public-domain drawings from{" "}
+        <a href="https://www.gutenberg.org/files/39604/39604-h/39604-h.htm" target="_blank" rel="noreferrer">
+          Burlesques
+        </a>{" "}
+        by H. M. Bateman and{" "}
+        <a href="https://www.gutenberg.org/cache/epub/57325/pg57325-images.html" target="_blank" rel="noreferrer">
+          Artful Anticks
+        </a>{" "}
+        by Oliver Herford.
+      </p>
+      <p>
+        Color illustrations by W. W. Denslow from{" "}
+        <a href="https://www.gutenberg.org/cache/epub/43936/pg43936-images.html" target="_blank" rel="noreferrer">
+          The Wonderful Wizard of Oz
+        </a>,{" "}
+        <a href="https://www.gutenberg.org/files/25883/25883-h/25883-h.htm" target="_blank" rel="noreferrer">
+          Denslow’s Humpty Dumpty
+        </a>, and{" "}
+        <a href="https://www.gutenberg.org/cache/epub/18546/pg18546-images.html" target="_blank" rel="noreferrer">
+          Denslow’s Mother Goose
+        </a>.
+      </p>
+      <p>
+        Color illustrations by Peter Newell from{" "}
+        <a href="https://www.gutenberg.org/cache/epub/17104/pg17104-images.html" target="_blank" rel="noreferrer">
+          The Rocket Book
+        </a>{" "}
+        and{" "}
+        <a href="https://www.gutenberg.org/files/17254/17254-h/17254-h.htm" target="_blank" rel="noreferrer">
+          The Slant Book
+        </a>.
       </p>
       <details>
         <summary>Book Dash stories</summary>

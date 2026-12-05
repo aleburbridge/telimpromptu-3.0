@@ -36,7 +36,7 @@ const images = [
   "/comicstrips/1.png",
   "/comicstrips/2.png",
   "/comicstrips/3.png",
-  "/comicstrips/caran-changing-of-the-guard.webp",
+  "/comicstrips/caran-the-uniform-inspection.webp",
 ];
 const players = [
   { id: "alex", playerName: "Alex" },
@@ -553,4 +553,15 @@ test("labels drawings in older shared results using their player IDs", async () 
   const guest = within(renderPlayer(null, "/funnies-winners/000001").container);
   expect(await guest.findByText("Bea's drawing")).toBeTruthy();
   expect(guest.getByText("Unknown player's drawing")).toBeTruthy();
+});
+
+test("shows saved captions when a supplied comic has been removed", async () => {
+  results.set("000001", { panels: [{
+    imageId: "/comicstrips/retired-example.webp",
+    captions: [{ playerId: "bea", playerName: "Bea", caption: "Saved punchline", votes: 1 }],
+  }] });
+
+  const guest = within(renderPlayer(null, "/funnies-winners/000001").container);
+  expect(await guest.findByText("This comic is no longer available")).toBeTruthy();
+  expect(guest.getByText("Saved punchline")).toBeTruthy();
 });
