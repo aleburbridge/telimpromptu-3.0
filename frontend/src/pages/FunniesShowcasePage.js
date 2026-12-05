@@ -46,7 +46,9 @@ function getRound(room) {
     playerIds,
     votes,
     voteCount,
-    canAdvance: playerIds.length > 0 && revealedCount >= captions.length,
+    canAdvance: playerIds.length > 0
+      && voteCount === playerIds.length
+      && revealedCount >= captions.length,
     hasFinished: images.length > 0 && imageIndex === images.length,
   };
 }

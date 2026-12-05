@@ -269,7 +269,7 @@ test("keeps captions submitted if everyone became ready before the unready reque
   expect(arrayRemove).not.toHaveBeenCalled();
 });
 
-test("advances both players after revealing the captions, even if a vote is missing", async () => {
+test("waits for every player to vote before advancing the showcase or opening winners", async () => {
   room.funnies.responses = encodeResponsesMap({ alex: alexAnswers, bea: beaAnswers });
   room.funnies.completedPlayers = ["alex", "bea"];
 
@@ -289,9 +289,24 @@ test("advances both players after revealing the captions, even if a vote is miss
   await waitFor(() => expect(room.funnies.votes[buildVoteKey(images[0], "alex")]).toBeTruthy());
   await publishRoom();
   expect(bea.getByText("1 of 2 players voted.")).toBeTruthy();
-  expect(bea.getByRole("button", { name: "Next Comic" }).disabled).toBe(false);
-  expect(room.funnies.votes[buildVoteKey(images[0], "bea")]).toBeUndefined();
+  expect(alex.getByRole("button", { name: "Next Comic" }).disabled).toBe(true);
+  expect(bea.getByRole("button", { name: "Next Comic" }).disabled).toBe(true);
   expect(window.scrollTo).toHaveBeenCalledTimes(2);
+
+  const beaVoteKey = buildVoteKey(images[0], "bea");
+  expect(room.funnies.votes[beaVoteKey]).toBeUndefined();
+  fireEvent.click(bea.getAllByRole("button", { name: "Vote" })[0]);
+  await waitFor(() => expect(room.funnies.votes[beaVoteKey]).toBeTruthy());
+  await publishRoom();
+  expect(alex.getByText("2 of 2 players voted.")).toBeTruthy();
+  expect(alex.getByRole("button", { name: "Next Comic" }).disabled).toBe(false);
+  expect(bea.getByRole("button", { name: "Next Comic" }).disabled).toBe(false);
+
+  const beaVote = room.funnies.votes[beaVoteKey];
+  delete room.funnies.votes[beaVoteKey];
+  await act(async () => fireEvent.click(alex.getByRole("button", { name: "Next Comic" })));
+  expect(room.funnies.presentation.imageIndex).toBe(0);
+  room.funnies.votes[beaVoteKey] = beaVote;
 
   fireEvent.click(alex.getByRole("button", { name: "Next Comic" }));
   await waitFor(() => expect(room.funnies.presentation.imageIndex).toBe(1));
@@ -304,6 +319,7 @@ test("advances both players after revealing the captions, even if a vote is miss
   expect(window.scrollTo).toHaveBeenLastCalledWith(0, 0);
   expect(bea.queryByText("“Bea 2”")).toBeNull();
   expect(bea.getByText("0 of 2 players voted.")).toBeTruthy();
+  expect(bea.getByRole("button", { name: "Next Comic" }).disabled).toBe(true);
 
   room.funnies.presentation = { imageIndex: 3, revealedCount: 2 };
   room.funnies.votes[buildVoteKey(images[3], "alex")] = {
@@ -311,6 +327,13 @@ test("advances both players after revealing the captions, even if a vote is miss
     captionOwnerId: "alex",
     voterId: "alex",
   };
+  await publishRoom();
+  expect(alex.getByRole("button", { name: "See Winners" }).disabled).toBe(true);
+  expect(bea.getByRole("button", { name: "See Winners" }).disabled).toBe(true);
+  expect(results.size).toBe(0);
+
+  fireEvent.click(bea.getAllByRole("button", { name: "Vote" })[0]);
+  await waitFor(() => expect(room.funnies.votes[buildVoteKey(images[3], "bea")]).toBeTruthy());
   await publishRoom();
   expect(bea.getByRole("button", { name: "See Winners" }).disabled).toBe(false);
   fireEvent.click(alex.getByRole("button", { name: "See Winners" }));
@@ -334,7 +357,7 @@ test("advances both players after revealing the captions, even if a vote is miss
   const finalImage = guest.getByRole("img", { name: "Comic panel 4" });
   expect(finalImage.getAttribute("src")).toBe(images[3]);
   const finalPanel = within(finalImage.closest("article"));
-  expect(finalPanel.getByText("1 vote")).toBeTruthy();
+  expect(finalPanel.getByText("2 votes")).toBeTruthy();
   expect(finalPanel.getByText("“Bea 4”")).toBeTruthy();
   expect(getRoomIdFromPlayerId).not.toHaveBeenCalled();
   expect(getListOfPlayersFromRoomId).not.toHaveBeenCalled();
