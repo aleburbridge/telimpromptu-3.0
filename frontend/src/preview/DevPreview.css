@@ -1,14 +1,14 @@
+html:has(.dev-preview) {
+  scrollbar-gutter: auto;
+}
+
 .dev-preview {
-  --preview-scroll-margin: 4.5rem;
-  display: flex;
-  flex-direction: column;
-  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
 }
 
 .dev-preview-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -33,9 +33,46 @@
   gap: 1rem;
 }
 
-.dev-preview-screen,
-.dev-preview .script-review-screen {
-  scroll-margin-top: var(--preview-scroll-margin);
+.dev-preview-devices {
+  display: flex;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--input-surface);
+}
+
+.dev-preview-devices button {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--muted);
+  font-weight: 650;
+}
+
+.dev-preview-devices button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--canvas);
+}
+
+.dev-preview-devices button[aria-pressed="false"]:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.dev-preview-viewport {
+  overflow: auto;
+  background: var(--surface);
+}
+
+.dev-preview-viewport iframe {
+  display: block;
+  width: max(100%, 60rem);
+  height: 100%;
+  margin-inline: auto;
+  border: 0;
+}
+
+.dev-preview-viewport[data-device="Mobile"] iframe {
+  width: min(100%, 390px);
 }
 
 .dev-preview-screen-label {
@@ -58,23 +95,24 @@
   flex: 1;
 }
 
-.dev-preview[data-focused="true"] > main,
-.dev-preview[data-focused="true"] .dev-preview-screen,
-.dev-preview[data-focused="true"] .dev-preview-content:has(> .teleprompter) {
+.dev-preview-screens[data-focused="true"],
+.dev-preview-screens[data-focused="true"] .dev-preview-screen {
   display: flex;
   flex-direction: column;
   flex: 1;
 }
 
-.dev-preview[data-focused="true"] .dev-preview-app,
-.dev-preview[data-focused="true"] .teleprompter {
+.dev-preview-screens[data-focused="true"] {
+  min-height: 100dvh;
+}
+
+.dev-preview-screens[data-focused="true"] .dev-preview-app {
   flex: 1;
 }
 
-.dev-preview .teleprompter {
+.dev-preview-screens .teleprompter {
   position: relative;
-  min-height: 25rem;
-  height: calc(100dvh - var(--preview-scroll-margin));
+  height: 100dvh;
 }
 
 .dev-preview-content:has(> .page-frame--small) + .site-footer {
@@ -86,10 +124,6 @@
 }
 
 @media (max-width: 42rem) {
-  .dev-preview[data-focused="true"] {
-    --preview-scroll-margin: 7rem;
-  }
-
   .dev-preview-toolbar select {
     flex: 1 1 10rem;
     min-width: 0;

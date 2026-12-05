@@ -1,5 +1,6 @@
-import { useEffect } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Link, matchPath, Navigate, useLocation, useNavigate } from "react-router-dom";
 import Footer from "../components/Footer";
 import SiteHeader from "../components/SiteHeader";
 import { DRAWN_COMICS, GAME_TYPES } from "../constants/gameTypes";
@@ -23,6 +24,8 @@ import "./DevPreview.css";
 
 const rootPath = "/dev-preview";
 const screenPath = id => `${rootPath}/${id}`;
+const frameDocument = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>`;
 const rolePlayers = { playerId, players };
 const waitingPlayers = players.map(({ id, playerName }) => ({ id, playerName, isReady: true }));
 
@@ -119,18 +122,21 @@ const screens = [
 export default function DevPreview({ screenId }) {
   const { hash, key: locationKey } = useLocation();
   const navigate = useNavigate();
+  const [device, setDevice] = useState(() => window.matchMedia("(max-width: 42rem)").matches ? "Mobile" : "Desktop");
+  const [previewDocument, setPreviewDocument] = useState(null);
   const index = screens.findIndex(screen => screen.id === screenId);
   const focused = screens[index];
   const path = id => focused ? screenPath(id) : `${rootPath}#${id}`;
   const open = id => navigate(path(id));
 
   useEffect(() => {
+    if (!previewDocument) return;
     if (hash) {
-      document.getElementById(hash.slice(1))?.scrollIntoView();
+      previewDocument.getElementById(hash.slice(1))?.scrollIntoView();
     } else {
-      window.scrollTo(0, 0);
+      previewDocument.defaultView.scrollTo(0, 0);
     }
-  }, [screenId, hash, locationKey]);
+  }, [previewDocument, screenId, hash, locationKey]);
 
   useEffect(() => {
     const oldTitle = document.title;
@@ -138,10 +144,55 @@ export default function DevPreview({ screenId }) {
     return () => { document.title = oldTitle; };
   }, []);
 
+  async function loadViewport(event) {
+    const doc = event.currentTarget.contentDocument;
+    // Keep the router and game state in this React tree while using the frame's native CSS viewport.
+    const loading = [];
+    for (const stylesheet of document.head.querySelectorAll('style, link[rel="stylesheet"]')) {
+      const copy = stylesheet.cloneNode(true);
+      if (stylesheet.href) {
+        copy.href = stylesheet.href;
+        loading.push(new Promise(resolve => {
+          copy.onload = copy.onerror = resolve;
+        }));
+      }
+      doc.head.append(copy);
+    }
+    await Promise.all(loading);
+    setPreviewDocument(doc);
+  }
+
+  function changeDevice(nextDevice) {
+    if (device === nextDevice) return;
+    const screen = [...(previewDocument?.querySelectorAll(".dev-preview-screen") ?? [])]
+      .find(section => section.getBoundingClientRect().bottom > 0);
+    const offset = Math.max(0, -(screen?.getBoundingClientRect().top ?? 0));
+    setDevice(nextDevice);
+    if (screen) {
+      requestAnimationFrame(() => {
+        if (!screen.isConnected) return;
+        const { top, height } = screen.getBoundingClientRect();
+        previewDocument.defaultView.scrollBy(0, top + Math.min(offset, height - 1));
+      });
+    }
+  }
+
+  function followPreviewLink(event) {
+    // Plain anchors inside the preview should use the gallery's history too.
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest("a[href]");
+    if (!link || link.target || link.hasAttribute("download")) return;
+    const href = link.getAttribute("href");
+    const url = new URL(href, window.location.href);
+    if (url.origin !== window.location.origin || !matchPath("/dev-preview/:screenId?", url.pathname)) return;
+    event.preventDefault();
+    navigate(url.pathname + url.search + url.hash);
+  }
+
   if (screenId && !focused) return <Navigate to={rootPath} replace />;
 
   return (
-    <div className="dev-preview" data-focused={Boolean(focused)}>
+    <div className="dev-preview">
       <nav className="dev-preview-toolbar" aria-label="Screen previews">
         <h1 className="font-bold">Dev preview</h1>
         <select className="input" aria-label="Jump to a screen"
@@ -149,6 +200,13 @@ export default function DevPreview({ screenId }) {
           <option value="" disabled>Jump to a screen</option>
           {screens.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
         </select>
+        <div className="dev-preview-devices" role="group" aria-label="Preview viewport">
+          {["Mobile", "Desktop"].map(label => (
+            <button key={label} type="button" aria-pressed={device === label} onClick={() => changeDevice(label)}>
+              {label}
+            </button>
+          ))}
+        </div>
         {focused && (
           <div className="dev-preview-controls">
             <Link className="text-link" to={`${rootPath}#${screenId}`}>All screens</Link>
@@ -157,23 +215,29 @@ export default function DevPreview({ screenId }) {
           </div>
         )}
       </nav>
-      <main>
-        {(focused ? [focused] : screens).map(({ id, label, Page, data, comics, teleprompter }) => (
-          <section id={id} key={id} className="dev-preview-screen" aria-label={label}>
-            {!focused && (
-              <div className="dev-preview-screen-label">
-                <h2 className="font-semibold">{label}</h2>
-                <Link className="text-link" to={screenPath(id)} aria-label={`Open ${label} on its own`}>Open screen</Link>
+      <div className="dev-preview-viewport" data-device={device}>
+        <iframe title="Game screen preview" srcDoc={frameDocument} onLoad={loadViewport} />
+      </div>
+      {previewDocument && createPortal(
+        <main className="dev-preview-screens" data-focused={Boolean(focused)} onClick={followPreviewLink}>
+          {(focused ? [focused] : screens).map(({ id, label, Page, data, comics, teleprompter }) => (
+            <section id={id} key={id} className="dev-preview-screen" aria-label={label}>
+              {!focused && (
+                <div className="dev-preview-screen-label">
+                  <h2 className="font-semibold">{label}</h2>
+                  <Link className="text-link" to={screenPath(id)} aria-label={`Open ${label} on its own`}>Open screen</Link>
+                </div>
+              )}
+              <div className="dev-preview-app">
+                {!teleprompter && <SiteHeader comics={comics} home={path("home")} />}
+                <div className="dev-preview-content"><Page preview={data?.({ path, open })} /></div>
+                {!teleprompter && <Footer />}
               </div>
-            )}
-            <div className="dev-preview-app">
-              {!teleprompter && <SiteHeader comics={comics} home={path("home")} />}
-              <div className="dev-preview-content"><Page preview={data?.({ path, open })} /></div>
-              {!teleprompter && <Footer />}
-            </div>
-          </section>
-        ))}
-      </main>
+            </section>
+          ))}
+        </main>,
+        previewDocument.body,
+      )}
     </div>
   );
 }
