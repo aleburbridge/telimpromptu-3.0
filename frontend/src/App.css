@@ -147,7 +147,7 @@
   color: var(--text);
 }
 
-.btn-secondary:where(:hover:not(:disabled)) {
+.btn-secondary:hover:not(:disabled) {
   border-color: var(--accent);
   background: var(--surface-hover);
 }
@@ -157,12 +157,6 @@
   background: var(--surface);
   color: var(--muted);
   cursor: not-allowed;
-}
-
-.btn-secondary[aria-pressed="true"] {
-  border-color: var(--yellow);
-  background: var(--selected);
-  color: var(--yellow);
 }
 
 .input {
@@ -200,7 +194,7 @@ select:not(:disabled) {
 summary {
   display: block;
   width: fit-content;
-  color: var(--yellow);
+  color: var(--muted);
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 0.2em;
@@ -288,9 +282,8 @@ summary:hover {
 }
 
 .game-option[aria-pressed="true"] {
-  border-color: var(--yellow);
+  border-color: var(--accent);
   background: var(--selected);
-  color: var(--yellow);
 }
 
 .game-option-mark {
@@ -304,8 +297,8 @@ summary:hover {
 }
 
 .game-option[aria-pressed="true"] .game-option-mark {
-  border-color: var(--yellow);
-  background: var(--yellow);
+  border-color: var(--accent);
+  background: var(--accent);
 }
 
 .game-option[aria-pressed="true"] .game-option-mark::after {
@@ -338,10 +331,10 @@ summary:hover {
 }
 
 .room-row[data-preferred="true"] {
-  border-inline-start: 3px solid var(--yellow);
+  border-inline-start: 3px solid var(--accent);
 }
 
-button.room-row:where(:hover) {
+button.room-row:hover {
   border-color: var(--accent);
   background: var(--surface-hover);
 }
@@ -354,7 +347,13 @@ button.room-row:where(:hover) {
   width: 1rem;
   height: 1rem;
   flex: none;
-  accent-color: var(--yellow);
+  accent-color: var(--accent);
+}
+
+.topic-vote-button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--selected);
+  color: var(--text);
 }
 
 .typing-indicator {
@@ -492,6 +491,12 @@ button.room-row:where(:hover) {
   background: white;
 }
 
+.funnies-highlighter[aria-pressed="true"] {
+  border-color: var(--yellow);
+  background: var(--selected);
+  color: var(--yellow);
+}
+
 .funnies-color-button {
   width: 2.5rem;
   height: 2.5rem;
@@ -534,6 +539,11 @@ button.room-row:where(:hover) {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
+}
+
+.funnies-vote-button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--selected);
 }
 
 .funnies-winners-grid {

@@ -75,7 +75,7 @@ export default function TopicVotePage() {
                     <button
                         key={topic}
                         type="button"
-                        className="btn btn-secondary"
+                        className="btn btn-secondary topic-vote-button"
                         aria-pressed={player?.topicVote === topic}
                         disabled={!player || submitting || Boolean(player.topicVote)}
                         onClick={() => submitVote(topic)}
