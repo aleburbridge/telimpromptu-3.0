@@ -19,8 +19,9 @@ import {
 } from '../utils/teleprompter-results';
 import './Teleprompter.css';
 
-export default function Teleprompter() {
+export default function Teleprompter({ preview }) {
     const { roomName, resultId } = useParams();
+    if (preview) return <TeleprompterReplay preview={preview} />;
     if (resultId) return <TeleprompterReplay key={resultId} resultId={resultId} />;
     return <RoomTeleprompter key={roomName ?? ''} roomName={roomName} />;
 }
@@ -254,13 +255,15 @@ function RoomTeleprompter({ roomName }) {
     );
 }
 
-function TeleprompterReplay({ resultId }) {
-    const [layout, setLayout] = useState(null);
+function TeleprompterReplay({ resultId, preview }) {
+    const [layout, setLayout] = useState(() => preview ? layoutDialogue(preview.lines) : null);
     const [loadError, setLoadError] = useState('');
+    const [feedback, setFeedback] = useState('');
     const [playback, setPlayback] = useState(() => getPlayback({}));
     const [completed, setCompleted] = useState(false);
 
     useEffect(() => {
+        if (preview) return;
         let active = true;
         async function loadReplay() {
             try {
@@ -277,7 +280,7 @@ function TeleprompterReplay({ resultId }) {
         }
         loadReplay();
         return () => { active = false; };
-    }, [resultId]);
+    }, [preview, resultId]);
 
     useEffect(() => {
         if (!layout || playback.paused) return;
@@ -300,18 +303,32 @@ function TeleprompterReplay({ resultId }) {
         setPlayback(current => changePlayback(current, change, now, layout.end));
     }
 
+    async function copyPreviewLink() {
+        try {
+            await navigator.clipboard.writeText(new URL(preview.livePath, window.location.origin).href);
+            setFeedback('Room link copied');
+        } catch {
+            setFeedback('Could not copy the room link');
+        }
+    }
+
     return (
         <TeleprompterScreen
             layout={layout} playback={playback} clockOffset={0}
             readingMessage={layout ? '' : loadError || 'Loading the teleprompter replay…'}
             disabled={!layout} onChange={changeReplay} showHome={completed || Boolean(loadError)}
-            resultId={layout ? resultId : null}
+            homePath={preview?.homePath} sharePath={preview?.sharePath} resultId={layout ? resultId : null}
+            feedback={feedback}
+            controls={preview?.livePath && (
+                <TeleprompterButton label="Copy live room link" icon={CopyIcon} onClick={copyPreviewLink} />
+            )}
         />
     );
 }
 
 function TeleprompterScreen({
     layout, playback, clockOffset, readingMessage, feedback, disabled, onChange, controls, showHome, resultId,
+    homePath = '/', sharePath = resultId ? teleprompterReplayPath(resultId) : null,
 }) {
     return (
         <div className="teleprompter">
@@ -330,15 +347,15 @@ function TeleprompterScreen({
                 <output aria-label="Playback speed">{playback.speed}</output>
                 {controls}
                 {showHome && (
-                    <Link to="/" className="btn btn-secondary teleprompter-control" aria-label="Back to Home" title="Back to Home">
+                    <Link to={homePath} className="btn btn-secondary teleprompter-control" aria-label="Back to Home" title="Back to Home">
                         <HomeIcon size={20} aria-hidden="true" />
                     </Link>
                 )}
             </div>
             {feedback && <div className="teleprompter-feedback" role="status">{feedback}</div>}
-            {resultId && (
+            {sharePath && (
                 <div className="teleprompter-share">
-                    <ShareLink path={teleprompterReplayPath(resultId)} label="Share teleprompter" iconOnly />
+                    <ShareLink path={sharePath} label="Share teleprompter" iconOnly />
                 </div>
             )}
         </div>

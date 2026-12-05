@@ -13,12 +13,12 @@ import {
 } from "../utils/funnies-drawings";
 import { getRoomIdFromPlayerId } from "../utils/player-utils";
 
-export default function FunniesDrawingPage() {
+export default function FunniesDrawingPage({ preview }) {
   const navigate = useNavigate();
-  const playerId = localStorage.getItem("playerId");
+  const playerId = preview ? null : localStorage.getItem("playerId");
   const [roomId, setRoomId] = useState(null);
   const [room, setRoom] = useState(null);
-  const [initialImage, setInitialImage] = useState(undefined);
+  const [initialImage, setInitialImage] = useState(preview ? null : undefined);
   const [hasInk, setHasInk] = useState(false);
   const [now, setNow] = useState(Date.now);
   const [submitting, setSubmitting] = useState(false);
@@ -32,10 +32,11 @@ export default function FunniesDrawingPage() {
   const images = room?.funnies?.images;
   const roundClosed = Array.isArray(images);
   const finished = room?.comicDrawing?.finishedPlayers?.includes(playerId);
-  const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
+  const seconds = preview ? 72 : Math.max(0, Math.ceil((deadline - now) / 1000));
   const outOfTime = seconds === 0;
 
   useEffect(() => {
+    if (preview) return;
     if (!IS_FIREBASE_CONFIGURED) {
       setLoadError("This environment is not configured to connect to Firebase");
       return;
@@ -49,7 +50,7 @@ export default function FunniesDrawingPage() {
     }
     findRoom();
     return () => { active = false; };
-  }, [navigate, playerId]);
+  }, [navigate, playerId, preview]);
 
   useEffect(() => {
     if (!roomId) return;
@@ -128,7 +129,7 @@ export default function FunniesDrawingPage() {
         <p role="status">No drawings were saved this round</p>
       ) : loadError ? (
         <p role="alert" className="text-danger">{loadError}</p>
-      ) : !deadline ? (
+      ) : !deadline && !preview ? (
         <p role="status" className="text-muted">Loading drawing round…</p>
       ) : finished || outOfTime ? (
         <>
@@ -153,7 +154,7 @@ export default function FunniesDrawingPage() {
             type="button"
             className="btn btn-primary"
             disabled={!hasInk || submitting}
-            onClick={() => setSubmitting(true)}
+            onClick={preview?.onSubmit ?? (() => setSubmitting(true))}
           >
             {submitting ? "Submitting…" : "Submit drawing"}
           </button>

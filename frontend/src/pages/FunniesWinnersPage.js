@@ -69,12 +69,13 @@ function CaptionEntry({ entry }) {
   );
 }
 
-function FunniesResults({ resultId }) {
+function FunniesResults({ resultId, preview }) {
   const navigate = useNavigate();
-  const [panels, setPanels] = useState(null);
+  const [panels, setPanels] = useState(preview?.panels ?? null);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (preview) return;
     let active = true;
 
     async function loadResults() {
@@ -125,7 +126,7 @@ function FunniesResults({ resultId }) {
 
     loadResults();
     return () => { active = false; };
-  }, [navigate, resultId]);
+  }, [navigate, preview, resultId]);
 
   if (!panels) {
     return (
@@ -145,7 +146,7 @@ function FunniesResults({ resultId }) {
   return (
     <div className="page-frame page-frame--wide space-y-6">
       <section className="space-y-6">
-        <ShareLink path={funniesWinnersPath(resultId)} inline />
+        <ShareLink path={preview?.sharePath ?? funniesWinnersPath(resultId)} inline />
 
         <div className="funnies-winners-grid">
           {panels.map(({ imageId, captions, artistName }, index) => {
@@ -196,7 +197,7 @@ function FunniesResults({ resultId }) {
   );
 }
 
-export default function FunniesWinnersPage() {
+export default function FunniesWinnersPage({ preview }) {
   const { resultId } = useParams();
-  return <FunniesResults key={resultId} resultId={resultId} />;
+  return <FunniesResults key={resultId} resultId={resultId} preview={preview} />;
 }

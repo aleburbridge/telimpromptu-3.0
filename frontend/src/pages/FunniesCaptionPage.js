@@ -29,14 +29,14 @@ function draftKey(roomId, playerId) {
   return `funnies:draft:${roomId}:${playerId}`;
 }
 
-export default function FunniesCaptionPage() {
+export default function FunniesCaptionPage({ preview }) {
   const navigate = useNavigate();
-  const [session, setSession] = useState(null);
-  const [captions, setCaptions] = useState({});
+  const [session, setSession] = useState(preview?.session ?? null);
+  const [captions, setCaptions] = useState(preview?.captions ?? {});
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [players, setPlayers] = useState(null);
-  const [playerIds, setPlayerIds] = useState([]);
-  const [completedPlayerIds, setCompletedPlayerIds] = useState(() => new Set());
+  const [players, setPlayers] = useState(preview?.players ?? null);
+  const [playerIds, setPlayerIds] = useState(() => preview?.players.map(player => player.id) ?? []);
+  const [completedPlayerIds, setCompletedPlayerIds] = useState(() => new Set(preview?.completedPlayerIds));
   const [submissionAction, setSubmissionAction] = useState(null);
   const [error, setError] = useState("");
 
@@ -56,6 +56,7 @@ export default function FunniesCaptionPage() {
     : `Need ${remaining} more ${remaining === 1 ? "caption" : "captions"}`;
 
   useEffect(() => {
+    if (preview) return;
     let active = true;
 
     const initialize = async () => {
@@ -154,7 +155,7 @@ export default function FunniesCaptionPage() {
 
     initialize();
     return () => { active = false; };
-  }, [navigate]);
+  }, [navigate, preview]);
 
   useEffect(() => {
     if (!roomId) return undefined;
@@ -191,10 +192,12 @@ export default function FunniesCaptionPage() {
     const nextCaptions = { ...captions, [currentImageId]: event.target.value };
     setCaptions(nextCaptions);
     setError("");
-    try {
-      sessionStorage.setItem(draftKey(roomId, playerId), JSON.stringify(nextCaptions));
-    } catch {
-      // The current page still retains the draft when storage is unavailable.
+    if (!preview) {
+      try {
+        sessionStorage.setItem(draftKey(roomId, playerId), JSON.stringify(nextCaptions));
+      } catch {
+        // The current page still retains the draft when storage is unavailable.
+      }
     }
 
     if (isPlayerComplete) updateSubmission("unready");
@@ -203,6 +206,19 @@ export default function FunniesCaptionPage() {
   const updateSubmission = async (action) => {
     const isSubmitting = action === "submit";
     if (submissionAction || (isSubmitting && (!isComplete || isPlayerComplete))) return;
+
+    function setPlayerCompletion() {
+      setCompletedPlayerIds((completed) => {
+        const nextCompleted = new Set(completed);
+        if (isSubmitting) nextCompleted.add(playerId);
+        else nextCompleted.delete(playerId);
+        return nextCompleted;
+      });
+    }
+    if (preview) {
+      setPlayerCompletion();
+      return;
+    }
 
     setSubmissionAction(action);
     setError("");
@@ -256,12 +272,7 @@ export default function FunniesCaptionPage() {
         return;
       }
 
-      setCompletedPlayerIds((completed) => {
-        const nextCompleted = new Set(completed);
-        if (isSubmitting) nextCompleted.add(playerId);
-        else nextCompleted.delete(playerId);
-        return nextCompleted;
-      });
+      setPlayerCompletion();
 
       if (isSubmitting) {
         try {

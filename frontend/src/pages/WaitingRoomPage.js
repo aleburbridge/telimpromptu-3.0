@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useId } from "react";
 import { playerCollectionRef, roomsCollectionRef } from "../config/firebase";
 import { doc, onSnapshot, updateDoc } from "firebase/firestore";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -11,14 +11,15 @@ const COMIC_SOURCES = {
   [DRAWN_COMICS]: "Player-drawn comics",
 };
 
-export default function WaitingRoomPage() {
+export default function WaitingRoomPage({ preview }) {
   const navigate = useNavigate();
+  const headingId = useId();
   const { state } = useLocation();
-  const playerId = localStorage.getItem("playerId");
+  const playerId = preview?.playerId ?? localStorage.getItem("playerId");
   const initialRoom = state?.playerId === playerId ? state : null;
   const [roomId, setRoomId] = useState(initialRoom?.roomId ?? "");
-  const [room, setRoom] = useState(null);
-  const [players, setPlayers] = useState([]);
+  const [room, setRoom] = useState(preview?.room ?? null);
+  const [players, setPlayers] = useState(preview?.players ?? []);
   const [savingReady, setSavingReady] = useState(false);
   const [savingSource, setSavingSource] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -38,7 +39,7 @@ export default function WaitingRoomPage() {
   }
 
   useEffect(() => {
-    if (roomId) return;
+    if (preview || roomId) return;
     let active = true;
     async function findRoom() {
       const id = playerId && await getRoomIdFromPlayerId(playerId);
@@ -48,10 +49,10 @@ export default function WaitingRoomPage() {
     }
     findRoom();
     return () => { active = false; };
-  }, [roomId, playerId]);
+  }, [preview, roomId, playerId]);
 
   useEffect(() => {
-    if (!roomId) return;
+    if (preview || !roomId) return;
     function handleError(error) {
       console.error("Could not listen to the waiting room:", error);
       setError("Could not stay connected to the room. Refresh to try again");
@@ -71,10 +72,10 @@ export default function WaitingRoomPage() {
       stopRoom();
       stopPlayers();
     };
-  }, [roomId]);
+  }, [preview, roomId]);
 
   useEffect(() => {
-    if (!room) return;
+    if (preview || !room) return;
     localStorage.setItem("gameType", gameType);
     if (room.isJoinable === false) {
       const comicsPath = room.comicSource === DRAWN_COMICS && !room.funnies?.images?.length
@@ -82,10 +83,14 @@ export default function WaitingRoomPage() {
         : "/funnies-caption";
       navigate(gameType === GAME_TYPES.FUNNIES ? comicsPath : "/topic-vote", { replace: true });
     }
-  }, [room, gameType, navigate]);
+  }, [preview, room, gameType, navigate]);
 
   async function handleReady(event) {
     const isReady = event.target.checked;
+    if (preview) {
+      setPlayers(current => current.map(player => player.id === playerId ? { ...player, isReady } : player));
+      return;
+    }
     setSavingReady(true);
     setError("");
     try {
@@ -99,6 +104,10 @@ export default function WaitingRoomPage() {
   }
 
   async function handleStart() {
+    if (preview) {
+      preview.onStart(comicSource);
+      return;
+    }
     setStarting(true);
     setError("");
     try {
@@ -114,6 +123,10 @@ export default function WaitingRoomPage() {
   }
 
   async function handleComicSource(event) {
+    if (preview) {
+      setRoom(current => ({ ...current, comicSource: event.target.value }));
+      return;
+    }
     if (savingSource) return;
     setSavingSource(true);
     setError("");
@@ -130,8 +143,8 @@ export default function WaitingRoomPage() {
   return (
     <div className="page-frame page-frame--small space-y-6">
       <p className="section-label">{getGameOptionById(gameType).title}</p>
-      <section className="panel space-y-3" aria-labelledby="waiting-room-name">
-        <h1 id="waiting-room-name" className="section-title break-words">
+      <section className="panel space-y-3" aria-labelledby={headingId}>
+        <h1 id={headingId} className="section-title break-words">
           {roomName ? `${roomName} Waiting Room` : "Waiting Room"}
         </h1>
         <ul className="player-list">
@@ -171,7 +184,7 @@ export default function WaitingRoomPage() {
                 <label key={value}>
                   <input
                     type="radio"
-                    name="comic-source"
+                    name={headingId + "-comic-source"}
                     className="sr-only"
                     value={value}
                     checked={comicSource === value}

@@ -53,10 +53,10 @@ function getRound(room) {
   };
 }
 
-export default function FunniesShowcasePage() {
+export default function FunniesShowcasePage({ preview }) {
   const navigate = useNavigate();
-  const [session, setSession] = useState(null);
-  const [room, setRoom] = useState(null);
+  const [session, setSession] = useState(preview?.session ?? null);
+  const [room, setRoom] = useState(preview?.room ?? null);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
@@ -78,6 +78,7 @@ export default function FunniesShowcasePage() {
   }
 
   useEffect(() => {
+    if (preview) return;
     let active = true;
 
     const initialize = async () => {
@@ -117,7 +118,7 @@ export default function FunniesShowcasePage() {
 
     initialize();
     return () => { active = false; };
-  }, [navigate]);
+  }, [navigate, preview]);
 
   useEffect(() => {
     if (!roomId) return undefined;
@@ -155,10 +156,31 @@ export default function FunniesShowcasePage() {
   }, [navigate, playerId, playersMap, roomId]);
 
   useLayoutEffect(() => {
-    if (imageId) window.scrollTo(0, 0);
-  }, [imageId]);
+    if (imageId && !preview) window.scrollTo(0, 0);
+  }, [imageId, preview]);
 
   const updateRound = async (action, captionOwnerId) => {
+    if (preview) {
+      if (action === "advance" && isFinalImage) {
+        preview.onComplete();
+        return;
+      }
+      setRoom(current => {
+        const funnies = { ...current.funnies };
+        if (action === "vote") {
+          funnies.votes = {
+            ...votes,
+            [buildVoteKey(imageId, playerId)]: { imageId, captionOwnerId, voterId: playerId },
+          };
+        } else {
+          funnies.presentation = action === "reveal"
+            ? { imageIndex, revealedCount: revealedCount + 1 }
+            : { imageIndex: imageIndex + 1, revealedCount: 1 };
+        }
+        return { ...current, funnies };
+      });
+      return;
+    }
     if (!roomId || !imageId || isUpdating) return;
 
     setIsUpdating(true);

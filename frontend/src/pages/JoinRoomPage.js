@@ -6,7 +6,7 @@ import axios from '../config/axios';
 import { REGION, PROJECT_ID } from '../config/firebase.js';
 import { getGameOptionById, normalizeGameType } from '../constants/gameTypes';
 
-export default function JoinRoomPage() {
+export default function JoinRoomPage({ preview }) {
     const { state } = useLocation();
     const navigate = useNavigate();
     const [lookup, setLookup] = useState(null);
@@ -18,11 +18,11 @@ export default function JoinRoomPage() {
         password: ''
     });
 
-    const roomId = state?.roomIdToJoin;
-    const playerId = localStorage.getItem('playerId');
+    const roomId = preview?.room.id ?? state?.roomIdToJoin;
+    const playerId = preview ? null : localStorage.getItem('playerId');
     const selectedRoom = typeof state?.roomName === 'string' ? state : null;
     const fetchedRoom = lookup?.roomId === roomId ? lookup?.data : undefined;
-    const room = selectedRoom ?? fetchedRoom;
+    const room = preview?.room ?? selectedRoom ?? fetchedRoom;
     const gameLabel = getGameOptionById(normalizeGameType(room?.gameType ?? state?.gameType)).title;
     const roomStatus = !roomId ? 'Room not found'
         : room === undefined ? 'Looking up room…'
@@ -31,7 +31,7 @@ export default function JoinRoomPage() {
         : '';
 
     useEffect(() => {
-        if (!roomId) return;
+        if (preview || !roomId) return;
         let active = true;
         const roomDetails = selectedRoom
             ? Promise.resolve(selectedRoom)
@@ -49,7 +49,7 @@ export default function JoinRoomPage() {
             });
         }
         return () => { active = false; };
-    }, [roomId, selectedRoom, playerId, navigate]);
+    }, [preview, roomId, selectedRoom, playerId, navigate]);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -61,6 +61,10 @@ export default function JoinRoomPage() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (preview) {
+            preview.onJoin();
+            return;
+        }
         if (!roomId || submitting.current) return;
         submitting.current = true;
         setIsJoining(true);

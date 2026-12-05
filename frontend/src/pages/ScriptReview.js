@@ -30,7 +30,7 @@ function SegmentSelect({ label, value, options, placeholder, onChange, action })
   );
 }
 
-export default function ScriptReview() {
+export default function ScriptReview({ preview }) {
   const previewRef = useRef(null);
   const promptDialogRef = useRef(null);
   const [request, setRequest] = useState({ topic: "other" });
@@ -39,10 +39,11 @@ export default function ScriptReview() {
   const [editorKey, setEditorKey] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState("");
-  const { review, error } = result;
-  const loading = result.request !== request;
+  const { review, error } = preview ? { review: preview } : result;
+  const loading = !preview && result.request !== request;
 
   useEffect(() => {
+    if (preview) return;
     const controller = new AbortController();
     const { topic, segmentIds } = request;
 
@@ -57,7 +58,7 @@ export default function ScriptReview() {
     });
 
     return () => controller.abort();
-  }, [request]);
+  }, [preview, request]);
 
   function editSegments(index, removeCount, ...newIds) {
     const segmentIds = review.segments.map(({ id }) => id);
@@ -101,11 +102,12 @@ export default function ScriptReview() {
     <div className="page-frame script-review">
       <h1 className="page-title">Script review</h1>
       <a className="text-link script-review-jump" href="#script-review-preview">Jump to preview</a>
-      <EditorAccess editorKey={editorKey} onUnlock={setEditorKey} onLock={() => setEditorKey("")} saving={saving} />
+      <EditorAccess editorKey={editorKey} onUnlock={setEditorKey} onLock={() => setEditorKey("")} saving={saving}
+        disabled={Boolean(preview)} />
       {saveStatus && <p className="text-muted" role="status">{saveStatus}</p>}
       <div className="script-review-grid">
         <div className="panel script-review-controls">
-          <fieldset className="form-fields" disabled={loading || saving}>
+          <fieldset className="form-fields" disabled={loading || saving || Boolean(preview)}>
             <legend className="section-title">Build a broadcast</legend>
             <label className="field">
               <span className="field-label">Topic</span>

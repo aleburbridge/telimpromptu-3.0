@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useId } from "react";
 import { useNavigate } from "react-router-dom";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "../config/firebase";
@@ -6,9 +6,10 @@ import { GAME_TYPES, getGameOptionById, normalizeGameType } from "../constants/g
 
 const ROOM_SEARCH_THRESHOLD = 5;
 
-export default function AllRoomsList({ selectedGameType }) {
+export default function AllRoomsList({ selectedGameType, previewRooms, onPreviewJoin }) {
   const navigate = useNavigate();
-  const [roomsList, setRoomsList] = useState(null);
+  const headingId = useId();
+  const [roomsList, setRoomsList] = useState(previewRooms ?? null);
   const [isUnavailable, setIsUnavailable] = useState(!db);
   const [roomQuery, setRoomQuery] = useState("");
   const showSearch = roomsList?.length > ROOM_SEARCH_THRESHOLD;
@@ -22,7 +23,7 @@ export default function AllRoomsList({ selectedGameType }) {
       : null;
 
   useEffect(() => {
-    if (!db) return;
+    if (previewRooms || !db) return;
 
     const roomsCollectionRef = collection(db, "rooms");
     const unsubscribe = onSnapshot(roomsCollectionRef, (snapshot) => {
@@ -58,9 +59,13 @@ export default function AllRoomsList({ selectedGameType }) {
     }, () => setIsUnavailable(true));
 
     return () => unsubscribe();
-  }, []);
+  }, [previewRooms]);
 
   const handleRoomClick = (room) => () => {
+    if (onPreviewJoin) {
+      onPreviewJoin(room.gameType);
+      return;
+    }
     navigate("/join-room", {
       state: {
         roomIdToJoin: room.id,
@@ -71,8 +76,8 @@ export default function AllRoomsList({ selectedGameType }) {
   };
 
   return (
-    <section className="rooms-section room-stack" aria-labelledby="active-rooms">
-      <h2 id="active-rooms" className="section-title">Active rooms</h2>
+    <section className="rooms-section room-stack" aria-labelledby={headingId}>
+      <h2 id={headingId} className="section-title">Active rooms</h2>
       {showSearch && (
         <input
           className="input"

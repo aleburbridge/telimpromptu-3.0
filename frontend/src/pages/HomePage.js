@@ -24,11 +24,12 @@ import {
 import { FUNNIES_IMAGE_PATHS } from "../constants/funniesImages";
 import { readPastSessions } from "../utils/past-sessions";
 
-export default function HomePage() {
+export default function HomePage({ preview }) {
   const [searchParams] = useSearchParams();
-  const showCreateRoomForm = searchParams.has("create");
+  const showCreateRoomForm = preview ? preview.create : searchParams.has("create");
   const [isCreatingTestRoom, setIsCreatingTestRoom] = useState(false);
   const [selectedGameType, setSelectedGameType] = useState(() => {
+    if (preview) return DEFAULT_GAME_TYPE;
     if (typeof window !== "undefined") {
       const storedGameType = window.localStorage.getItem("gameType");
       return normalizeGameType(storedGameType);
@@ -36,20 +37,20 @@ export default function HomePage() {
     return DEFAULT_GAME_TYPE;
   });
   const navigate = useNavigate();
-  const pastSessions = readPastSessions();
+  const pastSessions = preview ? preview.sessions : readPastSessions();
 
-  const isTestMode = process.env.REACT_APP_TEST_MODE === "true";
+  const isTestMode = !preview && process.env.REACT_APP_TEST_MODE === "true";
   const selectedGameOption = getGameOptionById(selectedGameType);
   const testButtonLabel = `Test ${selectedGameOption.title} Room`;
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    if (!preview && typeof window !== "undefined") {
       window.localStorage.setItem(
         "gameType",
         normalizeGameType(selectedGameType),
       );
     }
-  }, [selectedGameType]);
+  }, [preview, selectedGameType]);
 
   const createTestRoomWith4Players = async () => {
     setIsCreatingTestRoom(true);
@@ -177,6 +178,7 @@ export default function HomePage() {
         <CreateRoomForm
           selectedGameType={selectedGameType}
           onGameTypeChange={setSelectedGameType}
+          onPreviewCreate={preview?.openWaitingRoom}
         />
       ) : (
         <>
@@ -189,7 +191,7 @@ export default function HomePage() {
               [GAME_TYPES.FUNNIES]: <ComicPreview />,
             }}
           />
-          <Link to="/?create" className="btn btn-yellow w-full justify-self-start sm:w-auto">
+          <Link to={preview?.createPath ?? "/?create"} className="btn btn-yellow w-full justify-self-start sm:w-auto">
             Create Room <span aria-hidden="true">→</span>
           </Link>
         </>
@@ -199,7 +201,7 @@ export default function HomePage() {
           {isCreatingTestRoom ? "Creating test room…" : testButtonLabel}
         </button>
       )}
-      <AllRoomsList selectedGameType={selectedGameType} />
+      <AllRoomsList selectedGameType={selectedGameType} previewRooms={preview?.rooms} onPreviewJoin={preview?.openJoin} />
       {!showCreateRoomForm && pastSessions.length > 0 && (
         <section className="rooms-section room-stack" aria-labelledby="past-sessions">
           <h2 id="past-sessions" className="section-title">Past sessions</h2>

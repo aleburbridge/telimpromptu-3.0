@@ -10,16 +10,17 @@ import {
   getSegments, hasPromptAnswer, savePromptAnswer,
 } from "../utils/scripts-utils";
 
-export default function PromptAnswering() {
-  const [playerId] = useState(() => localStorage.getItem("playerId"));
+export default function PromptAnswering({ preview }) {
+  const [playerId] = useState(() => preview?.playerId ?? localStorage.getItem("playerId"));
   const [roomId, setRoomId] = useState("");
-  const [room, setRoom] = useState(null);
-  const [players, setPlayers] = useState(null);
+  const [room, setRoom] = useState(preview?.room ?? null);
+  const [players, setPlayers] = useState(preview?.players ?? null);
   const [catalog, setCatalog] = useState(null);
   const [loadError, setLoadError] = useState("");
   const navigate = useNavigate();
 
   useEffect(() => {
+    if (preview) return;
     let active = true;
     async function loadRound() {
       try {
@@ -33,7 +34,7 @@ export default function PromptAnswering() {
     }
     loadRound();
     return () => { active = false; };
-  }, [playerId]);
+  }, [preview, playerId]);
 
   useEffect(() => {
     if (!roomId) return;
@@ -87,8 +88,15 @@ export default function PromptAnswering() {
   const readyToRead = promptsById.size > 0 && unansweredPrompts.length === 0;
 
   useEffect(() => {
-    if (!loadError && readyToRead) navigate("/teleprompter");
-  }, [loadError, readyToRead, navigate]);
+    if (!preview && !loadError && readyToRead) navigate("/teleprompter");
+  }, [loadError, readyToRead, navigate, preview]);
+
+  function answerPrompt(id, answer) {
+    if (!preview) return savePromptAnswer(doc(roomsCollectionRef, roomId), id, answer);
+    const responses = { ...room.responses, [id]: answer };
+    setRoom({ ...room, responses });
+    if ([...promptsById.keys()].every(promptId => hasPromptAnswer(responses, promptId))) preview.onComplete();
+  }
 
   let status = loadError;
   if (!status && needsLegacyCatalog && catalog && !selectedSegments) {
@@ -111,7 +119,7 @@ export default function PromptAnswering() {
           <p className="panel text-muted" role="status">{status}</p>
         ) : (
           fillPromptPlaceholders(availablePrompts, room, players).map(prompt => (
-            <PromptCard key={prompt.id} prompt={prompt} roomId={roomId} players={players} />
+            <PromptCard key={prompt.id} prompt={prompt} players={players} onSubmit={answerPrompt} />
           ))
         )}
       </div>
@@ -120,7 +128,7 @@ export default function PromptAnswering() {
   );
 }
 
-function PromptCard({ prompt, roomId, players }) {
+function PromptCard({ prompt, players, onSubmit }) {
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -133,7 +141,7 @@ function PromptCard({ prompt, roomId, players }) {
     setError("");
     setSaving(true);
     try {
-      await savePromptAnswer(doc(roomsCollectionRef, roomId), prompt.id, answer);
+      await onSubmit(prompt.id, answer);
     } catch (error) {
       console.error("Could not submit answer:", error);
       setError("Could not save your answer. Try again");

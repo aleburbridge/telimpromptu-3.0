@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import PromptField from "../components/PromptField";
 import { sendScriptReviewEdit } from "../utils/scripts-utils";
 
-export function EditorAccess({ editorKey, onUnlock, onLock, saving }) {
+export function EditorAccess({ editorKey, onUnlock, onLock, saving, disabled }) {
   const [isOpen, setIsOpen] = useState(false);
   const [key, setKey] = useState("");
   const [pending, setPending] = useState(false);
@@ -49,7 +49,7 @@ export function EditorAccess({ editorKey, onUnlock, onLock, saving }) {
           {error && <p role="alert" className="script-review-edit-error">{error}</p>}
         </form>
       ) : (
-        <button type="button" className="btn btn-secondary" onClick={() => setIsOpen(true)}>Unlock editing</button>
+        <button type="button" className="btn btn-secondary" disabled={disabled} onClick={() => setIsOpen(true)}>Unlock editing</button>
       )}
     </div>
   );

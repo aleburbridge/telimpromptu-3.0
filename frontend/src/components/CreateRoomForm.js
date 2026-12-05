@@ -10,6 +10,7 @@ import { DEFAULT_GAME_TYPE } from "../constants/gameTypes";
 export default function CreateRoomForm({
   selectedGameType = DEFAULT_GAME_TYPE,
   onGameTypeChange,
+  onPreviewCreate,
 }) {
   const navigate = useNavigate();
   const [error, setError] = useState(false);
@@ -56,6 +57,10 @@ export default function CreateRoomForm({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (onPreviewCreate) {
+      onPreviewCreate(gameType);
+      return;
+    }
     setIsLoading(true);
     setError(false);
     const formData = new FormData(e.target);

@@ -9,13 +9,13 @@ import { getRandomEmoji } from '../utils/topic-to-emoji';
 import PlayersAndRoles from '../components/PlayersAndRoles';
 import TypingIndicator from '../components/TypingIndicator';
 
-export default function HeadlinePage() {
+export default function HeadlinePage({ preview }) {
     const navigate = useNavigate();
-    const playerId = localStorage.getItem('playerId');
+    const playerId = preview?.playerId ?? localStorage.getItem('playerId');
     const [roomId, setRoomId] = useState('');
-    const [room, setRoom] = useState(null);
-    const [players, setPlayers] = useState(null);
-    const [headline, setHeadline] = useState('');
+    const [room, setRoom] = useState(preview?.room ?? null);
+    const [players, setPlayers] = useState(preview?.players ?? null);
+    const [headline, setHeadline] = useState(preview?.headline ?? '');
     const [idea, setIdea] = useState('');
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
@@ -25,6 +25,7 @@ export default function HeadlinePage() {
     const isHeadlineWriter = Boolean(playerId && room?.headlineWriterId === playerId);
 
     useEffect(() => {
+        if (preview) return;
         let active = true;
         async function findRoom() {
             const id = playerId && await getRoomIdFromPlayerId(playerId);
@@ -34,7 +35,7 @@ export default function HeadlinePage() {
         }
         findRoom();
         return () => { active = false; };
-    }, [playerId]);
+    }, [preview, playerId]);
 
     useEffect(() => {
         if (!roomId) return;
@@ -64,6 +65,10 @@ export default function HeadlinePage() {
     async function handleSubmit(event) {
         event.preventDefault();
         if (!headline.trim() || saving) return;
+        if (preview) {
+            preview.onSubmit();
+            return;
+        }
         setSaving(true);
         setError('');
         try {

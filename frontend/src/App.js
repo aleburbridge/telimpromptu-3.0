@@ -1,11 +1,11 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import "./App.css";
 import HomePage from "./pages/HomePage";
 import JoinRoomPage from "./pages/JoinRoomPage";
 import WaitingRoomPage from "./pages/WaitingRoomPage";
 import HeadlinePage from "./pages/HeadlinePage";
 import TopicVotePage from "./pages/TopicVotePage";
-import { Route, Routes, Link, useLocation } from "react-router-dom";
+import { Route, Routes, useLocation, useMatch } from "react-router-dom";
 import { SecretPage } from "./pages/SecretPage";
 // import { ScriptWritingPage } from './pages/ScriptWritingPage';
 import Footer from "./components/Footer";
@@ -17,22 +17,26 @@ import FunniesDrawingPage from "./pages/FunniesDrawingPage";
 import FunniesCaptionPage from "./pages/FunniesCaptionPage";
 import FunniesShowcasePage from "./pages/FunniesShowcasePage";
 import FunniesWinnersPage from "./pages/FunniesWinnersPage";
-import { COMICS_TITLE } from "./constants/gameTypes";
+import SiteHeader from "./components/SiteHeader";
+
+const DevPreview = lazy(() => import("./preview/DevPreview"));
 
 function App() {
   const location = useLocation();
+  const preview = useMatch("/dev-preview/:screenId?");
+  if (preview) {
+    return (
+      <Suspense fallback={<p className="page-frame" role="status">Loading screen previews…</p>}>
+        <DevPreview screenId={preview.params.screenId} />
+      </Suspense>
+    );
+  }
   const isTeleprompterPage = location.pathname.startsWith("/teleprompter");
   const isFunniesPage = location.pathname.startsWith("/funnies");
 
   return (
     <div className="App flex flex-col min-h-screen">
-      {!isTeleprompterPage && (
-        <header className="site-header">
-          <Link to="/" className="wordmark">
-            {isFunniesPage ? `Telimpromptu ${COMICS_TITLE}` : "Telimpromptu"}
-          </Link>
-        </header>
-      )}
+      {!isTeleprompterPage && <SiteHeader comics={isFunniesPage} />}
       <main className="flex-grow">
         <Routes>
           <Route path="/" element={<HomePage />} />

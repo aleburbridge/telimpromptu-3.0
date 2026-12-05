@@ -6,10 +6,10 @@ import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from '../utils/player-u
 
 const TOPICS = ['Sports', 'Politics', 'Crime', 'Other'];
 
-export default function TopicVotePage() {
-    const playerId = localStorage.getItem('playerId');
+export default function TopicVotePage({ preview }) {
+    const playerId = preview?.playerId ?? localStorage.getItem('playerId');
     const [roomId, setRoomId] = useState('');
-    const [players, setPlayers] = useState([]);
+    const [players, setPlayers] = useState(preview?.players ?? []);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
     const navigate = useNavigate();
@@ -17,6 +17,7 @@ export default function TopicVotePage() {
     const allVotesIn = players.length > 0 && players.every(player => player.topicVote);
 
     useEffect(() => {
+        if (preview) return;
         let active = true;
         async function findRoom() {
             const id = playerId && await getRoomIdFromPlayerId(playerId);
@@ -26,7 +27,7 @@ export default function TopicVotePage() {
         }
         findRoom();
         return () => { active = false; };
-    }, [playerId]);
+    }, [preview, playerId]);
 
     useEffect(() => {
         if (!roomId) return;
@@ -46,6 +47,11 @@ export default function TopicVotePage() {
     }, [roomId, navigate]);
 
     async function submitVote(vote) {
+        if (preview) {
+            setPlayers(current => current.map(player => player.id === playerId ? { ...player, topicVote: vote } : player));
+            preview.onVote();
+            return;
+        }
         setError('');
         setSubmitting(true);
         try {

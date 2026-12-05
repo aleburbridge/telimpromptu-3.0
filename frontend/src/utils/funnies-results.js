@@ -21,11 +21,11 @@ export function rememberFunniesSession(resultId, roomName, playerName) {
   });
 }
 
-export async function archiveFunniesResults(transaction, room, playersMap) {
+export function buildFunniesPanels(room, playersMap) {
   const { funnies } = room;
   const responses = Object.entries(decodeResponsesMap(funnies.responses));
   const tallies = tallyVotesByCaption(funnies.votes);
-  const panels = getRoundImages(room).map((imageId) => {
+  return getRoundImages(room).map((imageId) => {
     const captions = responses
       .map(([playerId, entries]) => ({
         caption: entries[imageId],
@@ -38,7 +38,10 @@ export async function archiveFunniesResults(transaction, room, playersMap) {
     const artistName = playersMap[drawingPlayerId(imageId)];
     return typeof artistName === "string" ? { imageId, captions, artistName } : { imageId, captions };
   });
+}
 
+export async function archiveFunniesResults(transaction, room, playersMap) {
+  const panels = buildFunniesPanels(room, playersMap);
   const results = collection(db, FUNNIES_RESULTS_COLLECTION);
   for (let attempt = 0; attempt < 10; attempt += 1) {
     const resultRef = doc(results, doc(results).id.slice(0, 6));
