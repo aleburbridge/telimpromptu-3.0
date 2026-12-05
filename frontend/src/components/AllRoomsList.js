@@ -1,65 +1,26 @@
 import React, { useState, useEffect, useId } from "react";
 import { useNavigate } from "react-router-dom";
-import { collection, onSnapshot } from "firebase/firestore";
-import { db } from "../config/firebase";
-import { GAME_TYPES, getGameOptionById, normalizeGameType } from "../constants/gameTypes";
+import { getGameOptionById, normalizeGameType } from "../constants/gameTypes";
 
 const ROOM_SEARCH_THRESHOLD = 5;
 
-export default function AllRoomsList({ selectedGameType, previewRooms, onPreviewJoin }) {
+export default function AllRoomsList({ rooms, selectedGameType, onPreviewJoin }) {
   const navigate = useNavigate();
   const headingId = useId();
-  const [roomsList, setRoomsList] = useState(previewRooms ?? null);
-  const [isUnavailable, setIsUnavailable] = useState(!db);
   const [roomQuery, setRoomQuery] = useState("");
-  const showSearch = roomsList?.length > ROOM_SEARCH_THRESHOLD;
-  const searchTerm = roomQuery.trim().toLowerCase();
-  const visibleRooms = roomsList?.filter(room =>
-    (room.roomName || "Unnamed Room").toLowerCase().includes(searchTerm),
-  ) ?? [];
+  const showSearch = rooms.length > ROOM_SEARCH_THRESHOLD;
+  const searchTerm = showSearch ? roomQuery.trim().toLowerCase() : "";
+  const visibleRooms = searchTerm
+    ? rooms.filter(room => (room.roomName || "Unnamed Room").toLowerCase().includes(searchTerm))
+    : rooms;
   const preferredGameType =
     typeof selectedGameType === "string"
       ? normalizeGameType(selectedGameType)
       : null;
 
   useEffect(() => {
-    if (previewRooms || !db) return;
-
-    const roomsCollectionRef = collection(db, "rooms");
-    const unsubscribe = onSnapshot(roomsCollectionRef, (snapshot) => {
-      const oneHourAgo = new Date(Date.now() - 3600 * 1000);
-      const rooms = snapshot.docs
-        .map((docSnapshot) => {
-          const data = docSnapshot.data();
-          const createdAtValue = data.createdAt;
-          const createdAtDate =
-            createdAtValue && typeof createdAtValue.toDate === "function"
-              ? createdAtValue.toDate()
-              : createdAtValue instanceof Date
-              ? createdAtValue
-              : null;
-
-          return {
-            id: docSnapshot.id,
-            ...data,
-            createdAtDate,
-            gameType: normalizeGameType(data?.gameType),
-          };
-        })
-        .filter(
-          (room) =>
-            !room.teleprompterCompleted &&
-            (room.isJoinable !== false || room.gameType === GAME_TYPES.BROADCAST) &&
-            room.createdAtDate &&
-            room.createdAtDate > oneHourAgo,
-        )
-        .sort((a, b) => (b.createdAtDate?.getTime() || 0) - (a.createdAtDate?.getTime() || 0));
-      setRoomsList(rooms);
-      if (rooms.length <= ROOM_SEARCH_THRESHOLD) setRoomQuery("");
-    }, () => setIsUnavailable(true));
-
-    return () => unsubscribe();
-  }, [previewRooms]);
+    if (!showSearch) setRoomQuery("");
+  }, [showSearch]);
 
   const handleRoomClick = (room) => () => {
     if (onPreviewJoin) {
@@ -90,11 +51,7 @@ export default function AllRoomsList({ selectedGameType, previewRooms, onPreview
       )}
       {!visibleRooms.length && (
         <p className="text-sm text-muted" role="status">
-          {roomsList?.length
-            ? "No matching rooms"
-            : isUnavailable || roomsList
-              ? "No Rooms"
-              : "Looking for active rooms…"}
+          {rooms.length ? "No matching rooms" : "No Rooms"}
         </p>
       )}
       {visibleRooms.length > 0 && (

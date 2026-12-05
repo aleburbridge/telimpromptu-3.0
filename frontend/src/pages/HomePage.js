@@ -24,7 +24,7 @@ import {
 import { FUNNIES_IMAGE_PATHS } from "../constants/funniesImages";
 import { readPastSessions } from "../utils/past-sessions";
 
-export default function HomePage({ preview }) {
+export default function HomePage({ rooms, preview }) {
   const [searchParams] = useSearchParams();
   const showCreateRoomForm = preview ? preview.create : searchParams.has("create");
   const [isCreatingTestRoom, setIsCreatingTestRoom] = useState(false);
@@ -201,7 +201,7 @@ export default function HomePage({ preview }) {
           {isCreatingTestRoom ? "Creating test room…" : testButtonLabel}
         </button>
       )}
-      <AllRoomsList selectedGameType={selectedGameType} previewRooms={preview?.rooms} onPreviewJoin={preview?.openJoin} />
+      <AllRoomsList rooms={preview?.rooms ?? rooms} selectedGameType={selectedGameType} onPreviewJoin={preview?.openJoin} />
       {!showCreateRoomForm && pastSessions.length > 0 && (
         <section className="rooms-section room-stack" aria-labelledby="past-sessions">
           <h2 id="past-sessions" className="section-title">Past sessions</h2>

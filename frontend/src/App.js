@@ -6,24 +6,23 @@ import WaitingRoomPage from "./pages/WaitingRoomPage";
 import HeadlinePage from "./pages/HeadlinePage";
 import TopicVotePage from "./pages/TopicVotePage";
 import { Route, Routes, useLocation, useMatch } from "react-router-dom";
-import { SecretPage } from "./pages/SecretPage";
-// import { ScriptWritingPage } from './pages/ScriptWritingPage';
 import Footer from "./components/Footer";
 import PromptAnswering from "./pages/PromptAnswering";
 import Teleprompter from "./pages/Teleprompter";
 import ScriptReview from "./pages/ScriptReview";
-import { UnderDevelopment } from "./pages/UnderDevelopment";
 import FunniesDrawingPage from "./pages/FunniesDrawingPage";
 import FunniesCaptionPage from "./pages/FunniesCaptionPage";
 import FunniesShowcasePage from "./pages/FunniesShowcasePage";
 import FunniesWinnersPage from "./pages/FunniesWinnersPage";
 import SiteHeader from "./components/SiteHeader";
+import useActiveRooms from "./utils/use-active-rooms";
 
 const DevPreview = lazy(() => import("./preview/DevPreview"));
 
 function App() {
   const location = useLocation();
   const preview = useMatch("/dev-preview/:screenId?");
+  const home = useMatch("/");
   if (preview) {
     return (
       <Suspense fallback={<p className="page-frame" role="status">Loading screen previews…</p>}>
@@ -31,33 +30,63 @@ function App() {
       </Suspense>
     );
   }
+  if (home) return <HomeRoute />;
+
   const isTeleprompterPage = location.pathname.startsWith("/teleprompter");
   const isFunniesPage = location.pathname.startsWith("/funnies");
 
   return (
-    <div className="App flex flex-col min-h-screen">
-      {!isTeleprompterPage && <SiteHeader comics={isFunniesPage} />}
-      <main className="flex-grow">
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="join-room" element={<JoinRoomPage />} />
-          <Route path="/waiting-room" element={<WaitingRoomPage />} />
-          <Route path="/headline" element={<HeadlinePage />} />
-          <Route path="/topic-vote" element={<TopicVotePage />} />
-          <Route path="/secret-page" element={<SecretPage />} />
-          <Route path="/script-writing" element={<UnderDevelopment />} />
-          <Route path="/prompt-answering" element={<PromptAnswering />} />
-          <Route path="/teleprompter" element={<Teleprompter />} />
-          <Route path="/teleprompter/:roomName" element={<Teleprompter />} />
-          <Route path="/teleprompter/replay/:resultId" element={<Teleprompter />} />
-          <Route path="/script-review" element={<ScriptReview />} />
-          <Route path="/funnies-draw" element={<FunniesDrawingPage />} />
-          <Route path="/funnies-caption" element={<FunniesCaptionPage />} />
-          <Route path="/funnies-showcase" element={<FunniesShowcasePage />} />
-          <Route path="/funnies-winners/:resultId?" element={<FunniesWinnersPage />} />
-        </Routes>
+    <SiteLayout teleprompter={isTeleprompterPage} comics={isFunniesPage}>
+      <Routes>
+        <Route path="join-room" element={<JoinRoomPage />} />
+        <Route path="/waiting-room" element={<WaitingRoomPage />} />
+        <Route path="/headline" element={<HeadlinePage />} />
+        <Route path="/topic-vote" element={<TopicVotePage />} />
+        <Route path="/prompt-answering" element={<PromptAnswering />} />
+        <Route path="/teleprompter" element={<Teleprompter />} />
+        <Route path="/teleprompter/:roomName" element={<Teleprompter />} />
+        <Route path="/teleprompter/replay/:resultId" element={<Teleprompter />} />
+        <Route path="/script-review" element={<ScriptReview />} />
+        <Route path="/funnies-draw" element={<FunniesDrawingPage />} />
+        <Route path="/funnies-caption" element={<FunniesCaptionPage />} />
+        <Route path="/funnies-showcase" element={<FunniesShowcasePage />} />
+        <Route path="/funnies-winners/:resultId?" element={<FunniesWinnersPage />} />
+        <Route path="*" element={<p className="page-frame">Page not found.</p>} />
+      </Routes>
+    </SiteLayout>
+  );
+}
+
+function HomeRoute() {
+  const { rooms, failed, retry } = useActiveRooms();
+  if (failed) {
+    return (
+      <main className="page-frame room-stack">
+        <p role="alert">Could not load active rooms.</p>
+        {retry && (
+          <button type="button" className="btn btn-secondary justify-self-start" onClick={retry}>
+            Try again
+          </button>
+        )}
       </main>
-      {!isTeleprompterPage && <Footer />}
+    );
+  }
+  if (!rooms) {
+    return <main className="page-frame"><p role="status">Loading active rooms…</p></main>;
+  }
+  return (
+    <SiteLayout>
+      <HomePage rooms={rooms} />
+    </SiteLayout>
+  );
+}
+
+function SiteLayout({ teleprompter, comics, children }) {
+  return (
+    <div className="App flex flex-col min-h-screen">
+      {!teleprompter && <SiteHeader comics={comics} />}
+      <main className="flex-grow">{children}</main>
+      {!teleprompter && <Footer />}
     </div>
   );
 }

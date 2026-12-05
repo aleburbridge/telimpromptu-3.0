@@ -12,10 +12,8 @@ import HomePage from "../pages/HomePage";
 import JoinRoomPage from "../pages/JoinRoomPage";
 import PromptAnswering from "../pages/PromptAnswering";
 import ScriptReview from "../pages/ScriptReview";
-import { SecretPage } from "../pages/SecretPage";
 import Teleprompter from "../pages/Teleprompter";
 import TopicVotePage from "../pages/TopicVotePage";
-import { UnderDevelopment } from "../pages/UnderDevelopment";
 import WaitingRoomPage from "../pages/WaitingRoomPage";
 import {
   broadcastRoom, captionPreview, comicsRoom, headline, playerId, players, promptRoom, rooms,
@@ -116,8 +114,6 @@ const screens = [
     data: () => ({ panels: winningPanels, sharePath: screenPath("comic-winners") }),
   },
   { id: "script-review", label: "Script review", Page: ScriptReview, data: () => scriptReview },
-  { id: "script-writing", label: "Script writing", Page: UnderDevelopment },
-  { id: "secret-page", label: "Secret page", Page: SecretPage },
 ];
 
 export default function DevPreview({ screenId }) {

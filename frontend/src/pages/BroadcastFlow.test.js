@@ -1,14 +1,13 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { FieldPath, collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { FieldPath, collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 import App from '../App';
 import AllRoomsList from '../components/AllRoomsList';
 import axios from '../config/axios';
 import { readPastSessions } from '../utils/past-sessions';
 import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from '../utils/player-utils';
-import HomePage from './HomePage';
-import JoinRoomPage from './JoinRoomPage';
+import useActiveRooms from '../utils/use-active-rooms';
 import PromptAnswering from './PromptAnswering';
 import WaitingRoomPage from './WaitingRoomPage';
 import TopicVotePage from './TopicVotePage';
@@ -34,6 +33,7 @@ jest.mock('firebase/firestore', () => ({
     getDocFromServer: jest.fn(),
     getDocs: jest.fn(),
     onSnapshot: jest.fn(),
+    orderBy: jest.fn(),
     query: jest.fn(),
     runTransaction: jest.fn(),
     serverTimestamp: jest.fn(),
@@ -57,6 +57,15 @@ function snapshot(data, id) {
     return { data: () => data, id, exists: () => Boolean(data), metadata: {} };
 }
 
+function roomListSnapshot(docs, fromCache = false) {
+    return { docs, metadata: { fromCache } };
+}
+
+function LiveRoomList() {
+    const { rooms } = useActiveRooms();
+    return rooms && <AllRoomsList rooms={rooms} />;
+}
+
 function renderFlow(path) {
     return render(
         <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
@@ -75,6 +84,7 @@ beforeEach(() => {
     getRoomIdFromPlayerId.mockResolvedValue('test-room');
     collection.mockImplementation((ref, name) => `${ref}/${name}`);
     doc.mockImplementation((ref, ...path) => ref === 'db/teleprompterResults' ? { id: resultId } : [ref, ...path].join('/'));
+    query.mockImplementation(ref => ref);
     serverTimestamp.mockReturnValue('server timestamp');
     setDoc.mockResolvedValue();
     deleteDoc.mockResolvedValue();
@@ -94,8 +104,8 @@ beforeEach(() => {
 afterEach(() => localStorage.clear());
 
 test('shows game descriptions in setup and returns to the game picker through the header', async () => {
-    onSnapshot.mockImplementationOnce((ref, listen) => {
-        listen({ docs: [] });
+    onSnapshot.mockImplementationOnce((ref, options, listen) => {
+        listen(roomListSnapshot([]));
         return jest.fn();
     });
     render(
@@ -117,17 +127,96 @@ test('shows game descriptions in setup and returns to the game picker through th
     expect(within(picker).getByRole('button', { name: /^Funnies/, pressed: true })).toBeTruthy();
     expect(screen.queryByText('Choose a game')).toBeNull();
     expect(screen.queryByRole('form', { name: 'Room setup' })).toBeNull();
+    expect(onSnapshot).toHaveBeenCalledTimes(1);
+});
+
+test('reveals the home page with all active rooms after the first server snapshot', () => {
+    onSnapshot.mockImplementationOnce((ref, options, listen) => {
+        publishRoom = listen;
+        return jest.fn();
+    });
+    const startedAt = Date.now();
+    render(
+        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <App />
+        </MemoryRouter>,
+    );
+    expect(where).toHaveBeenCalledWith('createdAt', '>', expect.any(Date));
+    expect(where.mock.calls[0][2].getTime()).toBeGreaterThanOrEqual(startedAt - 3600000);
+    expect(orderBy).toHaveBeenCalledWith('createdAt', 'desc');
+    expect(onSnapshot).toHaveBeenCalledWith('rooms', { includeMetadataChanges: true }, expect.any(Function), expect.any(Function));
+
+    const recent = { createdAt: { toDate: () => new Date() } };
+    const active = [
+        snapshot({ ...room, ...recent }, 'broadcast'),
+        snapshot({ ...recent, roomName: 'Comics', gameType: 'funnies' }, 'comics'),
+        snapshot({ ...recent, roomName: 'Live', isJoinable: false }, 'live'),
+    ];
+    act(() => publishRoom(roomListSnapshot(active.slice(0, 1), true)));
+    expect(screen.getByRole('status').textContent).toBe('Loading active rooms…');
+    expect(screen.queryByRole('banner')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Active rooms' })).toBeNull();
+
+    act(() => publishRoom(roomListSnapshot([
+        ...active,
+        snapshot({ ...room, ...recent, roomName: 'Finished', teleprompterCompleted: true }, 'finished'),
+        snapshot({ ...recent, roomName: 'Locked comics', gameType: 'funnies', isJoinable: false }, 'locked'),
+        snapshot({ ...room, roomName: 'Old', createdAt: new Date(startedAt - 3600001) }, 'old'),
+    ])));
+    expect(screen.getByRole('link', { name: 'Telimpromptu' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Create Room' })).toBeTruthy();
+    const list = within(screen.getByRole('region', { name: 'Active rooms' }));
+    expect(list.getAllByRole('listitem')).toHaveLength(3);
+    expect(list.getByRole('button', { name: 'Pet Broadcast' })).toBeTruthy();
+    expect(list.getByRole('button', { name: 'Comics Funnies' })).toBeTruthy();
+    expect(list.getByText('In progress')).toBeTruthy();
+});
+
+test('offers a retry when the first server snapshot is delayed', () => {
+    jest.useFakeTimers();
+    try {
+        const unsubscribe = jest.fn();
+        onSnapshot.mockImplementationOnce(() => unsubscribe)
+            .mockImplementationOnce((ref, options, listen) => {
+                listen(roomListSnapshot([]));
+                return jest.fn();
+            });
+        render(
+            <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+                <App />
+            </MemoryRouter>,
+        );
+        act(() => jest.advanceTimersByTime(10000));
+        expect(screen.getByRole('alert').textContent).toBe('Could not load active rooms.');
+        expect(screen.queryByRole('banner')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        expect(unsubscribe).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(within(screen.getByRole('region', { name: 'Active rooms' })).getByRole('status').textContent).toBe('No Rooms');
+    } finally {
+        jest.useRealTimers();
+    }
+});
+
+test.each(['/script-writing', '/secret-page'])('shows the missing-page message for %s', path => {
+    render(
+        <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <App />
+        </MemoryRouter>,
+    );
+    expect(screen.getByText('Page not found.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Telimpromptu' }).getAttribute('href')).toBe('/');
 });
 
 test('offers room search once six rooms are active and resets it when the list shrinks', () => {
-    onSnapshot.mockImplementationOnce((ref, listen) => {
+    onSnapshot.mockImplementationOnce((ref, options, listen) => {
         publishRoom = listen;
-        listen({ docs: [] });
+        listen(roomListSnapshot([]));
         return jest.fn();
     });
     render(
         <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-            <AllRoomsList />
+            <App />
         </MemoryRouter>,
     );
     const list = within(screen.getByRole('region', { name: 'Active rooms' }));
@@ -135,27 +224,27 @@ test('offers room search once six rooms are active and resets it when the list s
     const docs = ['Pandas', 'Penguins', 'Cats', 'Dogs', 'Geese', 'Ducks'].map((roomName, index) =>
         snapshot({ ...room, roomName, createdAt: new Date() }, `room-${index}`),
     );
-    act(() => publishRoom({ docs: docs.slice(0, 5) }));
+    act(() => publishRoom(roomListSnapshot(docs.slice(0, 5))));
     expect(list.queryByRole('searchbox')).toBeNull();
-    act(() => publishRoom({ docs }));
+    act(() => publishRoom(roomListSnapshot(docs)));
     const search = list.getByRole('searchbox', { name: 'Search rooms' });
     fireEvent.change(search, { target: { value: ' CaT ' } });
     expect(list.getByRole('button', { name: 'Cats Broadcast' })).toBeTruthy();
     expect(list.getAllByRole('button')).toHaveLength(1);
     fireEvent.change(search, { target: { value: 'raccoons' } });
     expect(list.getByRole('status').textContent).toBe('No matching rooms');
-    act(() => publishRoom({ docs: docs.slice(0, 5) }));
+    act(() => publishRoom(roomListSnapshot(docs.slice(0, 5))));
     expect(list.getAllByRole('button')).toHaveLength(5);
-    act(() => publishRoom({ docs }));
+    act(() => publishRoom(roomListSnapshot(docs)));
     expect(list.getByRole('searchbox').value).toBe('');
     expect(list.getAllByRole('button')).toHaveLength(6);
 });
 
 test('joins from Active rooms in one request and opens the lobby without a lookup', async () => {
     localStorage.clear();
-    onSnapshot.mockImplementation((ref, listen) => {
-        if (ref === 'db/rooms') {
-            listen({ docs: [snapshot({ ...room, createdAt: new Date() }, 'test-room')] });
+    onSnapshot.mockImplementation((ref, options, listen) => {
+        if (ref === 'rooms') {
+            listen(roomListSnapshot([snapshot({ ...room, createdAt: new Date() }, 'test-room')]));
         }
         return jest.fn();
     });
@@ -165,11 +254,7 @@ test('joins from Active rooms in one request and opens the lobby without a looku
     });
     render(
         <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-            <Routes>
-                <Route path="/" element={<AllRoomsList />} />
-                <Route path="/join-room" element={<JoinRoomPage />} />
-                <Route path="/waiting-room" element={<WaitingRoomPage />} />
-            </Routes>
+            <App />
         </MemoryRouter>,
     );
 
@@ -278,10 +363,10 @@ test('shares a saved Teleprompter, returns home when done, and opens the replay 
         const publish = () => {
             const roomSnapshot = snapshot(broadcast, roomId);
             publishPlayback?.(roomSnapshot);
-            publishList?.({ docs: [roomSnapshot] });
+            publishList?.(roomListSnapshot([roomSnapshot]));
         };
         onSnapshot.mockImplementation((ref, options, onRoom) => {
-            if (ref === 'db/rooms') publishList = options;
+            if (ref === 'rooms') publishList = onRoom;
             else publishPlayback = onRoom;
             publish();
             return jest.fn();
@@ -308,8 +393,8 @@ test('shares a saved Teleprompter, returns home when done, and opens the replay 
             view = render(
                 <MemoryRouter initialEntries={['/teleprompter']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
                     <Routes>
-                        <Route path="/teleprompter" element={<><AllRoomsList /><Teleprompter /></>} />
-                        <Route path="/" element={<HomePage />} />
+                        <Route path="/teleprompter" element={<><LiveRoomList /><Teleprompter /></>} />
+                        <Route path="/" element={<App />} />
                     </Routes>
                 </MemoryRouter>,
             );
