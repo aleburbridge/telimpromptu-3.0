@@ -72,7 +72,7 @@ function HomeRoute() {
     );
   }
   if (!rooms) {
-    return <main className="page-frame"><p role="status">Loading active rooms…</p></main>;
+    return <main className="page-frame"><p className="sr-only" role="status">Loading active rooms…</p></main>;
   }
   return (
     <SiteLayout>

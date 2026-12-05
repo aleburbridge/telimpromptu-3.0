@@ -154,6 +154,7 @@ test('reveals the home page with all active rooms after the first server snapsho
     ];
     act(() => publishRoom(roomListSnapshot(active.slice(0, 1), true)));
     expect(screen.getByRole('status').textContent).toBe('Loading active rooms…');
+    expect(screen.getByRole('status').classList.contains('sr-only')).toBe(true);
     expect(screen.queryByRole('banner')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Active rooms' })).toBeNull();
 
