@@ -3,6 +3,7 @@ import { playerCollectionRef, roomsCollectionRef } from "../config/firebase";
 import { doc, onSnapshot, updateDoc } from "firebase/firestore";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
+import { sampleComicPool } from "../utils/funnies-comic-pool";
 import { canStartRoom, MIN_PLAYERS, NoProvidedComicsError, setComicSource, startRoom } from "../utils/room-utils";
 import { DRAWN_COMICS, GAME_TYPES, getGameOptionById, normalizeGameType } from "../constants/gameTypes";
 
@@ -94,7 +95,11 @@ export default function WaitingRoomPage({ preview }) {
     setSavingReady(true);
     setError("");
     try {
-      await updateDoc(doc(playerCollectionRef, playerId), { isReady });
+      const changes = { isReady };
+      if (gameType === GAME_TYPES.FUNNIES) {
+        changes.comicPoolPicks = isReady ? sampleComicPool() : [];
+      }
+      await updateDoc(doc(playerCollectionRef, playerId), changes);
     } catch (error) {
       console.error("Could not update readiness:", error);
       setError("Could not update your readiness. Try again");

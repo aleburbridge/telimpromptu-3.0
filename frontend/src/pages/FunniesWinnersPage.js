@@ -6,6 +6,7 @@ import ComicCredits from "../components/ComicCredits";
 import ComicImage from "../components/ComicImage";
 import ShareLink from "../components/ShareLink";
 import { GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
+import { isComicSaved, saveComicToPool } from "../utils/funnies-comic-pool";
 import { drawingPlayerId, isDrawingComic } from "../utils/funnies-drawings";
 import {
   archiveFunniesResults,
@@ -66,6 +67,30 @@ function CaptionEntry({ entry }) {
       <p className="funnies-caption-text">{entry.caption}</p>
       <p className="text-sm text-accent">{entry.votes} {entry.votes === 1 ? "vote" : "votes"}</p>
     </>
+  );
+}
+
+function SaveComicButton({ imageId }) {
+  const [saved, setSaved] = useState(() => isComicSaved(imageId));
+  const [error, setError] = useState("");
+
+  function handleSave() {
+    try {
+      saveComicToPool(imageId);
+      setSaved(true);
+      setError("");
+    } catch {
+      setError("Could not save this comic. Try again.");
+    }
+  }
+
+  return (
+    <div className="space-y-2" aria-live="polite">
+      <button type="button" className="btn btn-secondary" disabled={saved} onClick={handleSave}>
+        {saved ? "Saved to your comic pool" : "Save to my comic pool"}
+      </button>
+      {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+    </div>
   );
 }
 
@@ -151,6 +176,7 @@ function FunniesResults({ resultId, preview }) {
         <div className="funnies-winners-grid">
           {panels.map(({ imageId, captions, artistName }, index) => {
             const [winner, ...otherCaptions] = captions;
+            const isDrawing = isDrawingComic(imageId);
             return (
               <article key={imageId} className="panel funnies-winners-card">
                 <figure className="space-y-2">
@@ -161,7 +187,7 @@ function FunniesResults({ resultId, preview }) {
                       className="w-full object-contain"
                     />
                   </div>
-                  {isDrawingComic(imageId) && (
+                  {isDrawing && (
                     <figcaption className="text-sm font-semibold text-muted break-words">
                       {artistName}&apos;s drawing
                     </figcaption>
@@ -186,6 +212,7 @@ function FunniesResults({ resultId, preview }) {
                 ) : (
                   <p className="text-muted">No captions were submitted for this panel</p>
                 )}
+                {isDrawing && !preview && <SaveComicButton imageId={imageId} />}
               </article>
             );
           })}

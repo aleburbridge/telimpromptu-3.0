@@ -1,8 +1,9 @@
 import React from "react";
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { arrayRemove, arrayUnion, collection, doc, getDoc, getDocFromServer, onSnapshot, runTransaction } from "firebase/firestore";
+import { arrayRemove, arrayUnion, collection, doc, getDoc, getDocFromServer, onSnapshot, runTransaction, updateDoc } from "firebase/firestore";
 import { getListOfPlayersFromRoomId, getPlayerNameFromPlayerId, getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
+import { selectSuppliedComics } from "../utils/funnies-comic-pool";
 import { buildVoteKey, encodeResponsesMap } from "../utils/funnies-utils";
 import { readPastSessions } from "../utils/past-sessions";
 import FunniesCaptionPage from "./FunniesCaptionPage";
@@ -12,7 +13,11 @@ import FunniesWinnersPage from "./FunniesWinnersPage";
 import WaitingRoomPage from "./WaitingRoomPage";
 
 jest.mock("../components/DrawingCanvas", () => require("react").forwardRef(() => null));
-jest.mock("../config/firebase", () => ({ IS_FIREBASE_CONFIGURED: true }));
+jest.mock("../config/firebase", () => ({
+  IS_FIREBASE_CONFIGURED: true,
+  playerCollectionRef: "players",
+  roomsCollectionRef: "rooms",
+}));
 jest.mock("../config/axios", () => ({ get: jest.fn(), post: jest.fn() }));
 jest.mock("firebase/firestore", () => ({
   arrayRemove: jest.fn(),
@@ -24,6 +29,7 @@ jest.mock("firebase/firestore", () => ({
   onSnapshot: jest.fn(),
   runTransaction: jest.fn(),
   serverTimestamp: jest.fn(),
+  updateDoc: jest.fn(),
 }));
 jest.mock("../utils/player-utils", () => ({
   getListOfPlayersFromRoomId: jest.fn(),
@@ -94,6 +100,9 @@ beforeEach(() => {
   collection.mockImplementation((db, name) => name);
   let nextResultId = 0;
   doc.mockImplementation((dbOrCollection, collectionOrId, docId) => {
+    if (typeof dbOrCollection === "string" && dbOrCollection !== "funniesResults") {
+      return { id: collectionOrId, collection: dbOrCollection };
+    }
     if (dbOrCollection === "funniesResults") {
       const id = collectionOrId ?? String(++nextResultId).padStart(6, "0").padEnd(20, "0");
       return { id, collection: dbOrCollection };
@@ -486,6 +495,98 @@ test("loads and copies existing twenty-character share links", async () => {
     else delete navigator.clipboard;
   }
 });
+
+test("saves a drawing from the winners and brings it to that browser's next room", async () => {
+  const savedImage = "drawing_oldRoom_bea";
+  const otherImage = "drawing_oldRoom_alex";
+  const drawing = { image: "data:image/png;base64,AA==" };
+  results.set("000001", { panels: [
+    { imageId: savedImage, captions: [], artistName: "Bea" },
+    { imageId: otherImage, captions: [], artistName: "Alex" },
+    { imageId: images[3], captions: [] },
+  ] });
+  getDocFromServer.mockImplementation(async ({ collection, id }) => ({
+    data: () => collection === "funniesDrawings" ? drawing : results.get(id),
+  }));
+
+  const winners = renderPlayer("oldPlayerId", "/funnies-winners/000001");
+  const view = within(winners.container);
+  const buttons = await view.findAllByRole("button", { name: "Save to my comic pool" });
+  expect(buttons).toHaveLength(2);
+  fireEvent.click(buttons[0]);
+  expect(view.getByRole("button", { name: "Saved to your comic pool" }).disabled).toBe(true);
+  winners.unmount();
+  const reopened = renderPlayer("oldPlayerId", "/funnies-winners/000001");
+  await within(reopened.container).findByRole("button", { name: "Saved to your comic pool" });
+  reopened.unmount();
+
+  const guest = { id: "newPlayerId", roomId: "room", playerName: "Guest", isReady: false };
+  const roster = [guest, ...players.map(player => ({ ...player, roomId: "room", isReady: true }))];
+  const outsider = { id: "former", roomId: "otherRoom", isReady: true, comicPoolPicks: [otherImage] };
+  room = { gameType: "funnies", isJoinable: true, players: [...roster, outsider].map(({ id }) => id) };
+  subscribeToRoomPlayers.mockImplementation((roomId, onPlayers) => {
+    onPlayers(roster);
+    return () => {};
+  });
+  updateDoc.mockImplementationOnce(async (ref, changes) => Object.assign(guest, changes));
+  const guestPage = renderPlayer(guest.id, "/waiting-room");
+  fireEvent.click(await within(guestPage.container).findByRole("checkbox", { name: "I'm ready" }));
+  expect(updateDoc).toHaveBeenCalledWith({ collection: "players", id: guest.id }, {
+    isReady: true,
+    comicPoolPicks: [savedImage],
+  });
+  guestPage.unmount();
+
+  localStorage.clear();
+  const roomUpdate = jest.fn((ref, changes) => Object.assign(room, changes));
+  runTransaction.mockImplementation((db, execute) => execute({
+    get: async ({ collection, id }) => ({
+      id,
+      data: () => {
+        if (collection === "rooms") return room;
+        if (collection === "funniesDrawings") return drawing;
+        return [...roster, outsider].find(player => player.id === id);
+      },
+    }),
+    update: roomUpdate,
+  }));
+  const random = jest.spyOn(Math, "random").mockReturnValue(0.01);
+  try {
+    const host = within(renderPlayer("alex", "/waiting-room").container);
+    const start = await host.findByRole("button", { name: "Start Game" });
+    await waitFor(() => expect(start.disabled).toBe(false));
+    fireEvent.click(start);
+    await waitFor(() => expect(roomUpdate).toHaveBeenCalled());
+    expect(room.funnies.images).toHaveLength(4);
+    expect(room.funnies.images.filter(id => id.startsWith("drawing_"))).toEqual([savedImage]);
+  } finally {
+    random.mockRestore();
+  }
+});
+
+test.each([[0.9, 0], [0.6, 1], [0.15, 2], [0.01, 3]])(
+  "selects unique available drawings for a roll of %s",
+  async (roll, savedCount) => {
+    const availableDrawings = ["drawing_room_a", "drawing_room_b", "drawing_room_c"];
+    const transaction = { get: jest.fn(async ({ id }) => ({
+      data: () => availableDrawings.includes(id) ? { image: "data:image/png;base64,AA==" } : undefined,
+    })) };
+    const random = jest.spyOn(Math, "random").mockReturnValueOnce(roll).mockReturnValue(0.99);
+    try {
+      const selected = await selectSuppliedComics(transaction, images, [
+        { comicPoolPicks: ["drawing_missing", ...availableDrawings.slice(0, 2)] },
+        { comicPoolPicks: [availableDrawings[0], availableDrawings[2], images[0]] },
+      ]);
+      expect(selected).toHaveLength(4);
+      expect(new Set(selected).size).toBe(4);
+      const selectedDrawings = selected.filter(id => !images.includes(id));
+      expect(selectedDrawings).toHaveLength(savedCount);
+      expect(availableDrawings).toEqual(expect.arrayContaining(selectedDrawings));
+    } finally {
+      random.mockRestore();
+    }
+  },
+);
 
 test("lets players caption their own drawing and archives every drawing in a larger room", async () => {
   const artistNames = { alex: "Alex", bea: "Bea", cam: "Cam", dev: "Dev", eve: "Eve" };

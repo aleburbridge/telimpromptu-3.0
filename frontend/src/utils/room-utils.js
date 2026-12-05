@@ -3,7 +3,7 @@ import { query, where, doc, getDoc, getDocs, runTransaction, serverTimestamp, up
 import { db, roomsCollectionRef, playerCollectionRef } from '../config/firebase';
 import { DRAWN_COMICS, GAME_TYPES, normalizeGameType } from '../constants/gameTypes';
 import { readAvailableComicImages } from './funnies-catalog';
-import { selectRandomImages } from './funnies-utils';
+import { selectSuppliedComics } from './funnies-comic-pool';
 
 export const MIN_PLAYERS = 3;
 export class NoProvidedComicsError extends Error {}
@@ -35,8 +35,9 @@ export function startRoom(roomId, playerId, visiblePlayers) {
                 changes.funnies = null;
                 changes.comicDrawing = { startedAt: serverTimestamp(), savedPlayers: [], finishedPlayers: [] };
             } else if (!room.funnies?.images?.length) {
-                const images = selectRandomImages(await readAvailableComicImages(transaction));
-                if (!images.length) throw new NoProvidedComicsError('No provided comics are available.');
+                const suppliedImages = await readAvailableComicImages(transaction);
+                if (!suppliedImages.length) throw new NoProvidedComicsError('No provided comics are available.');
+                const images = await selectSuppliedComics(transaction, suppliedImages, players);
                 changes.funnies = { ...room.funnies, images };
             }
         }
