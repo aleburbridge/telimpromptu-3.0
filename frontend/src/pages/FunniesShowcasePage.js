@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { doc, onSnapshot, runTransaction, serverTimestamp } from "firebase/firestore";
 import { db, IS_FIREBASE_CONFIGURED } from "../config/firebase";
@@ -46,8 +46,7 @@ function getRound(room) {
     playerIds,
     votes,
     voteCount,
-    canAdvance:
-      playerIds.length > 0 && voteCount === playerIds.length && revealedCount >= captions.length,
+    canAdvance: playerIds.length > 0 && revealedCount >= captions.length,
     hasFinished: images.length > 0 && imageIndex === images.length,
   };
 }
@@ -146,6 +145,10 @@ export default function FunniesShowcasePage() {
     });
   }, [navigate, playerId, playersMap, roomId]);
 
+  useLayoutEffect(() => {
+    if (imageId) window.scrollTo(0, 0);
+  }, [imageId]);
+
   const updateRound = async (action, captionOwnerId) => {
     if (!roomId || !imageId || isUpdating) return;
 
@@ -240,7 +243,7 @@ export default function FunniesShowcasePage() {
       <section className="space-y-6">
         <header className="space-y-2">
           <p className="section-label" aria-live="polite">
-            Image {imageIndex + 1} of {imageCount}
+            Comic {imageIndex + 1} of {imageCount}
           </p>
           <h1 className="page-title">Caption showcase</h1>
         </header>
@@ -307,7 +310,7 @@ export default function FunniesShowcasePage() {
             onClick={() => updateRound("advance")}
             disabled={isUpdating || !round.canAdvance}
           >
-            {isFinalImage ? "See Winners" : "Next Image"}
+            {isFinalImage ? "See Winners" : "Next Comic"}
           </button>
           {actionError && <p className="text-sm text-danger" role="alert">{actionError}</p>}
         </div>
