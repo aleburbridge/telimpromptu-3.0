@@ -5,9 +5,8 @@ import CreateRoomForm from "../components/CreateRoomForm";
 import AllRoomsList from "../components/AllRoomsList";
 import GameTypeSelector from "../components/GameTypeSelector";
 import axios from "../config/axios";
-import { REGION, PROJECT_ID } from "../config/firebase.js";
-import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
-import { playerCollectionRef, roomsCollectionRef } from "../config/firebase";
+import { doc, runTransaction, serverTimestamp, updateDoc } from "firebase/firestore";
+import { db, playerCollectionRef, PROJECT_ID, REGION, roomsCollectionRef } from "../config/firebase";
 import { setRoomHeadline } from "../utils/room-utils";
 import {
   DEFAULT_GAME_TYPE,
@@ -21,7 +20,7 @@ import {
   selectRandomImages,
   shuffleArray,
 } from "../utils/funnies-utils";
-import { FUNNIES_IMAGE_PATHS } from "../constants/funniesImages";
+import { readAvailableComicImages } from "../utils/funnies-catalog";
 import { readPastSessions } from "../utils/past-sessions";
 
 export default function HomePage({ rooms, create, preview }) {
@@ -112,54 +111,54 @@ export default function HomePage({ rooms, create, preview }) {
 
       await Promise.all(readyPromises);
 
-      const selectedImages = selectRandomImages(FUNNIES_IMAGE_PATHS);
-      const images = selectedImages.length
-        ? selectedImages
-        : FUNNIES_IMAGE_PATHS.slice(0, 4);
-
-      const orders = {};
-      const responses = {};
-      const votes = {};
-      const completedPlayers = [];
-
-      playerResults.forEach((playerResult, index) => {
-        const order = index === 0 ? [...images] : shuffleArray(images);
-        orders[playerResult.playerId] = order;
-        if (index === 0) {
-          responses[playerResult.playerId] = {};
-        } else {
-          responses[playerResult.playerId] = images.reduce((accumulator, imageId, imageIndex) => {
-            accumulator[imageId] = `Sample punchline ${imageIndex + 1}`;
-            return accumulator;
-          }, {});
-          completedPlayers.push(playerResult.playerId);
-        }
-      });
-
-      const samplePlayers = playerResults.slice(1);
-      samplePlayers.forEach(({ playerId }, index) => {
-        const captionOwnerId = samplePlayers[(index + 1) % samplePlayers.length].playerId;
-        images.forEach((imageId) => {
-          votes[buildVoteKey(imageId, playerId)] = {
-            imageId,
-            playerId: captionOwnerId,
-            voterId: playerId,
-            captionOwnerId,
-            captionText: responses[captionOwnerId][imageId],
-            votedAt: serverTimestamp(),
-          };
-        });
-      });
-
       const roomDocRef = doc(roomsCollectionRef, roomId);
-      await updateDoc(roomDocRef, {
-        gameType: GAME_TYPES.FUNNIES,
-        "funnies.images": images,
-        "funnies.orders": orders,
-        "funnies.responses": encodeResponsesMap(responses),
-        "funnies.votes": votes,
-        "funnies.completedPlayers": completedPlayers,
-        "funnies.updatedAt": serverTimestamp(),
+      await runTransaction(db, async transaction => {
+        const images = selectRandomImages(await readAvailableComicImages(transaction));
+        if (!images.length) throw new Error("No provided comics are available.");
+
+        const orders = {};
+        const responses = {};
+        const votes = {};
+        const completedPlayers = [];
+
+        playerResults.forEach((playerResult, index) => {
+          const order = index === 0 ? [...images] : shuffleArray(images);
+          orders[playerResult.playerId] = order;
+          if (index === 0) {
+            responses[playerResult.playerId] = {};
+          } else {
+            responses[playerResult.playerId] = images.reduce((accumulator, imageId, imageIndex) => {
+              accumulator[imageId] = `Sample punchline ${imageIndex + 1}`;
+              return accumulator;
+            }, {});
+            completedPlayers.push(playerResult.playerId);
+          }
+        });
+
+        const samplePlayers = playerResults.slice(1);
+        samplePlayers.forEach(({ playerId }, index) => {
+          const captionOwnerId = samplePlayers[(index + 1) % samplePlayers.length].playerId;
+          images.forEach((imageId) => {
+            votes[buildVoteKey(imageId, playerId)] = {
+              imageId,
+              playerId: captionOwnerId,
+              voterId: playerId,
+              captionOwnerId,
+              captionText: responses[captionOwnerId][imageId],
+              votedAt: serverTimestamp(),
+            };
+          });
+        });
+
+        transaction.update(roomDocRef, {
+          gameType: GAME_TYPES.FUNNIES,
+          "funnies.images": images,
+          "funnies.orders": orders,
+          "funnies.responses": encodeResponsesMap(responses),
+          "funnies.votes": votes,
+          "funnies.completedPlayers": completedPlayers,
+          "funnies.updatedAt": serverTimestamp(),
+        });
       });
 
       navigate("/funnies-caption");

@@ -2,8 +2,11 @@ import axios from '../config/axios';
 import { query, where, doc, getDoc, getDocs, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db, roomsCollectionRef, playerCollectionRef } from '../config/firebase';
 import { DRAWN_COMICS, GAME_TYPES, normalizeGameType } from '../constants/gameTypes';
+import { readAvailableComicImages } from './funnies-catalog';
+import { selectRandomImages } from './funnies-utils';
 
 export const MIN_PLAYERS = 3;
+export class NoProvidedComicsError extends Error {}
 
 export function canStartRoom(players, playerId) {
     return players.length >= MIN_PLAYERS
@@ -27,9 +30,15 @@ export function startRoom(roomId, playerId, visiblePlayers) {
 
         if (!canStartRoom(players, playerId)) return false;
         const changes = { isJoinable: false };
-        if (room.gameType === GAME_TYPES.FUNNIES && room.comicSource === DRAWN_COMICS) {
-            changes.funnies = null;
-            changes.comicDrawing = { startedAt: serverTimestamp(), savedPlayers: [], finishedPlayers: [] };
+        if (normalizeGameType(room.gameType) === GAME_TYPES.FUNNIES) {
+            if (room.comicSource === DRAWN_COMICS) {
+                changes.funnies = null;
+                changes.comicDrawing = { startedAt: serverTimestamp(), savedPlayers: [], finishedPlayers: [] };
+            } else if (!room.funnies?.images?.length) {
+                const images = selectRandomImages(await readAvailableComicImages(transaction));
+                if (!images.length) throw new NoProvidedComicsError('No provided comics are available.');
+                changes.funnies = { ...room.funnies, images };
+            }
         }
         transaction.update(roomRef, changes);
         return true;

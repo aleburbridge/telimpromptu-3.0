@@ -3,7 +3,7 @@ import { playerCollectionRef, roomsCollectionRef } from "../config/firebase";
 import { doc, onSnapshot, updateDoc } from "firebase/firestore";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
-import { canStartRoom, MIN_PLAYERS, setComicSource, startRoom } from "../utils/room-utils";
+import { canStartRoom, MIN_PLAYERS, NoProvidedComicsError, setComicSource, startRoom } from "../utils/room-utils";
 import { DRAWN_COMICS, GAME_TYPES, getGameOptionById, normalizeGameType } from "../constants/gameTypes";
 
 const COMIC_SOURCES = {
@@ -115,8 +115,12 @@ export default function WaitingRoomPage({ preview }) {
         setError("Wait until everyone is ready, then try again");
       }
     } catch (error) {
-      console.error("Could not start the game:", error);
-      setError("Could not start the game. Try again");
+      if (error instanceof NoProvidedComicsError) {
+        setError("No provided comics are available. The host can switch to player-drawn comics.");
+      } else {
+        console.error("Could not start the game:", error);
+        setError("Could not start the game. Try again");
+      }
     } finally {
       setStarting(false);
     }

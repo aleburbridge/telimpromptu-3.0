@@ -13,6 +13,8 @@ import ComicCredits from "../components/ComicCredits";
 import ComicImage from "../components/ComicImage";
 import { db, IS_FIREBASE_CONFIGURED } from "../config/firebase";
 import { DRAWN_COMICS, FUNNIES_TITLE, GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
+import { FUNNIES_ROUND_IMAGE_COUNT } from "../constants/funniesImages";
+import { readAvailableComicImages } from "../utils/funnies-catalog";
 import {
   calculateCompletionState,
   decodeResponsesMap,
@@ -94,7 +96,10 @@ export default function FunniesCaptionPage({ preview }) {
           const drawn = data.comicSource === DRAWN_COMICS;
           if (drawn && data.isJoinable !== false) return { redirect: "/waiting-room" };
 
-          const images = drawn ? getRoundImages(data) : ensureImageSet(funnies.images);
+          let images = getRoundImages(data);
+          if (!drawn && images.length < FUNNIES_ROUND_IMAGE_COUNT) {
+            images = ensureImageSet(images, await readAvailableComicImages(transaction));
+          }
           if (drawn && !images.length) return { redirect: "/funnies-draw" };
           if (!images.length) {
             throw new Error("No images available for this game");

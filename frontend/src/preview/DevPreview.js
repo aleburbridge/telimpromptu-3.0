@@ -207,6 +207,7 @@ export default function DevPreview({ screenId }) {
             </button>
           ))}
         </div>
+        <Link className="text-link" to={screenPath("comics")}>Comic catalog</Link>
         {focused && (
           <div className="dev-preview-controls">
             <Link className="text-link" to={`${rootPath}#${screenId}`}>All screens</Link>

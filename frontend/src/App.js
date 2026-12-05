@@ -18,12 +18,22 @@ import SiteHeader from "./components/SiteHeader";
 import useActiveRooms from "./utils/use-active-rooms";
 
 const DevPreview = lazy(() => import("./preview/DevPreview"));
+const ComicCatalog = lazy(() => import("./preview/ComicCatalog"));
 
 function App() {
   const location = useLocation();
   const preview = useMatch("/dev-preview/:screenId?");
   const home = useMatch("/");
   if (preview) {
+    if (preview.params.screenId === "comics") {
+      return (
+        <SiteLayout comics>
+          <Suspense fallback={<p className="page-frame" role="status">Loading comic catalog…</p>}>
+            <ComicCatalog />
+          </Suspense>
+        </SiteLayout>
+      );
+    }
     return (
       <Suspense fallback={<p className="page-frame" role="status">Loading screen previews…</p>}>
         <DevPreview screenId={preview.params.screenId} />

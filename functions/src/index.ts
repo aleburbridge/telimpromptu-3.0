@@ -193,6 +193,45 @@ export const updateScriptReview = functions.runWith({ secrets: ["SCRIPT_REVIEW_E
   });
 });
 
+export const manageFunniesCatalog = functions.runWith({ secrets: ["FUNNIES_CATALOG_PASSWORD"] }).https.onRequest((req, res) => {
+  corsHandler(req, res, async () => {
+    res.set("Cache-Control", "no-store");
+    if (req.method !== "GET" && req.method !== "DELETE") {
+      res.set("Allow", "GET, DELETE").status(405).end();
+      return;
+    }
+
+    const password = process.env.FUNNIES_CATALOG_PASSWORD;
+    const authorization = req.get("Authorization") ?? "";
+    const hash = (value: string) => createHash("sha256").update(value).digest();
+    if (!password || !timingSafeEqual(hash(authorization), hash(`Bearer ${password}`))) {
+      res.status(403).json({ message: "The comic catalog password was not accepted." });
+      return;
+    }
+
+    const catalogRef = firestore.doc("funniesCatalog/provided");
+    try {
+      if (req.method === "GET") {
+        const catalog = (await catalogRef.get()).data();
+        res.json({ removedImages: catalog?.removedImages ?? [] });
+        return;
+      }
+
+      const imageId = req.body?.imageId;
+      if (typeof imageId !== "string" || !/^\/comicstrips\/[a-z0-9-]{1,150}\.(png|jpe?g|webp)$/i.test(imageId)) {
+        res.status(400).json({ message: "Choose a valid comic panel." });
+        return;
+      }
+
+      await catalogRef.set({ removedImages: FieldValue.arrayUnion(imageId) }, { merge: true });
+      res.status(204).end();
+    } catch (error) {
+      console.error("Could not access the Funnies catalog:", error);
+      res.status(500).json({ message: "Could not access the comic catalog. Try again." });
+    }
+  });
+});
+
 // ----------------- Player FUNCTIONS -------------------
 function newPlayerData(playerName: string, roomId: string) {
   return {
