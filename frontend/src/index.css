@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 :root {
+  scrollbar-gutter: stable;
   color-scheme: dark;
   --canvas: #100d1b;
   --surface: #201831;
