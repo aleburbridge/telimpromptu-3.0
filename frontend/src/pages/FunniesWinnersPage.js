@@ -6,7 +6,7 @@ import ComicCredits from "../components/ComicCredits";
 import ComicImage from "../components/ComicImage";
 import ShareLink from "../components/ShareLink";
 import { GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
-import { isDrawingComic } from "../utils/funnies-drawings";
+import { drawingPlayerId, isDrawingComic } from "../utils/funnies-drawings";
 import {
   archiveFunniesResults,
   FUNNIES_RESULTS_COLLECTION,
@@ -16,6 +16,7 @@ import {
 } from "../utils/funnies-results";
 import {
   getListOfPlayersFromRoomId,
+  getPlayerNameFromPlayerId,
   getRoomIdFromPlayerId,
 } from "../utils/player-utils";
 
@@ -104,7 +105,17 @@ function FunniesResults({ resultId }) {
           setError("We couldn't find results for this link.");
           return;
         }
-        setPanels(savedPanels);
+        const labeledPanels = await Promise.all(savedPanels.map(async (panel) => {
+          if (!isDrawingComic(panel.imageId)) return panel;
+          if (typeof panel.artistName === "string" && panel.artistName.trim()) return panel;
+          const artistId = drawingPlayerId(panel.imageId);
+          const artistName = artistId && await getPlayerNameFromPlayerId(artistId);
+          return {
+            ...panel,
+            artistName: typeof artistName === "string" && artistName.trim() ? artistName : "Unknown player",
+          };
+        }));
+        if (active) setPanels(labeledPanels);
       } catch (loadError) {
         if (!active) return;
         console.error("Failed to load Funnies results", loadError);
@@ -134,21 +145,27 @@ function FunniesResults({ resultId }) {
   return (
     <div className="page-frame page-frame--wide space-y-6">
       <section className="space-y-6">
-        <h1 className="page-title">Winners</h1>
         <ShareLink path={funniesWinnersPath(resultId)} inline />
 
         <div className="funnies-winners-grid">
-          {panels.map(({ imageId, captions }, index) => {
+          {panels.map(({ imageId, captions, artistName }, index) => {
             const [winner, ...otherCaptions] = captions;
             return (
               <article key={imageId} className="panel funnies-winners-card">
-                <div className="funnies-image-frame">
-                  <ComicImage
-                    imageId={imageId}
-                    alt={"Comic panel " + (index + 1)}
-                    className="w-full object-contain"
-                  />
-                </div>
+                <figure className="space-y-2">
+                  <div className="funnies-image-frame">
+                    <ComicImage
+                      imageId={imageId}
+                      alt={"Comic panel " + (index + 1)}
+                      className="w-full object-contain"
+                    />
+                  </div>
+                  {isDrawingComic(imageId) && (
+                    <figcaption className="text-sm font-semibold text-muted break-words">
+                      {artistName}&apos;s drawing
+                    </figcaption>
+                  )}
+                </figure>
                 {winner ? (
                   <div className="space-y-2">
                     <CaptionEntry entry={winner} />

@@ -2,7 +2,7 @@ import React from "react";
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { arrayRemove, arrayUnion, collection, doc, getDocFromServer, onSnapshot, runTransaction } from "firebase/firestore";
-import { getListOfPlayersFromRoomId, getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
+import { getListOfPlayersFromRoomId, getPlayerNameFromPlayerId, getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
 import { buildVoteKey, encodeResponsesMap } from "../utils/funnies-utils";
 import { readPastSessions } from "../utils/past-sessions";
 import FunniesCaptionPage from "./FunniesCaptionPage";
@@ -22,6 +22,7 @@ jest.mock("firebase/firestore", () => ({
 }));
 jest.mock("../utils/player-utils", () => ({
   getListOfPlayersFromRoomId: jest.fn(),
+  getPlayerNameFromPlayerId: jest.fn(),
   getRoomIdFromPlayerId: jest.fn(),
   subscribeToRoomPlayers: jest.fn(),
 }));
@@ -359,6 +360,8 @@ test("waits for every player to vote before advancing the showcase or opening wi
   const finalPanel = within(finalImage.closest("article"));
   expect(finalPanel.getByText("2 votes")).toBeTruthy();
   expect(finalPanel.getByText("“Bea 4”")).toBeTruthy();
+  expect(guest.queryByText("Winners")).toBeNull();
+  expect(guest.queryByText(/'s drawing/)).toBeNull();
   expect(getRoomIdFromPlayerId).not.toHaveBeenCalled();
   expect(getListOfPlayersFromRoomId).not.toHaveBeenCalled();
   expect(readPastSessions()).toEqual([]);
@@ -406,7 +409,8 @@ test("loads and copies existing twenty-character share links", async () => {
 });
 
 test("lets players caption their own drawing and archives every drawing in a larger room", async () => {
-  const artists = ["alex", "bea", "cam", "dev", "eve"];
+  const artistNames = { alex: "Alex", bea: "Bea", cam: "Cam", dev: "Dev", eve: "Eve" };
+  const artists = Object.keys(artistNames);
   const drawings = artists.map((id) => `drawing_room_${id}`);
   const drawing = "data:image/png;base64,AA==";
   const olderDrawing = "data:image/jpeg;base64,AA==";
@@ -427,6 +431,9 @@ test("lets players caption their own drawing and archives every drawing in a lar
       ? { image: id === drawings[4] ? olderDrawing : drawing }
       : results.get(id),
   }));
+  getListOfPlayersFromRoomId.mockResolvedValue(
+    Object.entries(artistNames).map(([id, playerName]) => ({ id, playerName })),
+  );
 
   const page = renderPlayer("alex", "/funnies-caption");
   const view = within(page.container);
@@ -448,5 +455,23 @@ test("lets players caption their own drawing and archives every drawing in a lar
   expect(fifthComic.getAttribute("src")).toBe(olderDrawing);
   expect((await winners.findByRole("img", { name: "Comic panel 1" })).getAttribute("src")).toBe(drawing);
   expect(winners.getByText(`“Punchline for ${drawings[4]}”`)).toBeTruthy();
-  expect(results.get(room.funnies.resultsId).panels.map(({ imageId }) => imageId)).toEqual(drawings);
+  expect(results.get(room.funnies.resultsId).panels.map(({ imageId, artistName }) => [imageId, artistName]))
+    .toEqual(artists.map((id, index) => [drawings[index], artistNames[id]]));
+  expect(within(fifthComic.closest("figure")).getByText("Eve's drawing")).toBeTruthy();
+  expect(getPlayerNameFromPlayerId).not.toHaveBeenCalled();
+});
+
+test("labels drawings in older shared results using their player IDs", async () => {
+  results.set("000001", { panels: [
+    { imageId: "drawing_room_bea", captions: [] },
+    { imageId: "drawing_room_former", captions: [] },
+  ] });
+  getDocFromServer.mockImplementation(async ({ collection, id }) => ({
+    data: () => collection === "funniesDrawings" ? { image: "data:image/png;base64,AA==" } : results.get(id),
+  }));
+  getPlayerNameFromPlayerId.mockImplementation(async (id) => id === "bea" ? "Bea" : undefined);
+
+  const guest = within(renderPlayer(null, "/funnies-winners/000001").container);
+  expect(await guest.findByText("Bea's drawing")).toBeTruthy();
+  expect(guest.getByText("Unknown player's drawing")).toBeTruthy();
 });

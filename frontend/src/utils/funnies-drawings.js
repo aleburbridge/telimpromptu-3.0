@@ -18,6 +18,10 @@ function drawingId(roomId, playerId) {
   return `drawing_${roomId}_${playerId}`;
 }
 
+export function drawingPlayerId(imageId) {
+  return /^drawing_[\w-]+_([a-z\d]+)$/i.exec(imageId)?.[1];
+}
+
 export function drawingRef(imageId) {
   return doc(db, "funniesDrawings", imageId);
 }

@@ -1,6 +1,7 @@
 import { collection, doc, serverTimestamp } from "firebase/firestore";
 import { db } from "../config/firebase";
 import { COMICS_TITLE, GAME_TYPES } from "../constants/gameTypes";
+import { drawingPlayerId } from "./funnies-drawings";
 import { decodeResponsesMap, getRoundImages, tallyVotesByCaption } from "./funnies-utils";
 import { rememberSession } from "./past-sessions";
 
@@ -34,7 +35,8 @@ export async function archiveFunniesResults(transaction, room, playersMap) {
       .filter(({ caption }) => typeof caption === "string" && caption.trim())
       .sort((first, second) => second.votes - first.votes || first.playerName.localeCompare(second.playerName));
 
-    return { imageId, captions };
+    const artistName = playersMap[drawingPlayerId(imageId)];
+    return typeof artistName === "string" ? { imageId, captions, artistName } : { imageId, captions };
   });
 
   const results = collection(db, FUNNIES_RESULTS_COLLECTION);
