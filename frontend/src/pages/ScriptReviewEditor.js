@@ -97,7 +97,7 @@ export function EditText({ label, value, onChange, multiline, autoFocus = false 
   );
 }
 
-export function InlineScriptEdit({ label, buttonLabel, target, value, onSave, saving, multiline, speaker, children }) {
+export function InlineScriptEdit({ label, target, value, onSave, saving, multiline, speaker, children }) {
   const [draft, setDraft] = useState(null);
   if (draft !== null) {
     const changes = [{ ...target, before: draft.before, value: draft.value }];
@@ -127,17 +127,7 @@ export function InlineScriptEdit({ label, buttonLabel, target, value, onSave, sa
     if (!saving) setDraft({ before: value, value, originalSpeaker: speaker?.value, speaker: speaker?.value });
   }
 
-  return (
-    <>
-      {children(saving ? undefined : beginEdit)}
-      {buttonLabel && (
-        <button type="button" className="script-review-edit-line text-link" disabled={saving}
-          onClick={beginEdit}>
-          {buttonLabel}
-        </button>
-      )}
-    </>
-  );
+  return children(saving ? undefined : beginEdit);
 }
 
 export function PromptEdits({ preview, onSave, onCancel, saving }) {

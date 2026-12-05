@@ -49,6 +49,12 @@ test("clicking white dialogue opens its inline editor and saves the script templ
     fireEvent.click(screen.getByRole("button", { name: "Unlock editing", exact: true }));
     fireEvent.change(screen.getByLabelText("Script editor key"), { target: { value: "test-key" } });
     fireEvent.click(screen.getByRole("button", { name: "Unlock", exact: true }));
+    const segmentTitle = await preview.findByRole("button", { name: intro.name, exact: true });
+    expect(preview.queryByText("Edit segment name", { exact: true })).toBeNull();
+    fireEvent.click(segmentTitle);
+    expect(preview.getByRole("textbox", { name: "Segment name", exact: true }).value).toBe(intro.name);
+    fireEvent.click(preview.getByRole("button", { name: "Cancel", exact: true }));
+
     const dialogue = await preview.findByRole("button", { name: "Good evening.", exact: true });
     expect(preview.queryByText("Edit line", { exact: true })).toBeNull();
     fireEvent.click(preview.getByRole("button", { name: "Edit script line", exact: true }));

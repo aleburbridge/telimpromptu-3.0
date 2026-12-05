@@ -195,11 +195,6 @@
   border: 0;
 }
 
-.script-review-edit-line {
-  min-height: 1.5rem;
-  font: 0.875rem/1.5 system-ui, sans-serif;
-}
-
 .script-review-variable {
   color: var(--accent);
 }

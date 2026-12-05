@@ -226,7 +226,7 @@ function ReviewDialogue({ review, onInspect, editor }) {
     return (
       <section className="script-review-segment" key={segment.id}>
         {editor ? (
-          <InlineScriptEdit label="Segment name" buttonLabel="Edit segment name" value={segment.name}
+          <InlineScriptEdit label="Segment name" value={segment.name}
             target={{ field: "name", segmentId: segment.id }} onSave={editor.publish} saving={editor.saving}>
             {heading}
           </InlineScriptEdit>
