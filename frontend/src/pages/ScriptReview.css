@@ -2,10 +2,6 @@
   --page-width: 76rem;
 }
 
-.script-review {
-  --review-answer: #ffda71;
-}
-
 .script-review-grid {
   display: grid;
   align-items: start;
@@ -48,8 +44,8 @@
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  background: #000;
-  color: #fff;
+  background: var(--canvas);
+  color: var(--text);
 }
 
 .script-review-preview-header {
@@ -71,12 +67,12 @@
 }
 
 .script-review-response {
-  color: var(--review-answer);
+  color: var(--yellow);
 }
 
 .script-review-text-action {
   text-decoration: underline;
-  text-decoration-color: rgb(255 218 113 / 55%);
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
   text-underline-offset: 0.2em;
   cursor: pointer;
 }
@@ -88,7 +84,6 @@
 
 .script-review-script-link {
   color: inherit;
-  text-decoration-color: rgb(255 255 255 / 55%);
   text-decoration-style: dotted;
 }
 

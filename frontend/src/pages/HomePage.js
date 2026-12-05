@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { BroadcastIcon, PlayIcon } from "@primer/octicons-react";
+import { PlayIcon } from "@primer/octicons-react";
 import CreateRoomForm from "../components/CreateRoomForm";
 import AllRoomsList from "../components/AllRoomsList";
 import GameTypeSelector from "../components/GameTypeSelector";
@@ -239,10 +239,6 @@ function ComicPreview() {
 function BroadcastPreview() {
   return (
     <div className="game-preview preview-broadcast" aria-hidden="true">
-      <div className="preview-broadcast-header">
-        <BroadcastIcon size={18} />
-        <span className="preview-live">On air</span>
-      </div>
       <div className="preview-script">
         <span>Tonight’s forecast:</span>
         <span>a chance of<ForecastAnswer /></span>

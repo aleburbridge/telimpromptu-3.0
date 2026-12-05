@@ -4,20 +4,20 @@
 
 :root {
   color-scheme: dark;
-  --canvas: #121322;
-  --surface: #191b26;
-  --surface-hover: #222535;
-  --input-surface: #22283a;
-  --line: #363a4d;
-  --control-line: #565b73;
-  --text: #f2f2fa;
-  --muted: #b1b5c9;
+  --canvas: #100d1b;
+  --surface: #201831;
+  --surface-hover: #2a203d;
+  --input-surface: #281e3a;
+  --line: #40334f;
+  --control-line: #78658f;
+  --text: #f5f0ff;
+  --muted: #c4b8d8;
   --primary: #5240d9;
   --primary-hover: #604ee3;
-  --accent: #b6b3ff;
+  --accent: #c5abfa;
   --yellow: #f2bf27;
   --yellow-hover: #ffd24d;
-  --selected: #22213a;
+  --selected: #2e2046;
   --danger: #ffaaa8;
   --radius: 12px;
   --radius-panel: 16px;
