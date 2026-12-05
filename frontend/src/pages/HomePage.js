@@ -171,19 +171,19 @@ export default function HomePage() {
   };
 
   return (
-    <div className="page-frame">
+    <div className="page-frame room-stack">
       {showCreateRoomForm ? (
         <CreateRoomForm
           selectedGameType={selectedGameType}
           onGameTypeChange={setSelectedGameType}
         />
       ) : (
-        <div className="space-y-6">
+        <div className="room-stack">
           <GameTypeSelector
             selectedGame={selectedGameType}
             onSelect={setSelectedGameType}
           />
-          <Link to="/?create" className="btn btn-yellow w-full sm:w-auto">
+          <Link to="/?create" className="btn btn-yellow w-full justify-self-start sm:w-auto">
             Create Room <span aria-hidden="true">→</span>
           </Link>
         </div>
@@ -191,7 +191,7 @@ export default function HomePage() {
       {isTestMode && (
         <button
           type="button"
-          className="btn btn-secondary mt-4"
+          className="btn btn-secondary justify-self-start"
           onClick={createTestRoomWith4Players}
           disabled={isCreatingTestRoom}
         >
@@ -200,9 +200,9 @@ export default function HomePage() {
       )}
       <AllRoomsList selectedGameType={selectedGameType} />
       {pastSessions.length > 0 && (
-        <section className="rooms-section space-y-3" aria-labelledby="past-sessions">
+        <section className="rooms-section room-stack" aria-labelledby="past-sessions">
           <h2 id="past-sessions" className="section-title">Past sessions</h2>
-          <ul className="grid gap-2">
+          <ul className="room-stack">
             {pastSessions.map(({ path, title, gameType, playerName, role }) => (
               <li key={path}>
                 <Link to={path} className="room-row">

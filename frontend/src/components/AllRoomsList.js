@@ -62,7 +62,7 @@ export default function AllRoomsList({ selectedGameType }) {
   };
 
   return (
-    <section className="rooms-section space-y-3" aria-labelledby="active-rooms">
+    <section className="rooms-section room-stack" aria-labelledby="active-rooms">
       <h2 id="active-rooms" className="section-title">Active rooms</h2>
       {(isUnavailable || !roomsList?.length) && (
         <p className="text-sm text-muted" role="status">
@@ -74,7 +74,7 @@ export default function AllRoomsList({ selectedGameType }) {
         </p>
       )}
       {!!roomsList?.length && (
-        <ul className="grid gap-2">
+        <ul className="room-stack">
           {roomsList.map((room) => {
             const gameLabel = getGameOptionById(room.gameType).title;
             const isJoinable = room.isJoinable !== false;

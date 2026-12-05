@@ -92,7 +92,7 @@ export default function CreateRoomForm({
   };
 
   return (
-    <form className="space-y-6" aria-label="Room setup" onSubmit={handleSubmit}>
+    <form className="room-stack" aria-label="Room setup" onSubmit={handleSubmit}>
       <GameTypeSelector
         selectedGame={gameType}
         onSelect={handleGameSelection}
@@ -134,7 +134,7 @@ export default function CreateRoomForm({
       </div>
 
       {error && <p className="text-sm text-danger" role="alert">{error}</p>}
-      <button type="submit" className="btn btn-yellow w-full sm:w-auto" disabled={isLoading}>
+      <button type="submit" className="btn btn-yellow w-full justify-self-start sm:w-auto" disabled={isLoading}>
         {isLoading ? "Creating room…" : "Create Room"}
       </button>
     </form>
