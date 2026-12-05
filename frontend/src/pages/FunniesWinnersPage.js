@@ -3,8 +3,10 @@ import { useNavigate, useParams } from "react-router-dom";
 import { doc, getDocFromServer, runTransaction } from "firebase/firestore";
 import { db, IS_FIREBASE_CONFIGURED } from "../config/firebase";
 import ComicCredits from "../components/ComicCredits";
+import ComicImage from "../components/ComicImage";
 import ShareLink from "../components/ShareLink";
 import { GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
+import { isDrawingComic } from "../utils/funnies-drawings";
 import {
   archiveFunniesResults,
   FUNNIES_RESULTS_COLLECTION,
@@ -29,13 +31,13 @@ async function getOrArchiveRoomResults(roomId, playerId) {
     if (!room || normalizeGameType(room.gameType) !== GAME_TYPES.FUNNIES) {
       return { path: "/" };
     }
-    if (!hasFinishedFunnies(room.funnies)) {
+    if (!hasFinishedFunnies(room)) {
       return { path: "/funnies-showcase" };
     }
 
     let { resultsId } = room.funnies;
     if (!resultsId) {
-      resultsId = await archiveFunniesResults(transaction, room.funnies, playersMap);
+      resultsId = await archiveFunniesResults(transaction, room, playersMap);
       transaction.update(roomRef, { "funnies.resultsId": resultsId });
     }
     return { path: funniesWinnersPath(resultsId), resultsId, roomName: room.roomName };
@@ -47,7 +49,7 @@ async function getOrArchiveRoomResults(roomId, playerId) {
 function isResultsPanel(panel) {
   return panel
     && typeof panel.imageId === "string"
-    && /^\/comicstrips\/[\w-]+\.(?:png|jpe?g|webp)$/i.test(panel.imageId)
+    && (isDrawingComic(panel.imageId) || /^\/comicstrips\/[\w-]+\.(?:png|jpe?g|webp)$/i.test(panel.imageId))
     && Array.isArray(panel.captions)
     && panel.captions.every((entry) => entry
       && typeof entry.caption === "string"
@@ -141,8 +143,8 @@ function FunniesResults({ resultId }) {
             return (
               <article key={imageId} className="panel funnies-winners-card">
                 <div className="funnies-image-frame">
-                  <img
-                    src={imageId}
+                  <ComicImage
+                    imageId={imageId}
                     alt={"Comic panel " + (index + 1)}
                     className="w-full object-contain"
                   />
@@ -172,7 +174,7 @@ function FunniesResults({ resultId }) {
         </div>
       </section>
 
-      <ComicCredits />
+      {panels.some(({ imageId }) => !isDrawingComic(imageId)) && <ComicCredits />}
     </div>
   );
 }

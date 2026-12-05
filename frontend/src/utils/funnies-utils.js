@@ -2,6 +2,7 @@ import {
   FUNNIES_IMAGE_PATHS,
   FUNNIES_ROUND_IMAGE_COUNT,
 } from "../constants/funniesImages";
+import { DRAWN_COMICS } from "../constants/gameTypes";
 
 export function shuffleArray(items) {
   const cloned = [...items];
@@ -98,6 +99,10 @@ export function sanitizeImageSet(values, limit = FUNNIES_ROUND_IMAGE_COUNT) {
     }
   });
   return unique.slice(0, limit);
+}
+
+export function getRoundImages(room) {
+  return sanitizeImageSet(room.funnies?.images, room.comicSource === DRAWN_COMICS ? Infinity : undefined);
 }
 
 export function ensureImageSet(baseImages, pool = FUNNIES_IMAGE_PATHS) {

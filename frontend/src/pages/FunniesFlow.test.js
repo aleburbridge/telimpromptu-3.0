@@ -380,3 +380,45 @@ test("loads and copies existing twenty-character share links", async () => {
     else delete navigator.clipboard;
   }
 });
+
+test("lets players caption their own drawing and archives every drawing in a larger room", async () => {
+  const artists = ["alex", "bea", "cam", "dev", "eve"];
+  const drawings = artists.map((id) => `drawing_room_${id}`);
+  const drawing = "data:image/jpeg;base64,AA==";
+  room = {
+    gameType: "funnies",
+    comicSource: "drawn",
+    isJoinable: false,
+    players: artists,
+    funnies: {
+      images: drawings,
+      orders: { alex: drawings },
+      responses: {},
+      completedPlayers: artists.slice(1),
+    },
+  };
+  getDocFromServer.mockImplementation(async ({ collection, id }) => ({
+    data: () => collection === "funniesDrawings" ? { image: drawing } : results.get(id),
+  }));
+
+  const page = renderPlayer("alex", "/funnies-caption");
+  const view = within(page.container);
+  const textbox = await view.findByRole("textbox");
+  expect((await view.findByRole("img", { name: "Player-drawn comic" })).getAttribute("src")).toBe(drawing);
+  for (const [index, imageId] of drawings.entries()) {
+    expect(view.getByRole("heading", { name: `Caption ${index + 1} of 5` })).toBeTruthy();
+    fireEvent.change(textbox, { target: { value: `Punchline for ${imageId}` } });
+    if (index < drawings.length - 1) fireEvent.click(view.getByRole("button", { name: "Next Comic" }));
+  }
+  fireEvent.click(view.getByRole("button", { name: "Submit Answers" }));
+  await waitFor(() => expect(room.funnies.completedPlayers).toContain("alex"));
+  expect(room.funnies.responses.alex[drawings[0]]).toBe(`Punchline for ${drawings[0]}`);
+
+  page.unmount();
+  room.funnies.presentation = { imageIndex: drawings.length, revealedCount: 1 };
+  const winners = within(renderPlayer("alex", "/funnies-winners").container);
+  const fifthComic = await winners.findByRole("img", { name: "Comic panel 5" });
+  expect(fifthComic.getAttribute("src")).toBe(drawing);
+  expect(winners.getByText(`“Punchline for ${drawings[4]}”`)).toBeTruthy();
+  expect(results.get(room.funnies.resultsId).panels.map(({ imageId }) => imageId)).toEqual(drawings);
+});

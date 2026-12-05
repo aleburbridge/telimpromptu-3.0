@@ -1,7 +1,7 @@
 import axios from '../config/axios';
-import { query, where, doc, getDoc, getDocs, runTransaction, updateDoc } from 'firebase/firestore';
+import { query, where, doc, getDoc, getDocs, runTransaction, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db, roomsCollectionRef, playerCollectionRef } from '../config/firebase';
-import { normalizeGameType } from '../constants/gameTypes';
+import { DRAWN_COMICS, GAME_TYPES, normalizeGameType } from '../constants/gameTypes';
 
 export const MIN_PLAYERS = 3;
 
@@ -26,8 +26,22 @@ export function startRoom(roomId, playerId, visiblePlayers) {
             .map(snapshot => ({ ...snapshot.data(), id: snapshot.id }));
 
         if (!canStartRoom(players, playerId)) return false;
-        transaction.update(roomRef, { isJoinable: false });
+        const changes = { isJoinable: false };
+        if (room.gameType === GAME_TYPES.FUNNIES && room.comicSource === DRAWN_COMICS) {
+            changes.funnies = null;
+            changes.comicDrawing = { startedAt: serverTimestamp(), savedPlayers: [], finishedPlayers: [] };
+        }
+        transaction.update(roomRef, changes);
         return true;
+    });
+}
+
+export function setComicSource(roomId, playerId, comicSource) {
+    const roomRef = doc(roomsCollectionRef, roomId);
+    return runTransaction(db, async transaction => {
+        const room = (await transaction.get(roomRef)).data();
+        if (room?.gameType !== GAME_TYPES.FUNNIES || room.isJoinable === false || room.hostPlayerId !== playerId) return;
+        transaction.update(roomRef, { comicSource });
     });
 }
 

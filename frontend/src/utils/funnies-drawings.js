@@ -1,0 +1,79 @@
+import { doc, runTransaction } from "firebase/firestore";
+import { db } from "../config/firebase";
+import { DRAWN_COMICS, GAME_TYPES } from "../constants/gameTypes";
+
+export const DRAWING_DURATION_MS = 120_000;
+export const DRAWING_SAVE_WINDOW_MS = 5_000;
+
+export function drawingDeadline(room) {
+  const startedAt = room?.comicDrawing?.startedAt;
+  return startedAt ? startedAt.toMillis() + DRAWING_DURATION_MS : null;
+}
+
+export function isDrawingComic(imageId) {
+  return typeof imageId === "string" && /^drawing_[\w-]+$/.test(imageId);
+}
+
+function drawingId(roomId, playerId) {
+  return `drawing_${roomId}_${playerId}`;
+}
+
+export function drawingRef(imageId) {
+  return doc(db, "funniesDrawings", imageId);
+}
+
+export function playerDrawingRef(roomId, playerId) {
+  return drawingRef(drawingId(roomId, playerId));
+}
+
+export function drawingImage(data) {
+  const image = data?.image;
+  return typeof image === "string" && image.startsWith("data:image/jpeg;base64,")
+    ? image
+    : null;
+}
+
+export function saveDrawingProgress(roomId, playerId, { image, submit }) {
+  const roomRef = doc(db, "rooms", roomId);
+  return runTransaction(db, async (transaction) => {
+    const room = (await transaction.get(roomRef)).data();
+    if (room?.gameType !== GAME_TYPES.FUNNIES || room.comicSource !== DRAWN_COMICS
+        || room.isJoinable !== false || !room.players?.includes(playerId)
+        || Array.isArray(room.funnies?.images)) return;
+
+    const deadline = drawingDeadline(room);
+    if (!deadline) return;
+
+    const now = Date.now();
+    const canSave = now < deadline + DRAWING_SAVE_WINDOW_MS;
+    const saved = new Set(room.comicDrawing.savedPlayers);
+    const finished = new Set(room.comicDrawing.finishedPlayers);
+    const changes = {};
+    if (canSave && !finished.has(playerId)) {
+      if (image !== undefined && (submit || now < deadline)) {
+        const ref = playerDrawingRef(roomId, playerId);
+        if (image) {
+          transaction.set(ref, { image });
+          saved.add(playerId);
+        } else if (saved.delete(playerId)) {
+          transaction.delete(ref);
+        }
+        if (saved.size !== room.comicDrawing.savedPlayers.length) {
+          changes["comicDrawing.savedPlayers"] = [...saved];
+        }
+      }
+      if (submit) {
+        finished.add(playerId);
+        changes["comicDrawing.finishedPlayers"] = [...finished];
+      }
+    }
+
+    // After the save window, any connected player can close the round using saved drafts.
+    if (!canSave || room.players.every((id) => finished.has(id))) {
+      changes.funnies = {
+        images: [...new Set(room.players)].filter((id) => saved.has(id)).map((id) => drawingId(roomId, id)),
+      };
+    }
+    if (Object.keys(changes).length) transaction.update(roomRef, changes);
+  });
+}

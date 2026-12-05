@@ -3,8 +3,8 @@ import { playerCollectionRef, roomsCollectionRef } from "../config/firebase";
 import { doc, onSnapshot, updateDoc } from "firebase/firestore";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
-import { canStartRoom, MIN_PLAYERS, startRoom } from "../utils/room-utils";
-import { GAME_TYPES, getGameOptionById, normalizeGameType } from "../constants/gameTypes";
+import { canStartRoom, MIN_PLAYERS, setComicSource, startRoom } from "../utils/room-utils";
+import { DRAWN_COMICS, GAME_TYPES, getGameOptionById, normalizeGameType } from "../constants/gameTypes";
 
 export default function WaitingRoomPage() {
   const navigate = useNavigate();
@@ -15,6 +15,7 @@ export default function WaitingRoomPage() {
   const [room, setRoom] = useState(null);
   const [players, setPlayers] = useState([]);
   const [savingReady, setSavingReady] = useState(false);
+  const [savingSource, setSavingSource] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
   const gameType = normalizeGameType(room ? room.gameType : localStorage.getItem("gameType"));
@@ -61,7 +62,10 @@ export default function WaitingRoomPage() {
     if (!room) return;
     localStorage.setItem("gameType", gameType);
     if (room.isJoinable === false) {
-      navigate(gameType === GAME_TYPES.FUNNIES ? "/funnies-caption" : "/topic-vote", { replace: true });
+      const comicsPath = room.comicSource === DRAWN_COMICS && !room.funnies?.images?.length
+        ? "/funnies-draw"
+        : "/funnies-caption";
+      navigate(gameType === GAME_TYPES.FUNNIES ? comicsPath : "/topic-vote", { replace: true });
     }
   }, [room, gameType, navigate]);
 
@@ -91,6 +95,19 @@ export default function WaitingRoomPage() {
       setError("Could not start the game. Try again.");
     } finally {
       setStarting(false);
+    }
+  }
+
+  async function handleComicSource(event) {
+    setSavingSource(true);
+    setError("");
+    try {
+      await setComicSource(roomId, playerId, event.target.value);
+    } catch (error) {
+      console.error("Could not set the comic source:", error);
+      setError("Could not change the comic source. Try again.");
+    } finally {
+      setSavingSource(false);
     }
   }
 
@@ -131,6 +148,26 @@ export default function WaitingRoomPage() {
         </ul>
       </section>
       <div className="grid gap-3">
+        {room && gameType === GAME_TYPES.FUNNIES && (
+          room.hostPlayerId === playerId ? (
+            <label className="field">
+              <span className="field-label">Comics to caption</span>
+              <select
+                className="input"
+                value={room.comicSource || "provided"}
+                onChange={handleComicSource}
+                disabled={savingSource || starting || room.isJoinable === false}
+              >
+                <option value="provided">Provided comics</option>
+                <option value={DRAWN_COMICS}>Player-drawn comics (experimental)</option>
+              </select>
+            </label>
+          ) : (
+            <p className="text-sm text-muted">
+              {room.comicSource === DRAWN_COMICS ? "Player-drawn comics (experimental)" : "Provided comics"}
+            </p>
+          )
+        )}
         {players.length > 0 && playersNeeded > 0 && (
           <p className="text-sm text-muted">Need {playersNeeded} more to start</p>
         )}
@@ -138,7 +175,7 @@ export default function WaitingRoomPage() {
         <button
           type="button"
           className="btn btn-primary"
-          disabled={!room || room.isJoinable === false || savingReady || starting || !canStartRoom(players, playerId)}
+          disabled={!room || room.isJoinable === false || savingReady || savingSource || starting || !canStartRoom(players, playerId)}
           onClick={handleStart}
         >
           {starting ? "Starting…" : "Start Game"}

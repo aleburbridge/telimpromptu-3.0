@@ -1,9 +1,7 @@
-import ComicCredits from "./ComicCredits";
-
-export default function Footer({ showComicCredits }) {
+export default function Footer() {
   return (
     <footer className="site-footer">
-      <p className="site-version">1.2.36</p>
+      <p className="site-version">1.2.37</p>
       <p>
         Made by{" "}
         <a href="https://github.com/aleburbridge" target="_blank" rel="noreferrer">
@@ -14,7 +12,6 @@ export default function Footer({ showComicCredits }) {
           Nep Perkins
         </a>
       </p>
-      {showComicCredits && <ComicCredits />}
     </footer>
   );
 }

@@ -5,6 +5,7 @@ export const GAME_TYPES = {
 
 export const DEFAULT_GAME_TYPE = GAME_TYPES.BROADCAST;
 export const COMICS_TITLE = "Comics";
+export const DRAWN_COMICS = "drawn";
 
 export const GAME_OPTIONS = [
   {

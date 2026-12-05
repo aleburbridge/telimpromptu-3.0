@@ -1,7 +1,7 @@
 import { collection, doc, serverTimestamp } from "firebase/firestore";
 import { db } from "../config/firebase";
 import { COMICS_TITLE, GAME_TYPES } from "../constants/gameTypes";
-import { decodeResponsesMap, sanitizeImageSet, tallyVotesByCaption } from "./funnies-utils";
+import { decodeResponsesMap, getRoundImages, tallyVotesByCaption } from "./funnies-utils";
 import { rememberSession } from "./past-sessions";
 
 export const FUNNIES_RESULTS_COLLECTION = "funniesResults";
@@ -20,10 +20,11 @@ export function rememberFunniesSession(resultId, roomName, playerName) {
   });
 }
 
-export async function archiveFunniesResults(transaction, funnies, playersMap) {
+export async function archiveFunniesResults(transaction, room, playersMap) {
+  const { funnies } = room;
   const responses = Object.entries(decodeResponsesMap(funnies.responses));
   const tallies = tallyVotesByCaption(funnies.votes);
-  const panels = sanitizeImageSet(funnies.images).map((imageId) => {
+  const panels = getRoundImages(room).map((imageId) => {
     const captions = responses
       .map(([playerId, entries]) => ({
         caption: entries[imageId],
@@ -49,8 +50,8 @@ export async function archiveFunniesResults(transaction, funnies, playersMap) {
   throw new Error("Could not allocate a Funnies result ID.");
 }
 
-export function hasFinishedFunnies(funnies) {
-  const imageCount = sanitizeImageSet(funnies?.images).length;
-  const imageIndex = funnies?.presentation?.imageIndex;
+export function hasFinishedFunnies(room) {
+  const imageCount = getRoundImages(room).length;
+  const imageIndex = room.funnies?.presentation?.imageIndex;
   return imageCount > 0 && Number.isInteger(imageIndex) && imageIndex >= imageCount;
 }

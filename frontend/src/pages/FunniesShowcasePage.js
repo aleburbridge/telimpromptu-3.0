@@ -6,19 +6,20 @@ import {
   getListOfPlayersFromRoomId,
   getRoomIdFromPlayerId,
 } from "../utils/player-utils";
-import { GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
+import { DRAWN_COMICS, GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
 import ComicCredits from "../components/ComicCredits";
+import ComicImage from "../components/ComicImage";
 import { archiveFunniesResults, funniesWinnersPath, rememberFunniesSession } from "../utils/funnies-results";
 import {
   buildVoteKey,
   decodeResponsesMap,
-  sanitizeImageSet,
+  getRoundImages,
   tallyVotesByCaption,
 } from "../utils/funnies-utils";
 
 function getRound(room) {
   const funnies = room.funnies || {};
-  const images = sanitizeImageSet(funnies.images);
+  const images = getRoundImages(room);
   const presentation = funnies.presentation || {};
   const imageIndex = Number.isInteger(presentation.imageIndex)
     ? Math.min(Math.max(presentation.imageIndex, 0), images.length)
@@ -61,6 +62,7 @@ export default function FunniesShowcasePage() {
 
   const { roomId, playerId, playersMap } = session || {};
   const round = getRound(room || {});
+  const drawn = room?.comicSource === DRAWN_COMICS;
   const { imageId, imageIndex, imageCount, revealedCount, captions, votes } = round;
   const currentUserVote = votes[buildVoteKey(imageId, playerId)];
   const currentImageTallies = tallyVotesByCaption(votes)[imageId] || {};
@@ -125,6 +127,11 @@ export default function FunniesShowcasePage() {
       }
 
       const nextRound = getRound(data);
+      if (data.comicSource === DRAWN_COMICS && !nextRound.hasFinished
+          && (!nextRound.imageCount || !nextRound.playerIds.every((id) => data.funnies.completedPlayers?.includes(id)))) {
+        navigate("/funnies-caption", { replace: true });
+        return;
+      }
       if (nextRound.hasFinished) {
         rememberFunniesSession(data.funnies.resultsId, data.roomName, playersMap[playerId]);
         navigate(funniesWinnersPath(data.funnies.resultsId), { replace: true });
@@ -199,7 +206,7 @@ export default function FunniesShowcasePage() {
             "funnies.updatedAt": updatedAt,
           };
           if (current.imageIndex + 1 === current.imageCount) {
-            changes["funnies.resultsId"] = await archiveFunniesResults(transaction, currentRoom.funnies, playersMap);
+            changes["funnies.resultsId"] = await archiveFunniesResults(transaction, currentRoom, playersMap);
           }
           transaction.update(roomRef, changes);
         }
@@ -239,9 +246,9 @@ export default function FunniesShowcasePage() {
         </header>
 
         <div className="funnies-image-frame">
-          <img
-            src={imageId}
-            alt="Comic strip panel"
+          <ComicImage
+            imageId={imageId}
+            alt={drawn ? "Player-drawn comic" : "Comic strip panel"}
             className="w-full max-h-[50vh] object-contain"
           />
         </div>
@@ -305,7 +312,7 @@ export default function FunniesShowcasePage() {
           {actionError && <p className="text-sm text-danger" role="alert">{actionError}</p>}
         </div>
 
-        <ComicCredits />
+        {!drawn && <ComicCredits />}
       </section>
     </div>
   );

@@ -9,16 +9,18 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 import PlayersAndRoles from "../components/PlayersAndRoles";
+import ComicCredits from "../components/ComicCredits";
+import ComicImage from "../components/ComicImage";
 import { db, IS_FIREBASE_CONFIGURED } from "../config/firebase";
-import { COMICS_TITLE, GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
+import { COMICS_TITLE, DRAWN_COMICS, GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
 import {
   calculateCompletionState,
   decodeResponsesMap,
   encodePlayerResponses,
   ensureImageSet,
   filterCaptionsByImages,
+  getRoundImages,
   normalizeOrder,
-  sanitizeImageSet,
   shuffleArray,
 } from "../utils/funnies-utils";
 import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
@@ -38,7 +40,7 @@ export default function FunniesCaptionPage() {
   const [submissionAction, setSubmissionAction] = useState(null);
   const [error, setError] = useState("");
 
-  const { roomId, playerId, displayOrder = [] } = session || {};
+  const { roomId, playerId, displayOrder = [], drawn } = session || {};
   const currentImageId = displayOrder[currentIndex];
   const isPlayerComplete = completedPlayerIds.has(playerId);
   const pendingPlayerIds = new Set(playerIds.filter((id) => !completedPlayerIds.has(id)));
@@ -85,7 +87,11 @@ export default function FunniesCaptionPage() {
           }
 
           const funnies = data.funnies || {};
-          const images = ensureImageSet(funnies.images);
+          const drawn = data.comicSource === DRAWN_COMICS;
+          if (drawn && data.isJoinable !== false) return { redirect: "/waiting-room" };
+
+          const images = drawn ? getRoundImages(data) : ensureImageSet(funnies.images);
+          if (drawn && !images.length) return { redirect: "/funnies-draw" };
           if (!images.length) {
             throw new Error("No images available for this game");
           }
@@ -99,6 +105,7 @@ export default function FunniesCaptionPage() {
           }
 
           return {
+            drawn,
             order,
             responses: decodeResponsesMap(funnies.responses)[storedPlayerId],
             completedPlayerIds: new Set(funnies.completedPlayers || []),
@@ -108,6 +115,10 @@ export default function FunniesCaptionPage() {
         if (!active) return;
         if (!initialState) {
           navigate("/");
+          return;
+        }
+        if (initialState.redirect) {
+          navigate(initialState.redirect, { replace: true });
           return;
         }
 
@@ -126,6 +137,7 @@ export default function FunniesCaptionPage() {
         }, initialState.order));
         setCompletedPlayerIds(initialState.completedPlayerIds);
         setSession({
+          drawn: initialState.drawn,
           roomId: targetRoomId,
           playerId: storedPlayerId,
           displayOrder: initialState.order,
@@ -215,7 +227,7 @@ export default function FunniesCaptionPage() {
 
         if (completed.has(playerId)) return false;
 
-        const images = sanitizeImageSet(funnies.images);
+        const images = getRoundImages(room);
         if (!calculateCompletionState({
           images,
           responses: { [playerId]: captions },
@@ -285,9 +297,9 @@ export default function FunniesCaptionPage() {
         </h1>
 
         <div className="funnies-image-frame">
-          <img
-            src={currentImageId}
-            alt="Comic strip panel"
+          <ComicImage
+            imageId={currentImageId}
+            alt={drawn ? "Player-drawn comic" : "Comic strip panel"}
             className="w-full max-h-[420px] object-contain"
           />
         </div>
@@ -350,6 +362,7 @@ export default function FunniesCaptionPage() {
           pendingLabel="Has unsubmitted captions"
         />
       )}
+      {!drawn && <ComicCredits />}
     </div>
   );
 }

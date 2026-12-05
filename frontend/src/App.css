@@ -439,6 +439,37 @@ button.room-row:hover {
   background: #f4f1e9;
 }
 
+.funnies-drawing-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  background: white;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.funnies-color-button {
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--brush-color) padding-box;
+}
+
+.funnies-color-button[aria-pressed="true"] {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--surface);
+}
+
+.funnies-color-button:disabled {
+  opacity: 0.55;
+}
+
+.funnies-brush-size {
+  width: auto;
+}
+
 .funnies-caption-text {
   font: 1.125rem/1.6 Georgia, serif;
   overflow-wrap: anywhere;

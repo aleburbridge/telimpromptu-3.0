@@ -5,7 +5,7 @@ import JoinRoomPage from "./pages/JoinRoomPage";
 import WaitingRoomPage from "./pages/WaitingRoomPage";
 import HeadlinePage from "./pages/HeadlinePage";
 import TopicVotePage from "./pages/TopicVotePage";
-import { Route, Routes, Link, useLocation, useMatch } from "react-router-dom";
+import { Route, Routes, Link, useLocation } from "react-router-dom";
 import { SecretPage } from "./pages/SecretPage";
 // import { ScriptWritingPage } from './pages/ScriptWritingPage';
 import Footer from "./components/Footer";
@@ -13,6 +13,7 @@ import PromptAnswering from "./pages/PromptAnswering";
 import Teleprompter from "./pages/Teleprompter";
 import ScriptReview from "./pages/ScriptReview";
 import { UnderDevelopment } from "./pages/UnderDevelopment";
+import FunniesDrawingPage from "./pages/FunniesDrawingPage";
 import FunniesCaptionPage from "./pages/FunniesCaptionPage";
 import FunniesShowcasePage from "./pages/FunniesShowcasePage";
 import FunniesWinnersPage from "./pages/FunniesWinnersPage";
@@ -22,9 +23,6 @@ function App() {
   const location = useLocation();
   const isTeleprompterPage = location.pathname.startsWith("/teleprompter");
   const isFunniesPage = location.pathname.startsWith("/funnies");
-  const isFunniesShowcasePage = Boolean(useMatch("/funnies-showcase"));
-  const isFunniesWinnersPage = Boolean(useMatch("/funnies-winners/:resultId?"));
-  const showFooterComicCredits = isFunniesPage && !isFunniesShowcasePage && !isFunniesWinnersPage;
 
   return (
     <div className="App flex flex-col min-h-screen">
@@ -49,12 +47,13 @@ function App() {
           <Route path="/teleprompter/:roomName" element={<Teleprompter />} />
           <Route path="/teleprompter/replay/:resultId" element={<Teleprompter />} />
           <Route path="/script-review" element={<ScriptReview />} />
+          <Route path="/funnies-draw" element={<FunniesDrawingPage />} />
           <Route path="/funnies-caption" element={<FunniesCaptionPage />} />
           <Route path="/funnies-showcase" element={<FunniesShowcasePage />} />
           <Route path="/funnies-winners/:resultId?" element={<FunniesWinnersPage />} />
         </Routes>
       </main>
-      {!isTeleprompterPage && <Footer showComicCredits={showFooterComicCredits} />}
+      {!isTeleprompterPage && <Footer />}
     </div>
   );
 }
