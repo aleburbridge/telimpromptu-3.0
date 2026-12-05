@@ -75,9 +75,9 @@ export default function ScriptReview() {
         const updatedReview = await getScriptReview(review.topic, segmentIds);
         setResult({ request, review: updatedReview });
         const affectsBroadcasts = edits.some(({ field }) => ["name", "line", "speaker", "hint"].includes(field));
-        setSaveStatus(affectsBroadcasts ? "Saved for future broadcasts." : "Sample saved.");
+        setSaveStatus(affectsBroadcasts ? "Saved for future broadcasts" : "Sample saved");
       } catch {
-        setSaveStatus("Saved. Reload the page to see the latest script.");
+        setSaveStatus("Saved. Reload the page to see the latest script");
       }
     } finally {
       setSaving(false);
@@ -145,7 +145,7 @@ export default function ScriptReview() {
           </fieldset>
           {!loading && error && (
             <div className="script-review-error">
-              <p role="alert">Could not load the script review.</p>
+              <p role="alert">Could not load the script review</p>
               <button type="button" className="btn btn-secondary" onClick={() => setRequest({ ...request })}>
                 Try again
               </button>
@@ -169,7 +169,7 @@ export default function ScriptReview() {
                 editor={editorKey && { publish, saving: saving || loading, inspectSample }} />
             ) : (
               <p className="script-review-message" role="status">
-                {loading ? "Loading script…" : "Preview unavailable."}
+                {loading ? "Loading script…" : "Preview unavailable"}
               </p>
             )}
           </div>

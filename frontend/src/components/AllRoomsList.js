@@ -4,10 +4,18 @@ import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "../config/firebase";
 import { GAME_TYPES, getGameOptionById, normalizeGameType } from "../constants/gameTypes";
 
+const ROOM_SEARCH_THRESHOLD = 5;
+
 export default function AllRoomsList({ selectedGameType }) {
   const navigate = useNavigate();
   const [roomsList, setRoomsList] = useState(null);
   const [isUnavailable, setIsUnavailable] = useState(!db);
+  const [roomQuery, setRoomQuery] = useState("");
+  const showSearch = roomsList?.length > ROOM_SEARCH_THRESHOLD;
+  const searchTerm = roomQuery.trim().toLowerCase();
+  const visibleRooms = roomsList?.filter(room =>
+    (room.roomName || "Unnamed Room").toLowerCase().includes(searchTerm),
+  ) ?? [];
   const preferredGameType =
     typeof selectedGameType === "string"
       ? normalizeGameType(selectedGameType)
@@ -46,6 +54,7 @@ export default function AllRoomsList({ selectedGameType }) {
         )
         .sort((a, b) => (b.createdAtDate?.getTime() || 0) - (a.createdAtDate?.getTime() || 0));
       setRoomsList(rooms);
+      if (rooms.length <= ROOM_SEARCH_THRESHOLD) setRoomQuery("");
     }, () => setIsUnavailable(true));
 
     return () => unsubscribe();
@@ -64,18 +73,28 @@ export default function AllRoomsList({ selectedGameType }) {
   return (
     <section className="rooms-section room-stack" aria-labelledby="active-rooms">
       <h2 id="active-rooms" className="section-title">Active rooms</h2>
-      {(isUnavailable || !roomsList?.length) && (
+      {showSearch && (
+        <input
+          className="input"
+          type="search"
+          aria-label="Search rooms"
+          placeholder="Search rooms"
+          value={roomQuery}
+          onChange={event => setRoomQuery(event.target.value)}
+        />
+      )}
+      {!visibleRooms.length && (
         <p className="text-sm text-muted" role="status">
-          {isUnavailable
-            ? "Room list is unavailable."
-            : roomsList
-              ? "No active rooms."
+          {roomsList?.length
+            ? "No matching rooms"
+            : isUnavailable || roomsList
+              ? "No Rooms"
               : "Looking for active rooms…"}
         </p>
       )}
-      {!!roomsList?.length && (
+      {visibleRooms.length > 0 && (
         <ul className="room-stack">
-          {roomsList.map((room) => {
+          {visibleRooms.map((room) => {
             const gameLabel = getGameOptionById(room.gameType).title;
             const isJoinable = room.isJoinable !== false;
             const RoomRow = isJoinable ? "button" : "div";

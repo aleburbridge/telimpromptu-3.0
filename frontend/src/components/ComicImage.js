@@ -18,7 +18,7 @@ function PlayerDrawing({ imageId, alt, className }) {
 
   if (!image) {
     return <p className="text-slate-700" role={image === null ? "alert" : "status"}>
-      {image === null ? "Could not load this drawing." : "Loading drawing…"}
+      {image === null ? "Could not load this drawing" : "Loading drawing…"}
     </p>;
   }
   return <img src={image} alt={alt} className={`funnies-player-drawing ${className}`} />;

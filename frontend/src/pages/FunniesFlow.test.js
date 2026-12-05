@@ -189,6 +189,7 @@ test("shows who is still writing after a player submits their captions", async (
   const view = within(renderPlayer("bea", "/funnies-caption").container);
   expect(await view.findByText("Your captions are in. Waiting for the other players…")).toBeTruthy();
   const roster = within(await view.findByRole("region", { name: "Players and roles" }));
+  await roster.findByText("Alex");
   const playerRow = (name) => within(roster.getByText(name).closest("li"));
   const pendingLabel = "Has unsubmitted captions";
   expect(playerRow("Alex").getByText(pendingLabel)).toBeTruthy();
@@ -200,7 +201,7 @@ test("shows who is still writing after a player submits their captions", async (
   await publishRoom();
   expect(playerRow("Alex").queryByText(pendingLabel)).toBeNull();
   expect(playerRow("Cam").getByText(pendingLabel)).toBeTruthy();
-  expect(view.getByText("2 of 3 players finished.")).toBeTruthy();
+  expect(view.getByText("2 of 3 players finished")).toBeTruthy();
 });
 
 test("unreadies on request and keeps the captions editable after a reload", async () => {
@@ -244,13 +245,13 @@ test("editing a submitted caption makes other players wait for resubmission", as
   expect(room.funnies.completedPlayers).toEqual(["alex"]);
   expect(room.funnies.responses.bea).toEqual(encodeResponsesMap({ bea: beaAnswers }).bea);
   await publishRoom();
-  expect(alex.getByText("1 of 3 players finished.")).toBeTruthy();
+  expect(alex.getByText("1 of 3 players finished")).toBeTruthy();
   const beaRow = within(alex.getByText("Bea").closest("li"));
   expect(beaRow.getByText("Has unsubmitted captions")).toBeTruthy();
 
   room.funnies.completedPlayers.push("cam");
   await publishRoom();
-  expect(alex.getByText("2 of 3 players finished.")).toBeTruthy();
+  expect(alex.getByText("2 of 3 players finished")).toBeTruthy();
   fireEvent.click(submit);
   await waitFor(() => expect(room.funnies.completedPlayers).toEqual(["alex", "cam", "bea"]));
   await publishRoom();
@@ -289,7 +290,7 @@ test("waits for every player to vote before advancing the showcase or opening wi
   fireEvent.click(alex.getAllByRole("button", { name: "Vote" })[1]);
   await waitFor(() => expect(room.funnies.votes[buildVoteKey(images[0], "alex")]).toBeTruthy());
   await publishRoom();
-  expect(bea.getByText("1 of 2 players voted.")).toBeTruthy();
+  expect(bea.getByText("1 of 2 players voted")).toBeTruthy();
   expect(alex.getByRole("button", { name: "Next Comic" }).disabled).toBe(true);
   expect(bea.getByRole("button", { name: "Next Comic" }).disabled).toBe(true);
   expect(window.scrollTo).toHaveBeenCalledTimes(2);
@@ -299,7 +300,7 @@ test("waits for every player to vote before advancing the showcase or opening wi
   fireEvent.click(bea.getAllByRole("button", { name: "Vote" })[0]);
   await waitFor(() => expect(room.funnies.votes[beaVoteKey]).toBeTruthy());
   await publishRoom();
-  expect(alex.getByText("2 of 2 players voted.")).toBeTruthy();
+  expect(alex.getByText("2 of 2 players voted")).toBeTruthy();
   expect(alex.getByRole("button", { name: "Next Comic" }).disabled).toBe(false);
   expect(bea.getByRole("button", { name: "Next Comic" }).disabled).toBe(false);
 
@@ -319,7 +320,7 @@ test("waits for every player to vote before advancing the showcase or opening wi
   expect(window.scrollTo).toHaveBeenCalledTimes(4);
   expect(window.scrollTo).toHaveBeenLastCalledWith(0, 0);
   expect(bea.queryByText("“Bea 2”")).toBeNull();
-  expect(bea.getByText("0 of 2 players voted.")).toBeTruthy();
+  expect(bea.getByText("0 of 2 players voted")).toBeTruthy();
   expect(bea.getByRole("button", { name: "Next Comic" }).disabled).toBe(true);
 
   room.funnies.presentation = { imageIndex: 3, revealedCount: 2 };
@@ -400,7 +401,7 @@ test("loads and copies existing twenty-character share links", async () => {
     expect(link.href).toBe(new URL(path, window.location.origin).href);
     expect(guest.queryByRole("textbox")).toBeNull();
     fireEvent.click(guest.getByRole("button", { name: "Copy link" }));
-    expect((await guest.findByRole("status")).textContent).toBe("Link copied.");
+    expect((await guest.findByRole("status")).textContent).toBe("Link copied");
     expect(writeText).toHaveBeenCalledWith(link.href);
   } finally {
     if (originalClipboard) Object.defineProperty(navigator, "clipboard", originalClipboard);

@@ -104,8 +104,10 @@ test('shows game descriptions in setup and returns to the game picker through th
         </MemoryRouter>,
     );
 
+    expect(screen.queryByRole('region', { name: 'Past sessions' })).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: 'Create Room' }));
     const setup = await screen.findByRole('form', { name: 'Room setup' });
+    expect(within(setup).queryByRole('heading', { name: 'Room setup' })).toBeNull();
     expect(within(setup).getByRole('button', { name: 'Create Room' })).toBeTruthy();
     expect(within(setup).getByRole('button', { name: /Teleprompter Write a fill-in-the-blank news script/ })).toBeTruthy();
     fireEvent.click(within(setup).getByRole('button', { name: /Comics Caption comic strips/ }));
@@ -115,6 +117,38 @@ test('shows game descriptions in setup and returns to the game picker through th
     expect(within(picker).getByRole('button', { name: /^Comics/, pressed: true })).toBeTruthy();
     expect(screen.queryByText('Choose a game')).toBeNull();
     expect(screen.queryByRole('form', { name: 'Room setup' })).toBeNull();
+});
+
+test('offers room search once six rooms are active and resets it when the list shrinks', () => {
+    onSnapshot.mockImplementationOnce((ref, listen) => {
+        publishRoom = listen;
+        listen({ docs: [] });
+        return jest.fn();
+    });
+    render(
+        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <AllRoomsList />
+        </MemoryRouter>,
+    );
+    const list = within(screen.getByRole('region', { name: 'Active rooms' }));
+    expect(list.getByRole('status').textContent).toBe('No Rooms');
+    const docs = ['Pandas', 'Penguins', 'Cats', 'Dogs', 'Geese', 'Ducks'].map((roomName, index) =>
+        snapshot({ ...room, roomName, createdAt: new Date() }, `room-${index}`),
+    );
+    act(() => publishRoom({ docs: docs.slice(0, 5) }));
+    expect(list.queryByRole('searchbox')).toBeNull();
+    act(() => publishRoom({ docs }));
+    const search = list.getByRole('searchbox', { name: 'Search rooms' });
+    fireEvent.change(search, { target: { value: ' CaT ' } });
+    expect(list.getByRole('button', { name: 'Cats Teleprompter' })).toBeTruthy();
+    expect(list.getAllByRole('button')).toHaveLength(1);
+    fireEvent.change(search, { target: { value: 'raccoons' } });
+    expect(list.getByRole('status').textContent).toBe('No matching rooms');
+    act(() => publishRoom({ docs: docs.slice(0, 5) }));
+    expect(list.getAllByRole('button')).toHaveLength(5);
+    act(() => publishRoom({ docs }));
+    expect(list.getByRole('searchbox').value).toBe('');
+    expect(list.getAllByRole('button')).toHaveLength(6);
 });
 
 test('joins from Active rooms in one request and opens the lobby without a lookup', async () => {
@@ -149,7 +183,8 @@ test('joins from Active rooms in one request and opens the lobby without a looku
 
     fireEvent.change(screen.getByLabelText('Room password'), { target: { value: 'a + b' } });
     fireEvent.click(screen.getByRole('button', { name: 'Join Room' }));
-    await screen.findByRole('region', { name: 'Pet Waiting Room' });
+    const lobby = await screen.findByRole('region', { name: 'Pet Waiting Room' });
+    await within(lobby).findByText('Beka');
     expect(axios.post).toHaveBeenCalledTimes(2);
     const [url, body, options] = axios.post.mock.calls[1];
     expect(url).toMatch(/\/joinRoom$/);
@@ -293,7 +328,7 @@ test('shares a saved Teleprompter, returns home when done, and opens the replay 
         expect(screen.queryByRole('link', { name: 'Back to Home' })).toBeNull();
         await act(async () => jest.advanceTimersByTime(1));
         expect(broadcast.teleprompterCompleted).toBe(true);
-        expect(within(list).getByText('No active rooms.')).toBeTruthy();
+        expect(within(list).getByText('No Rooms')).toBeTruthy();
 
         fireEvent.click(screen.getByRole('link', { name: 'Back to Home' }));
         const history = screen.getByRole('region', { name: 'Past sessions' });

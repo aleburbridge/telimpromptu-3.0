@@ -30,7 +30,7 @@ export default function HeadlinePage() {
             const id = playerId && await getRoomIdFromPlayerId(playerId);
             if (!active) return;
             if (id) setRoomId(id);
-            else setError('Could not find your room.');
+            else setError('Could not find your room');
         }
         findRoom();
         return () => { active = false; };
@@ -40,7 +40,7 @@ export default function HeadlinePage() {
         if (!roomId) return;
         function handleError(error) {
             console.error('Could not listen to the headline round:', error);
-            setError('Could not stay connected to the room. Refresh to try again.');
+            setError('Could not stay connected to the room. Refresh to try again');
         }
         const stopRoom = onSnapshot(
             doc(roomsCollectionRef, roomId),
@@ -50,7 +50,7 @@ export default function HeadlinePage() {
                 const data = snapshot.data();
                 if (data?.headline) navigate('/prompt-answering', { replace: true });
                 else if (data) setRoom(data);
-                else if (!snapshot.metadata.fromCache) setError('This room is no longer available.');
+                else if (!snapshot.metadata.fromCache) setError('This room is no longer available');
             },
             handleError,
         );
@@ -70,7 +70,7 @@ export default function HeadlinePage() {
             await setRoomHeadline(roomId, headline.trim());
         } catch (error) {
             console.error('Could not save headline:', error);
-            setError('Could not save the headline. Try again.');
+            setError('Could not save the headline. Try again');
             setSaving(false);
         }
     }
@@ -93,7 +93,7 @@ export default function HeadlinePage() {
             {isHeadlineWriter && (
                 <form className="panel space-y-4" onSubmit={handleSubmit}>
                     <label className="field">
-                        <span className="field-label">Write the headline for a {topic} story.</span>
+                        <span className="field-label">Write the headline for a {topic} story</span>
                         <textarea
                             className="input"
                             value={headline}

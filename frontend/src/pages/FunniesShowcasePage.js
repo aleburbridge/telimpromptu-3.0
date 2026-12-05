@@ -75,7 +75,7 @@ export default function FunniesShowcasePage() {
 
     const initialize = async () => {
       if (!IS_FIREBASE_CONFIGURED) {
-        setLoadError("This environment is not configured to connect to Firebase.");
+        setLoadError("This environment is not configured to connect to Firebase");
         return;
       }
 
@@ -104,7 +104,7 @@ export default function FunniesShowcasePage() {
       } catch (initializeError) {
         if (!active) return;
         console.error("Unable to load funnies showcase", initializeError);
-        setLoadError("We could not load this showcase. Please try again.");
+        setLoadError("We could not load this showcase. Please try again");
       }
     };
 
@@ -117,7 +117,7 @@ export default function FunniesShowcasePage() {
 
     return onSnapshot(doc(db, "rooms", roomId), (snapshot) => {
       if (!snapshot.exists()) {
-        setLoadError("This room is no longer available.");
+        setLoadError("This room is no longer available");
         return;
       }
 
@@ -139,11 +139,11 @@ export default function FunniesShowcasePage() {
         return;
       }
 
-      setLoadError(nextRound.imageCount ? "" : "We could not find any images for this showcase.");
+      setLoadError(nextRound.imageCount ? "" : "We could not find any images for this showcase");
       setRoom(data);
     }, (snapshotError) => {
       console.error("Failed to track funnies showcase", snapshotError);
-      setLoadError("We could not load the showcase. Please check your connection.");
+      setLoadError("We could not load the showcase. Please check your connection");
     });
   }, [navigate, playerId, playersMap, roomId]);
 
@@ -218,7 +218,7 @@ export default function FunniesShowcasePage() {
       });
     } catch (updateError) {
       console.error("Failed to update funnies showcase", updateError);
-      setActionError("We could not save that change. Please try again.");
+      setActionError("We could not save that change. Please try again");
     } finally {
       setIsUpdating(false);
     }
@@ -298,13 +298,13 @@ export default function FunniesShowcasePage() {
           </div>
         ) : (
           <div className="panel text-muted">
-            <p>No captions were submitted for this image.</p>
+            <p>No captions were submitted for this image</p>
           </div>
         )}
 
         <div className="space-y-2">
           <p className="text-sm text-muted" role="status">
-            {round.voteCount} of {round.playerIds.length} players voted.
+            {round.voteCount} of {round.playerIds.length} players voted
           </p>
           <button
             type="button"

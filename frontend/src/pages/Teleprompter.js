@@ -51,11 +51,11 @@ function RoomTeleprompter({ roomName }) {
                 if (typeof id === 'string' && id) {
                     setRoomId(id);
                 } else {
-                    setLoadError('Teleprompter room not found.');
+                    setLoadError('Teleprompter room not found');
                 }
             } catch (error) {
                 console.error('Could not find teleprompter room:', error);
-                if (active) setLoadError('Could not load the teleprompter room.');
+                if (active) setLoadError('Could not load the teleprompter room');
             }
         }
         findRoom();
@@ -70,12 +70,12 @@ function RoomTeleprompter({ roomName }) {
             if (snapshot.exists()) {
                 setRoom(snapshot.data());
             } else if (!snapshot.metadata.fromCache) {
-                setLoadError('Teleprompter room not found.');
+                setLoadError('Teleprompter room not found');
             }
         }, error => {
             console.error('Could not listen to teleprompter room:', error);
             setConnected(false);
-            setLoadError('Lost the connection to the teleprompter room.');
+            setLoadError('Lost the connection to the teleprompter room');
         });
     }, [roomRef]);
 
@@ -96,7 +96,7 @@ function RoomTeleprompter({ roomName }) {
                 }
             } catch (error) {
                 console.error('Could not load teleprompter script:', error);
-                if (active) setLoadError('Could not load the script.');
+                if (active) setLoadError('Could not load the script');
             }
         }
         loadScriptData();
@@ -209,7 +209,7 @@ function RoomTeleprompter({ roomName }) {
             await updatePlayback(db, roomRef, change, () => performance.now() + clockOffset, layout.end);
         } catch (error) {
             console.error('Could not update teleprompter playback:', error);
-            setActionMessage('Could not update room playback. Try again.');
+            setActionMessage('Could not update room playback. Try again');
         } finally {
             setUpdating(false);
         }
@@ -219,9 +219,9 @@ function RoomTeleprompter({ roomName }) {
         try {
             const path = '/teleprompter/' + encodeURIComponent(room.roomName);
             await navigator.clipboard.writeText(new URL(path, window.location.origin).href);
-            setActionMessage('Room link copied.');
+            setActionMessage('Room link copied');
         } catch (error) {
-            setActionMessage('Could not copy the room link.');
+            setActionMessage('Could not copy the room link');
         }
     }
 
@@ -229,7 +229,7 @@ function RoomTeleprompter({ roomName }) {
     if (!readingMessage && !room) readingMessage = 'Connecting to the room…';
     if (!readingMessage && !hasSegments) readingMessage = 'Waiting for the script…';
     if (!readingMessage && !scriptData) readingMessage = 'Loading the script…';
-    if (!readingMessage && !layout?.turns.length) readingMessage = 'The script is unavailable.';
+    if (!readingMessage && !layout?.turns.length) readingMessage = 'The script is unavailable';
     const connectionMessage = layout?.turns.length && !ready && !loadError
         ? connected ? 'Synchronizing playback…' : 'Reconnecting…'
         : '';
@@ -268,7 +268,7 @@ function TeleprompterReplay({ resultId }) {
                 )) throw new Error('Missing replay dialogue');
                 if (active) setLayout(layoutDialogue(lines));
             } catch (error) {
-                if (active) setLoadError('Could not load the teleprompter replay.');
+                if (active) setLoadError('Could not load the teleprompter replay');
             }
         }
         loadReplay();

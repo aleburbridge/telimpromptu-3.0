@@ -27,7 +27,7 @@ export default function JoinRoomPage() {
     const roomStatus = !roomId ? 'Room not found'
         : room === undefined ? 'Looking up room…'
         : room === null ? 'Unable to find this room'
-        : room.isJoinable === false ? 'This game has started and the room is closed.'
+        : room.isJoinable === false ? 'This game has started and the room is closed'
         : '';
 
     useEffect(() => {
@@ -73,7 +73,7 @@ export default function JoinRoomPage() {
                 { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } },
             );
             if (!data.success || !data.roomId || !data.playerId) {
-                setError(data.message || 'Could not join the room. Try again.');
+                setError(data.message || 'Could not join the room. Try again');
                 return;
             }
 
@@ -83,7 +83,7 @@ export default function JoinRoomPage() {
                 state: { roomId: data.roomId, playerId: data.playerId, roomName: data.roomName },
             });
         } catch (error) {
-            setError(error.response?.data?.message || 'Could not join the room. Try again.');
+            setError(error.response?.data?.message || 'Could not join the room. Try again');
         } finally {
             submitting.current = false;
             setIsJoining(false);

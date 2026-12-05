@@ -22,7 +22,7 @@ export default function TopicVotePage() {
             const id = playerId && await getRoomIdFromPlayerId(playerId);
             if (!active) return;
             if (id) setRoomId(id);
-            else setError('Could not find your room.');
+            else setError('Could not find your room');
         }
         findRoom();
         return () => { active = false; };
@@ -32,11 +32,11 @@ export default function TopicVotePage() {
         if (!roomId) return;
         function handleError(error) {
             console.error('Could not listen to voting updates:', error);
-            setError('Could not stay connected to the room. Refresh to try again.');
+            setError('Could not stay connected to the room. Refresh to try again');
         }
         const stopRoom = onSnapshot(doc(roomsCollectionRef, roomId), snapshot => {
             if (snapshot.data()?.rolesAssigned) navigate('/headline', { replace: true });
-            else if (!snapshot.exists() && !snapshot.metadata.fromCache) setError('This room is no longer available.');
+            else if (!snapshot.exists() && !snapshot.metadata.fromCache) setError('This room is no longer available');
         }, handleError);
         const stopPlayers = subscribeToRoomPlayers(roomId, setPlayers, handleError);
         return () => {
@@ -52,7 +52,7 @@ export default function TopicVotePage() {
             await updateDoc(doc(playerCollectionRef, playerId), { topicVote: vote });
         } catch (error) {
             console.error('Could not save vote:', error);
-            setError('Could not save your vote. Try again.');
+            setError('Could not save your vote. Try again');
         } finally {
             setSubmitting(false);
         }
@@ -67,7 +67,7 @@ export default function TopicVotePage() {
                 ) : player?.topicVote ? (
                     <p className="text-muted" role="status">Waiting for other players…</p>
                 ) : (
-                    <p className="text-muted">Each vote increases a topic’s chances.</p>
+                    <p className="text-muted">Each vote increases a topic’s chances</p>
                 )}
             </header>
             <div className="grid grid-cols-2 gap-3">

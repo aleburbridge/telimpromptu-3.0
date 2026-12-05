@@ -28,7 +28,7 @@ export default function PromptAnswering() {
         if (active) setRoomId(id);
       } catch (error) {
         console.error("Could not open the round:", error);
-        if (active) setLoadError("Could not load the round. Refresh to try again.");
+        if (active) setLoadError("Could not load the round. Refresh to try again");
       }
     }
     loadRound();
@@ -40,7 +40,7 @@ export default function PromptAnswering() {
 
     function handleError(error) {
       console.error("Could not listen to the round:", error);
-      setLoadError("Could not stay connected to the round. Refresh to try again.");
+      setLoadError("Could not stay connected to the round. Refresh to try again");
     }
 
     const stopRoom = onSnapshot(
@@ -49,7 +49,7 @@ export default function PromptAnswering() {
       snapshot => {
         if (snapshot.metadata.hasPendingWrites) return;
         if (snapshot.exists()) setRoom(snapshot.data());
-        else if (!snapshot.metadata.fromCache) setLoadError("This room is no longer available.");
+        else if (!snapshot.metadata.fromCache) setLoadError("This room is no longer available");
       },
       handleError,
     );
@@ -68,7 +68,7 @@ export default function PromptAnswering() {
       if (active) setCatalog(new Map(segments.map(segment => [segment.id, segment])));
     }).catch(error => {
       console.error("Could not load the legacy script:", error);
-      if (active) setLoadError("Could not load the round. Refresh to try again.");
+      if (active) setLoadError("Could not load the round. Refresh to try again");
     });
     return () => { active = false; };
   }, [needsLegacyCatalog, catalog]);
@@ -92,14 +92,14 @@ export default function PromptAnswering() {
 
   let status = loadError;
   if (!status && needsLegacyCatalog && catalog && !selectedSegments) {
-    status = "Could not find part of the script. Refresh to try again.";
+    status = "Could not find part of the script. Refresh to try again";
   }
   if (!status && (!selectedSegments || !player || !owners.size)) {
     status = "Getting your prompts ready…";
   }
   if (!status && availablePrompts.length === 0) {
     status = pendingPrompts.length
-      ? "More prompts will appear after other answers come in."
+      ? "More prompts will appear after other answers come in"
       : "Your answers are in. Waiting for the rest of the room…";
   }
 
@@ -136,7 +136,7 @@ function PromptCard({ prompt, roomId, players }) {
       await savePromptAnswer(doc(roomsCollectionRef, roomId), prompt.id, answer);
     } catch (error) {
       console.error("Could not submit answer:", error);
-      setError("Could not save your answer. Try again.");
+      setError("Could not save your answer. Try again");
       setSaving(false);
     }
   }

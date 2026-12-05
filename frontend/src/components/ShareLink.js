@@ -8,9 +8,9 @@ export default function ShareLink({ path, label, inline = false }) {
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(url);
-      setMessage("Link copied.");
+      setMessage("Link copied");
     } catch {
-      setMessage(inline ? "Use your browser’s link menu to copy the link." : "Select the link to copy it manually.");
+      setMessage(inline ? "Use your browser’s link menu to copy the link" : "Select the link to copy it manually");
     }
   }
 

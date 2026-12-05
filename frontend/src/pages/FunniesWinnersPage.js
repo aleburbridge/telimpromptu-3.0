@@ -79,7 +79,7 @@ function FunniesResults({ resultId }) {
 
     async function loadResults() {
       if (!IS_FIREBASE_CONFIGURED) {
-        setError("This environment is not connected to Firebase, so winners cannot be displayed.");
+        setError("This environment is not connected to Firebase, so winners cannot be displayed");
         return;
       }
 
@@ -94,7 +94,7 @@ function FunniesResults({ resultId }) {
         }
 
         if (!/^(?:[A-Za-z0-9]{6}|[A-Za-z0-9]{20})$/.test(resultId)) {
-          setError("We couldn't find results for this link.");
+          setError("We couldn't find results for this link");
           return;
         }
 
@@ -102,7 +102,7 @@ function FunniesResults({ resultId }) {
         if (!active) return;
         const savedPanels = snapshot.data()?.panels;
         if (!Array.isArray(savedPanels) || !savedPanels.length || !savedPanels.every(isResultsPanel)) {
-          setError("We couldn't find results for this link.");
+          setError("We couldn't find results for this link");
           return;
         }
         const labeledPanels = await Promise.all(savedPanels.map(async (panel) => {
@@ -119,7 +119,7 @@ function FunniesResults({ resultId }) {
       } catch (loadError) {
         if (!active) return;
         console.error("Failed to load Funnies results", loadError);
-        setError("We couldn't load the winners. Please try again.");
+        setError("We couldn't load the winners. Please try again");
       }
     }
 
@@ -183,7 +183,7 @@ function FunniesResults({ resultId }) {
                     )}
                   </div>
                 ) : (
-                  <p className="text-muted">No captions were submitted for this panel.</p>
+                  <p className="text-muted">No captions were submitted for this panel</p>
                 )}
               </article>
             );

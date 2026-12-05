@@ -57,7 +57,7 @@ export default function FunniesCaptionPage() {
 
     const initialize = async () => {
       if (!IS_FIREBASE_CONFIGURED) {
-        setError("This environment is not configured to connect to Firebase.");
+        setError("This environment is not configured to connect to Firebase");
         return;
       }
 
@@ -145,7 +145,7 @@ export default function FunniesCaptionPage() {
       } catch (initializeError) {
         if (!active) return;
         console.error("Failed to initialize funnies session", initializeError);
-        setError(`We could not start this ${COMICS_TITLE} game. Please try again.`);
+        setError(`We could not start this ${COMICS_TITLE} game. Please try again`);
       }
     };
 
@@ -158,12 +158,12 @@ export default function FunniesCaptionPage() {
 
     const handleProgressError = (snapshotError) => {
       console.error("Failed to track funnies caption progress", snapshotError);
-      setError("We could not load player progress. Please check your connection.");
+      setError("We could not load player progress. Please check your connection");
     };
 
     const stopRoom = onSnapshot(doc(db, "rooms", roomId), (snapshot) => {
       if (!snapshot.exists()) {
-        setError("This room is no longer available.");
+        setError("This room is no longer available");
         return;
       }
 
@@ -270,8 +270,8 @@ export default function FunniesCaptionPage() {
     } catch (submitError) {
       console.error("Failed to update caption submission", submitError);
       setError(isSubmitting
-        ? "We could not submit your captions. Please try again."
-        : "We could not change your readiness. Select Unready to try again.");
+        ? "We could not submit your captions. Please try again"
+        : "We could not change your readiness. Select Unready to try again");
     } finally {
       setSubmissionAction(null);
     }
@@ -348,7 +348,7 @@ export default function FunniesCaptionPage() {
       </section>
 
       <aside className="panel space-y-2">
-        <p>{playerIds.length - pendingPlayerIds.size} of {playerIds.length || "?"} players finished.</p>
+        <p>{playerIds.length - pendingPlayerIds.size} of {playerIds.length || "?"} players finished</p>
         {isPlayerComplete && (
           <p className="font-semibold text-accent" role="status">
             Your captions are in. Waiting for the other players…

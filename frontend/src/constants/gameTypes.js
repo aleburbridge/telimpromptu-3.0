@@ -11,12 +11,12 @@ export const GAME_OPTIONS = [
   {
     id: GAME_TYPES.BROADCAST,
     title: "Teleprompter",
-    summary: "Write a fill-in-the-blank news script and read it live.",
+    summary: "Write a fill-in-the-blank news script and read it live",
   },
   {
     id: GAME_TYPES.FUNNIES,
     title: COMICS_TITLE,
-    summary: "Caption comic strips and vote for your favorites.",
+    summary: "Caption comic strips and vote for your favorites",
   },
 ];
 

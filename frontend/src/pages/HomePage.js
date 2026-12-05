@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { BroadcastIcon, PlayIcon } from "@primer/octicons-react";
 import CreateRoomForm from "../components/CreateRoomForm";
 import AllRoomsList from "../components/AllRoomsList";
 import GameTypeSelector from "../components/GameTypeSelector";
@@ -178,28 +179,28 @@ export default function HomePage() {
           onGameTypeChange={setSelectedGameType}
         />
       ) : (
-        <div className="room-stack">
+        <>
+          <h1 className="sr-only">Improv news games with friends</h1>
           <GameTypeSelector
             selectedGame={selectedGameType}
             onSelect={setSelectedGameType}
+            previews={{
+              [GAME_TYPES.BROADCAST]: <BroadcastPreview />,
+              [GAME_TYPES.FUNNIES]: <ComicPreview />,
+            }}
           />
           <Link to="/?create" className="btn btn-yellow w-full justify-self-start sm:w-auto">
             Create Room <span aria-hidden="true">→</span>
           </Link>
-        </div>
+        </>
       )}
       {isTestMode && (
-        <button
-          type="button"
-          className="btn btn-secondary justify-self-start"
-          onClick={createTestRoomWith4Players}
-          disabled={isCreatingTestRoom}
-        >
+        <button type="button" className="btn btn-secondary justify-self-start" onClick={createTestRoomWith4Players} disabled={isCreatingTestRoom}>
           {isCreatingTestRoom ? "Creating test room…" : testButtonLabel}
         </button>
       )}
       <AllRoomsList selectedGameType={selectedGameType} />
-      {pastSessions.length > 0 && (
+      {!showCreateRoomForm && pastSessions.length > 0 && (
         <section className="rooms-section room-stack" aria-labelledby="past-sessions">
           <h2 id="past-sessions" className="section-title">Past sessions</h2>
           <ul className="room-stack">
@@ -221,4 +222,90 @@ export default function HomePage() {
       )}
     </div>
   );
+}
+
+function ComicPreview() {
+  return (
+    <div className="game-preview preview-comic" aria-hidden="true">
+      <img src="/comicstrips/cats-playing-poker.jpg" alt="" />
+      <div className="preview-comic-caption">
+        <span className="preview-pencil">✏️</span>
+        <span className="preview-track" />
+      </div>
+    </div>
+  );
+}
+
+function BroadcastPreview() {
+  return (
+    <div className="game-preview preview-broadcast" aria-hidden="true">
+      <div className="preview-broadcast-header">
+        <BroadcastIcon size={18} />
+        <span className="preview-live">On air</span>
+      </div>
+      <div className="preview-script">
+        <span>Tonight’s forecast:</span>
+        <span>a chance of<ForecastAnswer /></span>
+      </div>
+      <div className="preview-playback">
+        <PlayIcon size={16} />
+        <span className="preview-track" />
+      </div>
+    </div>
+  );
+}
+
+const FORECAST_ANSWERS = ["meatballs", "silly rain", "chicanery", "tomfoolery", "shenanigans"];
+
+function ForecastAnswer() {
+  const [answer, setAnswer] = useState("");
+
+  useEffect(() => {
+    const motionPreference = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!motionPreference) return;
+
+    let wordIndex = 0;
+    let characterCount = 0;
+    let erasing = false;
+    let timer;
+
+    function tick() {
+      const word = FORECAST_ANSWERS[wordIndex];
+      characterCount += erasing ? -1 : 1;
+      setAnswer(word.slice(0, characterCount));
+
+      if (characterCount === word.length) {
+        erasing = true;
+        timer = window.setTimeout(tick, 3400);
+      } else if (characterCount === 0) {
+        erasing = false;
+        wordIndex = (wordIndex + 1) % FORECAST_ANSWERS.length;
+        timer = window.setTimeout(tick, 840);
+      } else {
+        const delay = erasing ? 45 : 180 + Math.floor(Math.random() * 61);
+        timer = window.setTimeout(tick, delay);
+      }
+    }
+
+    function applyMotionPreference() {
+      window.clearTimeout(timer);
+      if (motionPreference.matches) {
+        setAnswer("");
+      } else {
+        wordIndex = 0;
+        characterCount = 0;
+        erasing = false;
+        timer = window.setTimeout(tick, 1300);
+      }
+    }
+
+    applyMotionPreference();
+    motionPreference.addEventListener("change", applyMotionPreference);
+    return () => {
+      window.clearTimeout(timer);
+      motionPreference.removeEventListener("change", applyMotionPreference);
+    };
+  }, []);
+
+  return answer ? <>{" "}<strong>{answer}</strong></> : null;
 }

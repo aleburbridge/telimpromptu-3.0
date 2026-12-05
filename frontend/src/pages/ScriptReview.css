@@ -1,5 +1,8 @@
-.script-review {
+:is(.script-review, main:has(> .script-review) + .site-footer) {
   --page-width: 76rem;
+}
+
+.script-review {
   --review-answer: #ffda71;
 }
 

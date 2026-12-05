@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { DiceIcon } from "@primer/octicons-react";
 import { useNavigate } from "react-router-dom";
 import axios from "../config/axios";
 import { generateSlug } from "random-word-slugs";
@@ -85,7 +86,7 @@ export default function CreateRoomForm({
         },
       });
     } catch (e) {
-      setError(e.response?.data?.message || "Could not create room. Please try again.");
+      setError(e.response?.data?.message || "Could not create room. Please try again");
       console.error("Error creating room: ", e);
       setIsLoading(false);
     }
@@ -123,7 +124,7 @@ export default function CreateRoomForm({
               aria-label="Randomize room name"
               title="Randomize room name"
             >
-              <span aria-hidden="true">🎲</span>
+              <DiceIcon size={20} />
             </button>
           </div>
         </div>

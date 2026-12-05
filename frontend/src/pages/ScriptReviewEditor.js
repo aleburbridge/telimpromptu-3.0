@@ -118,7 +118,7 @@ export function InlineScriptEdit({ label, target, value, onSave, saving, multili
         )}
         <EditText label={label} value={draft.value} multiline={multiline} autoFocus
           onChange={value => setDraft(current => ({ ...current, value }))} />
-        {multiline && <p className="text-sm text-muted">Placeholders such as {"{!prompt-id}"} insert answers into the script.</p>}
+        {multiline && <p className="text-sm text-muted">Placeholders such as {"{!prompt-id}"} insert answers into the script</p>}
       </EditForm>
     );
   }

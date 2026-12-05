@@ -37,7 +37,7 @@ export default function FunniesDrawingPage() {
 
   useEffect(() => {
     if (!IS_FIREBASE_CONFIGURED) {
-      setLoadError("This environment is not configured to connect to Firebase.");
+      setLoadError("This environment is not configured to connect to Firebase");
       return;
     }
     let active = true;
@@ -66,7 +66,7 @@ export default function FunniesDrawingPage() {
       }
     }, (error) => {
       console.error("Could not load the drawing round", error);
-      setLoadError("Could not load the drawing round. Check your connection and refresh.");
+      setLoadError("Could not load the drawing round. Check your connection and refresh");
     });
   }, [navigate, playerId, roomId]);
 
@@ -81,7 +81,7 @@ export default function FunniesDrawingPage() {
     }).catch((error) => {
       if (!active) return;
       console.error("Could not restore drawing draft", error);
-      setLoadError("Could not load your drawing. Check your connection and refresh.");
+      setLoadError("Could not load your drawing. Check your connection and refresh");
     });
     return () => { active = false; };
   }, [deadline, finished, playerId, roomId, roundClosed]);
@@ -125,7 +125,7 @@ export default function FunniesDrawingPage() {
   return (
     <div className="page-frame space-y-4">
       {roundClosed ? (
-        <p role="status">No drawings were saved this round.</p>
+        <p role="status">No drawings were saved this round</p>
       ) : loadError ? (
         <p role="alert" className="text-danger">{loadError}</p>
       ) : !deadline ? (
@@ -133,7 +133,7 @@ export default function FunniesDrawingPage() {
       ) : finished || outOfTime ? (
         <>
           <p role="status">{outOfTime ? "Time’s up. Getting the comics ready…" : "Drawing submitted. Waiting for the other players…"}</p>
-          <p className="text-sm text-muted">{finishedCount} of {room.players.length} players finished.</p>
+          <p className="text-sm text-muted">{finishedCount} of {room.players.length} players finished</p>
         </>
       ) : (
         <>
@@ -143,7 +143,7 @@ export default function FunniesDrawingPage() {
               {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
             </div>
           </div>
-          <p className="text-muted">Draw a scene for everyone to caption.</p>
+          <p className="text-muted">Draw a scene for everyone to caption</p>
         </>
       )}
       {!roundClosed && !loadError && initialImage !== undefined && (

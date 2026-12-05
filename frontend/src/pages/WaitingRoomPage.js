@@ -29,7 +29,7 @@ export default function WaitingRoomPage() {
       const id = playerId && await getRoomIdFromPlayerId(playerId);
       if (!active) return;
       if (id) setRoomId(id);
-      else setError("Could not find your room.");
+      else setError("Could not find your room");
     }
     findRoom();
     return () => { active = false; };
@@ -39,7 +39,7 @@ export default function WaitingRoomPage() {
     if (!roomId) return;
     function handleError(error) {
       console.error("Could not listen to the waiting room:", error);
-      setError("Could not stay connected to the room. Refresh to try again.");
+      setError("Could not stay connected to the room. Refresh to try again");
     }
     const stopRoom = onSnapshot(
       doc(roomsCollectionRef, roomId),
@@ -47,7 +47,7 @@ export default function WaitingRoomPage() {
       snapshot => {
         if (snapshot.metadata.hasPendingWrites) return;
         if (snapshot.exists()) setRoom(snapshot.data());
-        else if (!snapshot.metadata.fromCache) setError("This room is no longer available.");
+        else if (!snapshot.metadata.fromCache) setError("This room is no longer available");
       },
       handleError,
     );
@@ -77,7 +77,7 @@ export default function WaitingRoomPage() {
       await updateDoc(doc(playerCollectionRef, playerId), { isReady });
     } catch (error) {
       console.error("Could not update readiness:", error);
-      setError("Could not update your readiness. Try again.");
+      setError("Could not update your readiness. Try again");
     } finally {
       setSavingReady(false);
     }
@@ -88,11 +88,11 @@ export default function WaitingRoomPage() {
     setError("");
     try {
       if (!await startRoom(roomId, playerId, players)) {
-        setError("Wait until everyone is ready, then try again.");
+        setError("Wait until everyone is ready, then try again");
       }
     } catch (error) {
       console.error("Could not start the game:", error);
-      setError("Could not start the game. Try again.");
+      setError("Could not start the game. Try again");
     } finally {
       setStarting(false);
     }
@@ -105,7 +105,7 @@ export default function WaitingRoomPage() {
       await setComicSource(roomId, playerId, event.target.value);
     } catch (error) {
       console.error("Could not set the comic source:", error);
-      setError("Could not change the comic source. Try again.");
+      setError("Could not change the comic source. Try again");
     } finally {
       setSavingSource(false);
     }
