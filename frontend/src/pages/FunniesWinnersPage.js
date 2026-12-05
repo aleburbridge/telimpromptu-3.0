@@ -10,7 +10,7 @@ import {
   FUNNIES_RESULTS_COLLECTION,
   funniesWinnersPath,
   hasFinishedFunnies,
-  rememberCaptionComicsSession,
+  rememberFunniesSession,
 } from "../utils/funnies-results";
 import {
   getListOfPlayersFromRoomId,
@@ -40,7 +40,7 @@ async function getOrArchiveRoomResults(roomId, playerId) {
     }
     return { path: funniesWinnersPath(resultsId), resultsId, roomName: room.roomName };
   });
-  rememberCaptionComicsSession(result.resultsId, result.roomName, playersMap[playerId]);
+  rememberFunniesSession(result.resultsId, result.roomName, playersMap[playerId]);
   return result.path;
 }
 

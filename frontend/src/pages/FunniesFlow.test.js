@@ -172,7 +172,7 @@ test("keeps drafts while revisiting comics and submits every caption together", 
     },
   }).alex);
   await publishRoom();
-  expect(await view.findByRole("heading", { name: "Caption Comics Showcase" })).toBeTruthy();
+  expect(await view.findByRole("heading", { name: "Comics Showcase" })).toBeTruthy();
 });
 
 test("shows who is still writing after a player submits their captions", async () => {
@@ -322,7 +322,7 @@ test("shares reveals and advancement across players, and ignores a stale second 
   expect(room.funnies.resultsId).toMatch(/^[A-Za-z0-9]{6}$/);
   expect(sharePath).toBe(`/funnies-winners/${room.funnies.resultsId}`);
   expect((await bea.findByRole("link", { name: /funnies-winners/ })).href).toBe(shareLink);
-  expect(readPastSessions()).toEqual([{ gameType: "funnies", path: sharePath, title: "Caption Comics", playerName: "Alex" }]);
+  expect(readPastSessions()).toEqual([{ gameType: "funnies", path: sharePath, title: "Comics", playerName: "Alex" }]);
 
   room = null;
   localStorage.clear();
@@ -351,7 +351,7 @@ test("archives a finished room from the old winners route and skips an occupied 
   expect(results.get("000001")).toBe(existingResult);
   expect(player.getByText("“Bea 1”")).toBeTruthy();
   expect(readPastSessions()[0]).toEqual({
-    gameType: "funnies", path: new URL(shareLink).pathname, title: "Caption Comics", playerName: "Bea",
+    gameType: "funnies", path: new URL(shareLink).pathname, title: "Comics", playerName: "Bea",
   });
 });
 

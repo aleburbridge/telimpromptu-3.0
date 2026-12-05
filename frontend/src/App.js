@@ -16,6 +16,7 @@ import { UnderDevelopment } from "./pages/UnderDevelopment";
 import FunniesCaptionPage from "./pages/FunniesCaptionPage";
 import FunniesShowcasePage from "./pages/FunniesShowcasePage";
 import FunniesWinnersPage from "./pages/FunniesWinnersPage";
+import { COMICS_TITLE } from "./constants/gameTypes";
 
 function App() {
   const location = useLocation();
@@ -30,7 +31,7 @@ function App() {
       {!isTeleprompterPage && (
         <header className="site-header">
           <Link to="/" className="wordmark">
-            {isFunniesPage ? "Telimpromptu Caption Comics" : "Telimpromptu"}
+            {isFunniesPage ? `Telimpromptu ${COMICS_TITLE}` : "Telimpromptu"}
           </Link>
         </header>
       )}

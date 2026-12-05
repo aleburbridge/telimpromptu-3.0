@@ -6,9 +6,9 @@ import {
   getListOfPlayersFromRoomId,
   getRoomIdFromPlayerId,
 } from "../utils/player-utils";
-import { GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
+import { COMICS_TITLE, GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
 import ComicCredits from "../components/ComicCredits";
-import { archiveFunniesResults, funniesWinnersPath, rememberCaptionComicsSession } from "../utils/funnies-results";
+import { archiveFunniesResults, funniesWinnersPath, rememberFunniesSession } from "../utils/funnies-results";
 import {
   buildVoteKey,
   decodeResponsesMap,
@@ -126,7 +126,7 @@ export default function FunniesShowcasePage() {
 
       const nextRound = getRound(data);
       if (nextRound.hasFinished) {
-        rememberCaptionComicsSession(data.funnies.resultsId, data.roomName, playersMap[playerId]);
+        rememberFunniesSession(data.funnies.resultsId, data.roomName, playersMap[playerId]);
         navigate(funniesWinnersPath(data.funnies.resultsId), { replace: true });
         return;
       }
@@ -215,7 +215,7 @@ export default function FunniesShowcasePage() {
   if (loadError) {
     return (
       <div className="page-frame space-y-4">
-        <h1 className="page-title">Caption Comics Showcase</h1>
+        <h1 className="page-title">{COMICS_TITLE} Showcase</h1>
         <p className="text-danger" role="alert">{loadError}</p>
         <button type="button" className="btn btn-secondary" onClick={() => navigate("/")}>
           Back to Home
@@ -227,7 +227,7 @@ export default function FunniesShowcasePage() {
   if (!imageId) {
     return (
       <div className="page-frame space-y-4">
-        <h1 className="page-title">Caption Comics Showcase</h1>
+        <h1 className="page-title">{COMICS_TITLE} Showcase</h1>
         <p className="text-muted" role="status">Preparing your captions…</p>
       </div>
     );
@@ -240,7 +240,7 @@ export default function FunniesShowcasePage() {
           <p className="section-label" aria-live="polite">
             Image {imageIndex + 1} of {imageCount}
           </p>
-          <h1 className="page-title">Caption Comics Showcase</h1>
+          <h1 className="page-title">{COMICS_TITLE} Showcase</h1>
         </header>
 
         <div className="funnies-image-frame">

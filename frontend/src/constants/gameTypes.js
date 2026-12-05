@@ -4,6 +4,7 @@ export const GAME_TYPES = {
 };
 
 export const DEFAULT_GAME_TYPE = GAME_TYPES.BROADCAST;
+export const COMICS_TITLE = "Comics";
 
 export const GAME_OPTIONS = [
   {
@@ -13,7 +14,7 @@ export const GAME_OPTIONS = [
   },
   {
     id: GAME_TYPES.FUNNIES,
-    title: "Caption Comics",
+    title: COMICS_TITLE,
     summary: "Caption comic strips and vote for your favorites.",
   },
 ];

@@ -10,7 +10,7 @@ import {
 } from "firebase/firestore";
 import PlayersAndRoles from "../components/PlayersAndRoles";
 import { db, IS_FIREBASE_CONFIGURED } from "../config/firebase";
-import { GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
+import { COMICS_TITLE, GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
 import {
   calculateCompletionState,
   decodeResponsesMap,
@@ -133,7 +133,7 @@ export default function FunniesCaptionPage() {
       } catch (initializeError) {
         if (!active) return;
         console.error("Failed to initialize funnies session", initializeError);
-        setError("We could not start this Caption Comics game. Please try again.");
+        setError(`We could not start this ${COMICS_TITLE} game. Please try again.`);
       }
     };
 
@@ -268,7 +268,7 @@ export default function FunniesCaptionPage() {
   if (!session) {
     return (
       <div className="page-frame space-y-4">
-        <h1 className="page-title">Caption Comics</h1>
+        <h1 className="page-title">{COMICS_TITLE}</h1>
         {error ? (
           <>
             <p className="text-danger" role="alert">{error}</p>
@@ -277,7 +277,7 @@ export default function FunniesCaptionPage() {
             </button>
           </>
         ) : (
-          <p className="text-muted" role="status">Setting up your Caption Comics game…</p>
+          <p className="text-muted" role="status">Setting up your {COMICS_TITLE} game…</p>
         )}
       </div>
     );
