@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { PlayIcon } from "@primer/octicons-react";
 import CreateRoomForm from "../components/CreateRoomForm";
 import AllRoomsList from "../components/AllRoomsList";
@@ -24,9 +24,8 @@ import {
 import { FUNNIES_IMAGE_PATHS } from "../constants/funniesImages";
 import { readPastSessions } from "../utils/past-sessions";
 
-export default function HomePage({ rooms, preview }) {
-  const [searchParams] = useSearchParams();
-  const showCreateRoomForm = preview ? preview.create : searchParams.has("create");
+export default function HomePage({ rooms, create, preview }) {
+  const showCreateRoomForm = preview?.create ?? create;
   const [isCreatingTestRoom, setIsCreatingTestRoom] = useState(false);
   const [selectedGameType, setSelectedGameType] = useState(() => {
     if (preview) return DEFAULT_GAME_TYPE;
@@ -201,7 +200,9 @@ export default function HomePage({ rooms, preview }) {
           {isCreatingTestRoom ? "Creating test room…" : testButtonLabel}
         </button>
       )}
-      <AllRoomsList rooms={preview?.rooms ?? rooms} selectedGameType={selectedGameType} onPreviewJoin={preview?.openJoin} />
+      {!showCreateRoomForm && (
+        <AllRoomsList rooms={preview?.rooms ?? rooms} selectedGameType={selectedGameType} onPreviewJoin={preview?.openJoin} />
+      )}
       {!showCreateRoomForm && pastSessions.length > 0 && (
         <section className="rooms-section room-stack" aria-labelledby="past-sessions">
           <h2 id="past-sessions" className="section-title">Past sessions</h2>

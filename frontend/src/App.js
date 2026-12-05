@@ -5,7 +5,7 @@ import JoinRoomPage from "./pages/JoinRoomPage";
 import WaitingRoomPage from "./pages/WaitingRoomPage";
 import HeadlinePage from "./pages/HeadlinePage";
 import TopicVotePage from "./pages/TopicVotePage";
-import { Route, Routes, useLocation, useMatch } from "react-router-dom";
+import { Route, Routes, useLocation, useMatch, useSearchParams } from "react-router-dom";
 import Footer from "./components/Footer";
 import PromptAnswering from "./pages/PromptAnswering";
 import Teleprompter from "./pages/Teleprompter";
@@ -58,8 +58,10 @@ function App() {
 }
 
 function HomeRoute() {
+  const [searchParams] = useSearchParams();
+  const create = searchParams.has("create");
   const { rooms, failed, retry } = useActiveRooms();
-  if (failed) {
+  if (!create && failed) {
     return (
       <main className="page-frame room-stack">
         <p role="alert">Could not load active rooms.</p>
@@ -71,12 +73,12 @@ function HomeRoute() {
       </main>
     );
   }
-  if (!rooms) {
+  if (!create && !rooms) {
     return <main className="page-frame"><p className="sr-only" role="status">Loading active rooms…</p></main>;
   }
   return (
     <SiteLayout>
-      <HomePage rooms={rooms} />
+      <HomePage rooms={rooms} create={create} />
     </SiteLayout>
   );
 }

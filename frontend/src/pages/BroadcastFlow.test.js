@@ -117,6 +117,7 @@ test('shows game descriptions in setup and returns to the game picker through th
     expect(screen.queryByRole('region', { name: 'Past sessions' })).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: 'Create Room' }));
     const setup = await screen.findByRole('form', { name: 'Room setup' });
+    expect(screen.queryByRole('region', { name: 'Active rooms' })).toBeNull();
     expect(within(setup).queryByRole('heading', { name: 'Room setup' })).toBeNull();
     expect(within(setup).getByRole('button', { name: 'Create Room' })).toBeTruthy();
     expect(within(setup).getByRole('button', { name: /Broadcast Write a fill-in-the-blank news script/ })).toBeTruthy();
@@ -127,7 +128,27 @@ test('shows game descriptions in setup and returns to the game picker through th
     expect(within(picker).getByRole('button', { name: /^Funnies/, pressed: true })).toBeTruthy();
     expect(screen.queryByText('Choose a game')).toBeNull();
     expect(screen.queryByRole('form', { name: 'Room setup' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Active rooms' })).toBeTruthy();
     expect(onSnapshot).toHaveBeenCalledTimes(1);
+});
+
+test('opens room setup while active rooms are loading or unavailable', () => {
+    let failRoomList;
+    onSnapshot.mockImplementationOnce((ref, options, listen, onError) => {
+        failRoomList = onError;
+        return jest.fn();
+    });
+    render(
+        <MemoryRouter initialEntries={['/?create']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <App />
+        </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('form', { name: 'Room setup' })).toBeTruthy();
+    expect(screen.queryByText('Loading active rooms…')).toBeNull();
+    act(() => failRoomList());
+    expect(screen.getByRole('form', { name: 'Room setup' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
 });
 
 test('reveals the home page with all active rooms after the first server snapshot', () => {

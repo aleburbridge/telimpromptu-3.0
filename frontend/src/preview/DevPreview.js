@@ -45,7 +45,7 @@ const screens = [
   {
     id: "create-room", label: "Create room", Page: HomePage,
     data: ({ open }) => ({
-      rooms, create: true, openJoin: game => open(game === GAME_TYPES.FUNNIES ? "join-comics" : "join-room"),
+      create: true,
       openWaitingRoom: game => open(game === GAME_TYPES.FUNNIES ? "comics-waiting-room" : "broadcast-waiting-room"),
     }),
   },
