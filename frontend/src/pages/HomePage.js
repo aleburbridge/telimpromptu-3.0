@@ -191,7 +191,7 @@ export default function HomePage({ preview }) {
               [GAME_TYPES.FUNNIES]: <ComicPreview />,
             }}
           />
-          <Link to={preview?.createPath ?? "/?create"} className="btn btn-yellow w-full justify-self-start sm:w-auto">
+          <Link to={preview?.createPath ?? "/?create"} className="btn btn-yellow home-create-room w-full sm:w-auto">
             Create Room <span aria-hidden="true">→</span>
           </Link>
         </>
@@ -210,7 +210,7 @@ export default function HomePage({ preview }) {
               <li key={path}>
                 <Link to={path} className="room-row">
                   <span className="min-w-0 break-words">
-                    <span className="block font-semibold">{title}</span>
+                    <span className="room-row-title block font-semibold">{title}</span>
                     <span className="block text-sm text-muted">
                       {[getGameOptionById(normalizeGameType(gameType)).title, playerName, role].filter(Boolean).join(" · ")}
                     </span>

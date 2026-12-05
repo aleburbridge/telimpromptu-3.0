@@ -109,12 +109,12 @@ test('shows game descriptions in setup and returns to the game picker through th
     const setup = await screen.findByRole('form', { name: 'Room setup' });
     expect(within(setup).queryByRole('heading', { name: 'Room setup' })).toBeNull();
     expect(within(setup).getByRole('button', { name: 'Create Room' })).toBeTruthy();
-    expect(within(setup).getByRole('button', { name: /Teleprompter Write a fill-in-the-blank news script/ })).toBeTruthy();
-    fireEvent.click(within(setup).getByRole('button', { name: /Comics Caption comic strips/ }));
+    expect(within(setup).getByRole('button', { name: /Broadcast Write a fill-in-the-blank news script/ })).toBeTruthy();
+    fireEvent.click(within(setup).getByRole('button', { name: /Funnies Caption comic strips/ }));
 
     fireEvent.click(screen.getByRole('link', { name: 'Telimpromptu' }));
     const picker = await screen.findByRole('group', { name: 'Game' });
-    expect(within(picker).getByRole('button', { name: /^Comics/, pressed: true })).toBeTruthy();
+    expect(within(picker).getByRole('button', { name: /^Funnies/, pressed: true })).toBeTruthy();
     expect(screen.queryByText('Choose a game')).toBeNull();
     expect(screen.queryByRole('form', { name: 'Room setup' })).toBeNull();
 });
@@ -140,7 +140,7 @@ test('offers room search once six rooms are active and resets it when the list s
     act(() => publishRoom({ docs }));
     const search = list.getByRole('searchbox', { name: 'Search rooms' });
     fireEvent.change(search, { target: { value: ' CaT ' } });
-    expect(list.getByRole('button', { name: 'Cats Teleprompter' })).toBeTruthy();
+    expect(list.getByRole('button', { name: 'Cats Broadcast' })).toBeTruthy();
     expect(list.getAllByRole('button')).toHaveLength(1);
     fireEvent.change(search, { target: { value: 'raccoons' } });
     expect(list.getByRole('status').textContent).toBe('No matching rooms');
@@ -173,7 +173,7 @@ test('joins from Active rooms in one request and opens the lobby without a looku
         </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pet Teleprompter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pet Broadcast' }));
     expect(screen.getByRole('heading', { name: 'Join Pet' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Alex' } });
     fireEvent.change(screen.getByLabelText('Room password'), { target: { value: 'incorrect' } });
@@ -315,7 +315,7 @@ test('shares a saved Teleprompter, returns home when done, and opens the replay 
             );
         });
         const list = screen.getByRole('region', { name: 'Active rooms' });
-        expect(within(list).getByRole('button', { name: 'Pet Teleprompter' })).toBeTruthy();
+        expect(within(list).getByRole('button', { name: 'Pet Broadcast' })).toBeTruthy();
         const sharePath = new URL(screen.getByRole('textbox', { name: 'Share teleprompter' }).value).pathname;
         expect(sharePath).toBe('/teleprompter/replay/' + resultId);
         expect(saveResult).toHaveBeenCalledTimes(1);
@@ -341,7 +341,7 @@ test('shares a saved Teleprompter, returns home when done, and opens the replay 
 
         fireEvent.click(screen.getByRole('link', { name: 'Back to Home' }));
         const history = screen.getByRole('region', { name: 'Past sessions' });
-        expect(within(history).getByRole('link', { name: /Pet Teleprompter · Alex · host/ }).getAttribute('href')).toBe(sharePath);
+        expect(within(history).getByRole('link', { name: /Pet Broadcast · Alex · host/ }).getAttribute('href')).toBe(sharePath);
 
         view.unmount();
         localStorage.clear();

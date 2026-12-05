@@ -12,7 +12,7 @@ import PlayersAndRoles from "../components/PlayersAndRoles";
 import ComicCredits from "../components/ComicCredits";
 import ComicImage from "../components/ComicImage";
 import { db, IS_FIREBASE_CONFIGURED } from "../config/firebase";
-import { COMICS_TITLE, DRAWN_COMICS, GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
+import { DRAWN_COMICS, FUNNIES_TITLE, GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
 import {
   calculateCompletionState,
   decodeResponsesMap,
@@ -149,7 +149,7 @@ export default function FunniesCaptionPage({ preview }) {
       } catch (initializeError) {
         if (!active) return;
         console.error("Failed to initialize funnies session", initializeError);
-        setError(`We could not start this ${COMICS_TITLE} game. Please try again`);
+        setError(`We could not start this ${FUNNIES_TITLE} game. Please try again`);
       }
     };
 

@@ -1,6 +1,6 @@
 import { collection, doc, serverTimestamp } from "firebase/firestore";
 import { db } from "../config/firebase";
-import { COMICS_TITLE, GAME_TYPES } from "../constants/gameTypes";
+import { FUNNIES_TITLE, GAME_TYPES } from "../constants/gameTypes";
 import { drawingPlayerId } from "./funnies-drawings";
 import { decodeResponsesMap, getRoundImages, tallyVotesByCaption } from "./funnies-utils";
 import { rememberSession } from "./past-sessions";
@@ -16,7 +16,7 @@ export function rememberFunniesSession(resultId, roomName, playerName) {
   rememberSession({
     gameType: GAME_TYPES.FUNNIES,
     path: funniesWinnersPath(resultId),
-    title: roomName || COMICS_TITLE,
+    title: roomName || FUNNIES_TITLE,
     playerName,
   });
 }

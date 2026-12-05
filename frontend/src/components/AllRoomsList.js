@@ -112,7 +112,7 @@ export default function AllRoomsList({ selectedGameType, previewRooms, onPreview
                   onClick={isJoinable ? handleRoomClick(room) : undefined}
                 >
                   <span className="min-w-0 break-words">
-                    <span className="block font-semibold">
+                    <span className="room-row-title block font-semibold">
                       {room.roomName || "Unnamed Room"}
                     </span>
                     <span className="block text-sm text-muted">{gameLabel}</span>

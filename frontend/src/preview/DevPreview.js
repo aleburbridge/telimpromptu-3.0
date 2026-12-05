@@ -89,11 +89,11 @@ const screens = [
     }),
   },
   {
-    id: "join-comics", label: "Join comics room", Page: JoinRoomPage,
+    id: "join-comics", label: "Join Funnies room", Page: JoinRoomPage,
     data: ({ open }) => ({ room: comicsRoom, onJoin: () => open("comics-waiting-room") }),
   },
   {
-    id: "comics-waiting-room", label: "Comics waiting room", Page: WaitingRoomPage,
+    id: "comics-waiting-room", label: "Funnies waiting room", Page: WaitingRoomPage,
     data: ({ open }) => ({
       playerId, room: comicsRoom, players: waitingPlayers,
       onStart: source => open(source === DRAWN_COMICS ? "draw-comic" : "comic-captions"),
