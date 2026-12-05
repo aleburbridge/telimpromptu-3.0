@@ -1,9 +1,10 @@
-import { doc, runTransaction } from "firebase/firestore";
+import { collection, doc, getDocFromServer, runTransaction, setDoc } from "firebase/firestore";
 import { db } from "../config/firebase";
 import { DRAWN_COMICS, GAME_TYPES } from "../constants/gameTypes";
 
 export const DRAWING_DURATION_MS = 120_000;
 export const DRAWING_SAVE_WINDOW_MS = 5_000;
+const DRAWINGS_COLLECTION = "funniesDrawings";
 
 export function drawingDeadline(room) {
   const startedAt = room?.comicDrawing?.startedAt;
@@ -23,7 +24,7 @@ export function drawingPlayerId(imageId) {
 }
 
 export function drawingRef(imageId) {
-  return doc(db, "funniesDrawings", imageId);
+  return doc(db, DRAWINGS_COLLECTION, imageId);
 }
 
 export function playerDrawingRef(roomId, playerId) {
@@ -35,6 +36,19 @@ export function drawingImage(data) {
   return typeof image === "string" && /^data:image\/(?:jpeg|png);base64,/.test(image)
     ? image
     : null;
+}
+
+export async function loadDrawingImage(imageId) {
+  const snapshot = await getDocFromServer(drawingRef(imageId));
+  return drawingImage(snapshot.data());
+}
+
+export async function saveDrawingVersion(sourceImageId, image) {
+  const { id } = doc(collection(db, DRAWINGS_COLLECTION));
+  const artistId = drawingPlayerId(sourceImageId);
+  const imageId = `drawing_saved-${id}${artistId ? `_${artistId}` : ""}`;
+  await setDoc(drawingRef(imageId), { image });
+  return imageId;
 }
 
 export function saveDrawingProgress(roomId, playerId, { image, submit }) {

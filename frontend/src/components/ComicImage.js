@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
-import { getDocFromServer } from "firebase/firestore";
 import { FUNNIES_IMAGE_PATHS } from "../constants/funniesImages";
-import { drawingImage, drawingRef, isDrawingComic } from "../utils/funnies-drawings";
+import { isDrawingComic, loadDrawingImage } from "../utils/funnies-drawings";
 
 function PlayerDrawing({ imageId, alt, className }) {
   const [image, setImage] = useState(undefined);
 
   useEffect(() => {
     let active = true;
-    getDocFromServer(drawingRef(imageId)).then((snapshot) => {
-      if (active) setImage(drawingImage(snapshot.data()));
+    loadDrawingImage(imageId).then((drawing) => {
+      if (active) setImage(drawing);
     }).catch((error) => {
       console.error("Could not load player drawing", error);
       if (active) setImage(null);

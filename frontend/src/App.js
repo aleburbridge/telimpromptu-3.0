@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import "./App.css";
 import HomePage from "./pages/HomePage";
 import JoinRoomPage from "./pages/JoinRoomPage";
@@ -14,7 +14,9 @@ import FunniesDrawingPage from "./pages/FunniesDrawingPage";
 import FunniesCaptionPage from "./pages/FunniesCaptionPage";
 import FunniesShowcasePage from "./pages/FunniesShowcasePage";
 import FunniesWinnersPage from "./pages/FunniesWinnersPage";
+import SavedComicEditorPage from "./pages/SavedComicEditorPage";
 import SiteHeader from "./components/SiteHeader";
+import { readSavedComics, subscribeToSavedComics } from "./utils/funnies-comic-pool";
 import useActiveRooms from "./utils/use-active-rooms";
 
 const DevPreview = lazy(() => import("./preview/DevPreview"));
@@ -61,6 +63,7 @@ function App() {
         <Route path="/funnies-caption" element={<FunniesCaptionPage />} />
         <Route path="/funnies-showcase" element={<FunniesShowcasePage />} />
         <Route path="/funnies-winners/:resultId?" element={<FunniesWinnersPage />} />
+        <Route path="/funnies-comics/:comicId/edit" element={<SavedComicEditorPage />} />
         <Route path="*" element={<p className="page-frame">Page not found.</p>} />
       </Routes>
     </SiteLayout>
@@ -71,24 +74,27 @@ function HomeRoute() {
   const [searchParams] = useSearchParams();
   const create = searchParams.has("create");
   const { rooms, failed, retry } = useActiveRooms();
-  if (!create && failed) {
-    return (
-      <main className="page-frame room-stack">
-        <p role="alert">Could not load active rooms.</p>
-        {retry && (
-          <button type="button" className="btn btn-secondary justify-self-start" onClick={retry}>
-            Try again
-          </button>
-        )}
-      </main>
-    );
-  }
-  if (!create && !rooms) {
-    return <main className="page-frame"><p className="sr-only" role="status">Loading active rooms…</p></main>;
+  const [savedComics, setSavedComics] = useState(readSavedComics);
+  useEffect(() => subscribeToSavedComics(() => setSavedComics(readSavedComics())), []);
+
+  const roomsStatus = failed ? (
+    <div className="room-stack">
+      <p role="alert">Could not load active rooms.</p>
+      {retry && (
+        <button type="button" className="btn btn-secondary justify-self-start" onClick={retry}>
+          Try again
+        </button>
+      )}
+    </div>
+  ) : <p className="sr-only" role="status">Loading active rooms…</p>;
+
+  if (!create && (!rooms || failed) && !savedComics.length) {
+    return <main className="page-frame">{roomsStatus}</main>;
   }
   return (
     <SiteLayout>
-      <HomePage rooms={rooms} create={create} />
+      <HomePage rooms={failed ? null : rooms} roomsStatus={roomsStatus} create={create}
+        savedComics={savedComics} />
     </SiteLayout>
   );
 }

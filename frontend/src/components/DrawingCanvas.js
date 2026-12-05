@@ -112,7 +112,7 @@ function encodeDrawing(canvas) {
   return smallerCanvas.toDataURL("image/png");
 }
 
-const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled, onChange }, ref) {
+const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled, onChange, onImageLoad }, ref) {
   const canvasRef = useRef(null);
   const history = useRef([]);
   const stroke = useRef(null);
@@ -150,15 +150,17 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
       context.drawImage(image, 0, 0, context.canvas.width, context.canvas.height);
       if (initialImage.startsWith("data:image/jpeg;")) removeJpegPaper(context);
       setReady(true);
+      onImageLoad?.(true);
     };
     image.onerror = () => {
       setHasInk(false);
       setReady(true);
       onChange(false);
+      onImageLoad?.(false);
     };
     image.src = initialImage;
     return () => { image.onload = image.onerror = null; };
-  }, [initialImage, onChange]);
+  }, [initialImage, onChange, onImageLoad]);
 
   useImperativeHandle(ref, () => ({
     getImage() {

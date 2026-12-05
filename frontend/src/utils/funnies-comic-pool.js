@@ -1,33 +1,80 @@
 import { FUNNIES_ROUND_IMAGE_COUNT } from "../constants/funniesImages";
-import { drawingImage, drawingRef, isDrawingComic } from "./funnies-drawings";
+import { drawingImage, drawingRef, isDrawingComic, saveDrawingVersion } from "./funnies-drawings";
 import { selectRandomImages, shuffleArray } from "./funnies-utils";
 
 const SAVED_COMIC_PREFIX = "funnies:comic-pool:";
+const SAVED_COMICS_CHANGED = "funnies:saved-comics-changed";
 // One roll determines the chance of at least one, two, or three saved comics.
 const SAVED_COMIC_CHANCES = [0.8, 0.2, 0.03];
 
 export function saveComicToPool(imageId) {
-  localStorage.setItem(SAVED_COMIC_PREFIX + imageId, "1");
+  writeSavedComic(imageId, "1");
 }
 
-export function isComicSaved(imageId) {
-  try {
-    return localStorage.getItem(SAVED_COMIC_PREFIX + imageId) === "1";
-  } catch {
-    return false;
-  }
+function writeSavedComic(id, value) {
+  localStorage.setItem(SAVED_COMIC_PREFIX + id, value);
+  window.dispatchEvent(new Event(SAVED_COMICS_CHANGED));
 }
 
-export function sampleComicPool() {
+export function subscribeToSavedComics(onChange) {
+  const handleStorage = ({ key }) => {
+    if (key === null || key.startsWith(SAVED_COMIC_PREFIX)) onChange();
+  };
+  window.addEventListener("storage", handleStorage);
+  window.addEventListener(SAVED_COMICS_CHANGED, onChange);
+  return () => {
+    window.removeEventListener("storage", handleStorage);
+    window.removeEventListener(SAVED_COMICS_CHANGED, onChange);
+  };
+}
+
+function savedImageId(id) {
+  if (!isDrawingComic(id)) return null;
+  const value = localStorage.getItem(SAVED_COMIC_PREFIX + id);
+  if (value === "1") return id;
+  return isDrawingComic(value) ? value : null;
+}
+
+export function readSavedComics() {
   try {
-    const drawings = Object.keys(localStorage)
+    return Object.keys(localStorage)
       .filter(key => key.startsWith(SAVED_COMIC_PREFIX))
       .map(key => key.slice(SAVED_COMIC_PREFIX.length))
-      .filter(isDrawingComic);
-    return selectRandomImages(drawings, SAVED_COMIC_CHANCES.length);
+      .flatMap(id => {
+        const imageId = savedImageId(id);
+        return imageId ? [{ id, imageId }] : [];
+      });
   } catch {
     return [];
   }
+}
+
+export function isComicSaved(imageId) {
+  return readSavedComics().some(comic => comic.id === imageId || comic.imageId === imageId);
+}
+
+export function deleteSavedComic(id) {
+  localStorage.removeItem(SAVED_COMIC_PREFIX + id);
+  window.dispatchEvent(new Event(SAVED_COMICS_CHANGED));
+}
+
+export async function saveEditedComic({ id, imageId }, image, overwrite) {
+  if (overwrite && savedImageId(id) !== imageId) return false;
+
+  // Keep drawings used in active and archived rounds intact when the saved entry changes.
+  const versionId = await saveDrawingVersion(imageId, image);
+  if (overwrite) {
+    if (savedImageId(id) !== imageId) return false;
+    writeSavedComic(id, versionId);
+  } else {
+    saveComicToPool(versionId);
+  }
+  return true;
+}
+
+export function sampleComicPool() {
+  const images = readSavedComics().map(({ imageId }) => imageId);
+  return selectRandomImages([...new Set(images)], SAVED_COMIC_CHANCES.length);
 }
 
 export async function selectSuppliedComics(transaction, suppliedImages, players) {

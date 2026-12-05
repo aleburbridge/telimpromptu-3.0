@@ -4,6 +4,7 @@ import { PlayIcon } from "@primer/octicons-react";
 import CreateRoomForm from "../components/CreateRoomForm";
 import AllRoomsList from "../components/AllRoomsList";
 import GameTypeSelector from "../components/GameTypeSelector";
+import SavedComics from "../components/SavedComics";
 import axios from "../config/axios";
 import { doc, runTransaction, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db, playerCollectionRef, PROJECT_ID, REGION, roomsCollectionRef } from "../config/firebase";
@@ -23,7 +24,7 @@ import {
 import { readAvailableComicImages } from "../utils/funnies-catalog";
 import { readPastSessions } from "../utils/past-sessions";
 
-export default function HomePage({ rooms, create, preview }) {
+export default function HomePage({ rooms, roomsStatus, create, preview, savedComics }) {
   const showCreateRoomForm = preview?.create ?? create;
   const [isCreatingTestRoom, setIsCreatingTestRoom] = useState(false);
   const [selectedGameType, setSelectedGameType] = useState(() => {
@@ -36,6 +37,7 @@ export default function HomePage({ rooms, create, preview }) {
   });
   const navigate = useNavigate();
   const pastSessions = preview ? preview.sessions : readPastSessions();
+  const activeRooms = preview?.rooms ?? rooms;
 
   const isTestMode = !preview && process.env.REACT_APP_TEST_MODE === "true";
   const selectedGameOption = getGameOptionById(selectedGameType);
@@ -200,7 +202,12 @@ export default function HomePage({ rooms, create, preview }) {
         </button>
       )}
       {!showCreateRoomForm && (
-        <AllRoomsList rooms={preview?.rooms ?? rooms} selectedGameType={selectedGameType} onPreviewJoin={preview?.openJoin} />
+        activeRooms ? (
+          <AllRoomsList rooms={activeRooms} selectedGameType={selectedGameType} onPreviewJoin={preview?.openJoin} />
+        ) : roomsStatus
+      )}
+      {!showCreateRoomForm && !preview && savedComics?.length > 0 && (
+        <SavedComics comics={savedComics} />
       )}
       {!showCreateRoomForm && pastSessions.length > 0 && (
         <section className="rooms-section room-stack" aria-labelledby="past-sessions">
