@@ -1,10 +1,15 @@
 import React from 'react';
 import TypingIndicator from './TypingIndicator';
 
-export default function PlayersAndRoles({ players, pendingPlayerIds, pendingLabel = 'Has unsubmitted prompts' }) {
+export default function PlayersAndRoles({
+    players,
+    pendingPlayerIds,
+    pendingLabel = 'Has unsubmitted prompts',
+    label = 'Players and roles',
+}) {
     return (
-        <section className="panel space-y-2" aria-label="Players and roles">
-            <p className="section-label">Players and roles</p>
+        <section className="panel space-y-2" aria-label={label}>
+            <p className="section-label">{label}</p>
             {players ? (
                 <ul className="player-list">
                     {players.map(({ id, role, playerName }) => (

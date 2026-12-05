@@ -9,6 +9,7 @@ import {
 import { DRAWN_COMICS, GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
 import ComicCredits from "../components/ComicCredits";
 import ComicImage from "../components/ComicImage";
+import PlayersAndRoles from "../components/PlayersAndRoles";
 import { archiveFunniesResults, funniesWinnersPath, rememberFunniesSession } from "../utils/funnies-results";
 import {
   buildVoteKey,
@@ -35,7 +36,7 @@ function getRound(room) {
     .sort((a, b) => a.playerId.localeCompare(b.playerId, "en"));
   const playerIds = Array.isArray(room.players) ? [...new Set(room.players)] : [];
   const votes = funnies.votes || {};
-  const voteCount = playerIds.filter((id) => votes[buildVoteKey(imageId, id)]).length;
+  const pendingPlayerIds = new Set(playerIds.filter(id => !votes[buildVoteKey(imageId, id)]));
 
   return {
     imageId,
@@ -45,9 +46,9 @@ function getRound(room) {
     captions,
     playerIds,
     votes,
-    voteCount,
+    pendingPlayerIds,
     canAdvance: playerIds.length > 0
-      && voteCount === playerIds.length
+      && pendingPlayerIds.size === 0
       && revealedCount >= captions.length,
     hasFinished: images.length > 0 && imageIndex === images.length,
   };
@@ -69,7 +70,8 @@ export default function FunniesShowcasePage({ preview }) {
   const currentImageTallies = tallyVotesByCaption(votes)[imageId] || {};
   const nextCaption = captions[revealedCount];
   const isFinalImage = imageIndex + 1 === imageCount;
-  const votesNeeded = round.playerIds.length - round.voteCount;
+  const votesNeeded = round.pendingPlayerIds.size;
+  const roomPlayers = round.playerIds.map(id => ({ id, playerName: playersMap?.[id] }));
   let advanceLabel = isFinalImage ? "See Winners" : "Next Comic";
   if (votesNeeded > 0) {
     advanceLabel = `Need ${votesNeeded} more ${votesNeeded === 1 ? "vote" : "votes"}`;
@@ -345,6 +347,12 @@ export default function FunniesShowcasePage({ preview }) {
           {actionError && <p className="text-sm text-danger" role="alert">{actionError}</p>}
         </div>
 
+        <PlayersAndRoles
+          label="Players"
+          players={roomPlayers}
+          pendingPlayerIds={round.pendingPlayerIds}
+          pendingLabel="Still needs to vote"
+        />
         {!drawn && <ComicCredits />}
       </section>
     </div>

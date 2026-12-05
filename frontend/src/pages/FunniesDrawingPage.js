@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { doc, getDoc, onSnapshot } from "firebase/firestore";
 import DrawingCanvas from "../components/DrawingCanvas";
+import PlayersAndRoles from "../components/PlayersAndRoles";
 import { db, IS_FIREBASE_CONFIGURED } from "../config/firebase";
 import { DRAWN_COMICS, GAME_TYPES } from "../constants/gameTypes";
 import {
@@ -11,13 +12,15 @@ import {
   playerDrawingRef,
   saveDrawingProgress,
 } from "../utils/funnies-drawings";
-import { getRoomIdFromPlayerId } from "../utils/player-utils";
+import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
 
 export default function FunniesDrawingPage({ preview }) {
   const navigate = useNavigate();
-  const playerId = preview ? null : localStorage.getItem("playerId");
+  const playerId = preview ? preview.playerId : localStorage.getItem("playerId");
   const [roomId, setRoomId] = useState(null);
   const [room, setRoom] = useState(null);
+  const [players, setPlayers] = useState(preview?.players ?? null);
+  const [playersError, setPlayersError] = useState(false);
   const [initialImage, setInitialImage] = useState(preview ? null : undefined);
   const [hasInk, setHasInk] = useState(false);
   const [now, setNow] = useState(Date.now);
@@ -31,7 +34,8 @@ export default function FunniesDrawingPage({ preview }) {
   const deadline = drawingDeadline(room);
   const images = room?.funnies?.images;
   const roundClosed = Array.isArray(images);
-  const finished = room?.comicDrawing?.finishedPlayers?.includes(playerId);
+  const finishedPlayerIds = new Set(room?.comicDrawing?.finishedPlayers ?? preview?.finishedPlayerIds);
+  const finished = finishedPlayerIds.has(playerId);
   const seconds = preview ? 72 : Math.max(0, Math.ceil((deadline - now) / 1000));
   const outOfTime = seconds === 0;
 
@@ -54,7 +58,7 @@ export default function FunniesDrawingPage({ preview }) {
 
   useEffect(() => {
     if (!roomId) return;
-    return onSnapshot(doc(db, "rooms", roomId), (snapshot) => {
+    const stopRoom = onSnapshot(doc(db, "rooms", roomId), (snapshot) => {
       const nextRoom = snapshot.data();
       if (!nextRoom?.players?.includes(playerId) || nextRoom.gameType !== GAME_TYPES.FUNNIES) {
         navigate("/", { replace: true });
@@ -69,6 +73,17 @@ export default function FunniesDrawingPage({ preview }) {
       console.error("Could not load the drawing round", error);
       setLoadError("Could not load the drawing round. Check your connection and refresh");
     });
+    const stopPlayers = subscribeToRoomPlayers(roomId, (nextPlayers) => {
+      setPlayers(nextPlayers);
+      setPlayersError(false);
+    }, (error) => {
+      console.error("Could not load players in the drawing round", error);
+      setPlayersError(true);
+    });
+    return () => {
+      stopRoom();
+      stopPlayers();
+    };
   }, [navigate, playerId, roomId]);
 
   useEffect(() => {
@@ -122,7 +137,12 @@ export default function FunniesDrawingPage({ preview }) {
     setHasInk(hasInk);
   }, []);
 
-  const finishedCount = room?.comicDrawing?.finishedPlayers?.length ?? 0;
+  const playerIds = [...new Set(room?.players ?? preview?.players?.map(player => player.id))];
+  const playersById = new Map(players?.map(player => [player.id, player]));
+  const roomPlayers = players && playerIds.map(id => playersById.get(id) || { id });
+  const unfinishedPlayerIds = playerIds.filter(id => !finishedPlayerIds.has(id));
+  const pendingPlayerIds = new Set(outOfTime ? [] : unfinishedPlayerIds);
+  const finishedCount = playerIds.length - unfinishedPlayerIds.length;
   return (
     <div className="page-frame space-y-4">
       {roundClosed ? (
@@ -134,7 +154,7 @@ export default function FunniesDrawingPage({ preview }) {
       ) : finished || outOfTime ? (
         <>
           <p role="status">{outOfTime ? "Time’s up. Getting the comics ready…" : "Drawing submitted. Waiting for the other players…"}</p>
-          <p className="text-sm text-muted">{finishedCount} of {room.players.length} players finished</p>
+          <p className="text-sm text-muted">{finishedCount} of {playerIds.length} players finished</p>
         </>
       ) : (
         <>
@@ -161,6 +181,18 @@ export default function FunniesDrawingPage({ preview }) {
         </div>
       )}
       {saveError && !roundClosed && <p role="alert" className="text-sm text-danger">{saveError}</p>}
+      {(deadline || preview?.players) && !roundClosed && !loadError && (
+        playersError && !roomPlayers ? (
+          <p role="status" className="text-sm text-muted">Could not load players</p>
+        ) : (
+          <PlayersAndRoles
+            label="Players"
+            players={roomPlayers}
+            pendingPlayerIds={pendingPlayerIds}
+            pendingLabel="Still drawing"
+          />
+        )
+      )}
     </div>
   );
 }

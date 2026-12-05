@@ -17,7 +17,7 @@ function PlayerDrawing({ imageId, alt, className }) {
   }, [imageId]);
 
   if (!image) {
-    return <p className="text-slate-700" role={image === null ? "alert" : "status"}>
+    return <p className="text-muted" role={image === null ? "alert" : "status"}>
       {image === null ? "Could not load this drawing" : "Loading drawing…"}
     </p>;
   }

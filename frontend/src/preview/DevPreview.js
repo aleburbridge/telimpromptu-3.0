@@ -101,7 +101,10 @@ const screens = [
   },
   {
     id: "draw-comic", label: "Draw a comic", Page: FunniesDrawingPage, comics: true,
-    data: ({ open }) => ({ onSubmit: () => open("comic-captions") }),
+    data: ({ open }) => ({
+      playerId, players: waitingPlayers, finishedPlayerIds: [players[1].id],
+      onSubmit: () => open("comic-captions"),
+    }),
   },
   { id: "comic-captions", label: "Write captions", Page: FunniesCaptionPage, comics: true, data: () => captionPreview },
   {

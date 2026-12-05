@@ -142,17 +142,19 @@ export default function WaitingRoomPage({ preview }) {
 
   return (
     <div className="page-frame page-frame--small space-y-6">
-      <p className="section-label">{getGameOptionById(gameType).title}</p>
-      <section className="panel space-y-3" aria-labelledby={headingId}>
-        <h1 id={headingId} className="section-title break-words">
-          {roomName ? `${roomName} Waiting Room` : "Waiting Room"}
-        </h1>
+      <section className="panel space-y-6" aria-labelledby={headingId}>
+        <header className="space-y-2">
+          <p className="section-label">{getGameOptionById(gameType).title}</p>
+          <h1 id={headingId} className="page-title">
+            {roomName ? `${roomName} Waiting Room` : "Waiting Room"}
+          </h1>
+        </header>
         <ul className="player-list">
           {players.map(player => {
             const name = player.playerName || "Unnamed Player";
             const isCurrentPlayer = player.id === playerId;
             return (
-              <li key={player.id} className="flex flex-wrap items-center justify-between gap-x-3 py-2">
+              <li key={player.id} className="flex flex-wrap items-center justify-between gap-x-3 py-3">
                 <span className="min-w-0 break-words font-medium">{name}{isCurrentPlayer && " (you)"}</span>
                 {isCurrentPlayer ? (
                   <label className="ml-auto flex items-center gap-x-2">
@@ -176,7 +178,7 @@ export default function WaitingRoomPage({ preview }) {
           })}
         </ul>
       </section>
-      <div className="grid gap-3">
+      <div className="lobby-actions grid gap-4">
         {room && gameType === GAME_TYPES.FUNNIES && (
           room.hostPlayerId === playerId ? (
             <div className="comic-source-selector" role="radiogroup" aria-label="Comic source">
@@ -203,7 +205,7 @@ export default function WaitingRoomPage({ preview }) {
           )
         )}
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        <div className="grid" aria-live="polite">
+        <div className="grid justify-items-end" aria-live="polite">
           <button
             type="button"
             className="btn btn-primary"

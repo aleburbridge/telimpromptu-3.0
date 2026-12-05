@@ -1,15 +1,17 @@
 import React from "react";
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { arrayRemove, arrayUnion, collection, doc, getDocFromServer, onSnapshot, runTransaction } from "firebase/firestore";
+import { arrayRemove, arrayUnion, collection, doc, getDoc, getDocFromServer, onSnapshot, runTransaction } from "firebase/firestore";
 import { getListOfPlayersFromRoomId, getPlayerNameFromPlayerId, getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
 import { buildVoteKey, encodeResponsesMap } from "../utils/funnies-utils";
 import { readPastSessions } from "../utils/past-sessions";
 import FunniesCaptionPage from "./FunniesCaptionPage";
+import FunniesDrawingPage from "./FunniesDrawingPage";
 import FunniesShowcasePage from "./FunniesShowcasePage";
 import FunniesWinnersPage from "./FunniesWinnersPage";
 import WaitingRoomPage from "./WaitingRoomPage";
 
+jest.mock("../components/DrawingCanvas", () => require("react").forwardRef(() => null));
 jest.mock("../config/firebase", () => ({ IS_FIREBASE_CONFIGURED: true }));
 jest.mock("../config/axios", () => ({ get: jest.fn(), post: jest.fn() }));
 jest.mock("firebase/firestore", () => ({
@@ -17,6 +19,7 @@ jest.mock("firebase/firestore", () => ({
   arrayUnion: jest.fn(),
   collection: jest.fn(),
   doc: jest.fn(),
+  getDoc: jest.fn(),
   getDocFromServer: jest.fn(),
   onSnapshot: jest.fn(),
   runTransaction: jest.fn(),
@@ -47,6 +50,7 @@ let listeners;
 let results;
 function snapshot() {
   const data = JSON.parse(JSON.stringify(room));
+  if (room?.comicDrawing) data.comicDrawing.startedAt = room.comicDrawing.startedAt;
   return { exists: () => Boolean(data), data: () => data, metadata: {} };
 }
 
@@ -56,6 +60,7 @@ function renderPlayer(playerId, path) {
     <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <Routes>
         <Route path="/waiting-room" element={<WaitingRoomPage />} />
+        <Route path="/funnies-draw" element={<FunniesDrawingPage />} />
         <Route path="/funnies-caption" element={<FunniesCaptionPage />} />
         <Route path="/funnies-showcase" element={<FunniesShowcasePage />} />
         <Route path="/funnies-winners/:resultId?" element={<FunniesWinnersPage />} />
@@ -95,6 +100,7 @@ beforeEach(() => {
     }
     return { id: docId, collection: collectionOrId };
   });
+  getDoc.mockResolvedValue({ data: () => undefined });
   getDocFromServer.mockImplementation(async ({ id }) => ({ data: () => results.get(id) }));
   arrayRemove.mockImplementation((value) => ({ remove: value }));
   arrayUnion.mockImplementation((value) => ({ append: value }));
@@ -159,6 +165,9 @@ test("keeps drafts while revisiting comics and submits every caption together", 
   const firstView = renderPlayer("alex", "/funnies-caption");
   const first = within(firstView.container);
   const draft = await first.findByRole("textbox");
+  const roster = within(first.getByRole("region", { name: "Players" }));
+  expect(within((await roster.findByText("Alex")).closest("li")).getByText("Has unsubmitted captions")).toBeTruthy();
+  expect(within(roster.getByText("Bea").closest("li")).queryByText("Has unsubmitted captions")).toBeNull();
   expect(first.getByRole("button", { name: "Need 4 more captions" }).disabled).toBe(true);
   fireEvent.click(first.getByRole("button", { name: "Next Comic" }));
   expect(first.getByText("Caption 2 of 4")).toBeTruthy();
@@ -213,7 +222,7 @@ test("shows who is still writing after a player submits their captions", async (
 
   const view = within(renderPlayer("bea", "/funnies-caption").container);
   expect(await view.findByText("Your captions are in. Waiting for the other players…")).toBeTruthy();
-  const roster = within(await view.findByRole("region", { name: "Players and roles" }));
+  const roster = within(await view.findByRole("region", { name: "Players" }));
   await roster.findByText("Alex");
   const playerRow = (name) => within(roster.getByText(name).closest("li"));
   const pendingLabel = "Has unsubmitted captions";
@@ -297,6 +306,39 @@ test("keeps captions submitted if everyone became ready before the unready reque
   expect(arrayRemove).not.toHaveBeenCalled();
 });
 
+test("shows who is still drawing while players are working and after they submit", async () => {
+  const thirdPlayer = { id: "cam", playerName: "Cam" };
+  const startedAt = Date.now();
+  room.players.push(thirdPlayer.id);
+  room.isJoinable = false;
+  room.comicSource = "drawn";
+  delete room.funnies;
+  room.comicDrawing = {
+    startedAt: { toMillis: () => startedAt },
+    finishedPlayers: ["bea"],
+  };
+  subscribeToRoomPlayers.mockImplementation((roomId, onPlayers) => {
+    onPlayers([...players, thirdPlayer, { id: "former", playerName: "Former player" }]);
+    return () => {};
+  });
+
+  const view = within(renderPlayer("alex", "/funnies-draw").container);
+  await view.findByRole("heading", { name: "Draw a comic" });
+  const roster = within(view.getByRole("region", { name: "Players" }));
+  const playerRow = (name) => within(roster.getByText(name).closest("li"));
+  expect(playerRow("Alex").getByText("Still drawing")).toBeTruthy();
+  expect(playerRow("Cam").getByText("Still drawing")).toBeTruthy();
+  expect(playerRow("Bea").queryByText("Still drawing")).toBeNull();
+  expect(roster.queryByText("Former player")).toBeNull();
+
+  room.comicDrawing.finishedPlayers.push("alex");
+  await publishRoom();
+
+  expect(view.getByText("Drawing submitted. Waiting for the other players…")).toBeTruthy();
+  expect(playerRow("Alex").queryByText("Still drawing")).toBeNull();
+  expect(playerRow("Cam").getByText("Still drawing")).toBeTruthy();
+});
+
 test("waits for every player to vote before advancing the showcase or opening winners", async () => {
   room.funnies.responses = encodeResponsesMap({ alex: alexAnswers, bea: beaAnswers });
   room.funnies.completedPlayers = ["alex", "bea"];
@@ -305,6 +347,10 @@ test("waits for every player to vote before advancing the showcase or opening wi
   await alex.findByText("Comic 1 of 4");
   const bea = within(renderPlayer("bea", "/funnies-showcase").container);
   await bea.findByText("Comic 1 of 4");
+  const roster = within(bea.getByRole("region", { name: "Players" }));
+  const playerRow = (name) => within(roster.getByText(name).closest("li"));
+  expect(playerRow("Alex").getByText("Still needs to vote")).toBeTruthy();
+  expect(playerRow("Bea").getByText("Still needs to vote")).toBeTruthy();
 
   expect(bea.queryByText("Bea 1")).toBeNull();
   expect(bea.getByRole("button", { name: "Need 2 more votes" }).disabled).toBe(true);
@@ -319,6 +365,8 @@ test("waits for every player to vote before advancing the showcase or opening wi
   expect(alex.getByRole("button", { name: "Need 1 more vote" }).disabled).toBe(true);
   expect(bea.getByRole("button", { name: "Need 1 more vote" }).disabled).toBe(true);
   expect(window.scrollTo).toHaveBeenCalledTimes(2);
+  expect(playerRow("Alex").queryByText("Still needs to vote")).toBeNull();
+  expect(playerRow("Bea").getByText("Still needs to vote")).toBeTruthy();
 
   const beaVoteKey = buildVoteKey(images[0], "bea");
   expect(room.funnies.votes[beaVoteKey]).toBeUndefined();
@@ -327,6 +375,7 @@ test("waits for every player to vote before advancing the showcase or opening wi
   await publishRoom();
   expect(alex.getByRole("button", { name: "Next Comic" }).disabled).toBe(false);
   expect(bea.getByRole("button", { name: "Next Comic" }).disabled).toBe(false);
+  expect(roster.queryByText("Still needs to vote")).toBeNull();
 
   const beaVote = room.funnies.votes[beaVoteKey];
   delete room.funnies.votes[beaVoteKey];
@@ -344,6 +393,8 @@ test("waits for every player to vote before advancing the showcase or opening wi
   expect(window.scrollTo).toHaveBeenCalledTimes(4);
   expect(window.scrollTo).toHaveBeenLastCalledWith(0, 0);
   expect(bea.queryByText("Bea 2")).toBeNull();
+  expect(playerRow("Alex").getByText("Still needs to vote")).toBeTruthy();
+  expect(playerRow("Bea").getByText("Still needs to vote")).toBeTruthy();
   expect(bea.getByRole("button", { name: "Need 2 more votes" }).disabled).toBe(true);
 
   room.funnies.presentation = { imageIndex: 3, revealedCount: 1 };

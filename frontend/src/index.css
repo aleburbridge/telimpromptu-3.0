@@ -3,23 +3,20 @@
 @tailwind utilities;
 
 :root {
-  font-family: Arial, "Liberation Sans", sans-serif;
+  font-family: system-ui, sans-serif;
   scrollbar-gutter: stable;
   color-scheme: dark;
-  --canvas: #100d1b;
-  --surface: #201831;
-  --surface-hover: #2a203d;
-  --input-surface: #281e3a;
-  --line: #40334f;
-  --control-line: #78658f;
-  --text: #f5f0ff;
-  --muted: #c4b8d8;
-  --primary: #5240d9;
-  --primary-hover: #604ee3;
-  --accent: #c5abfa;
+  --canvas: #121115;
+  --surface: #242229;
+  --surface-hover: #232129;
+  --input-surface: #2a2633;
+  --line: #35313b;
+  --control-line: #625b6d;
+  --text: #f4f1f7;
+  --muted: #b7afc1;
+  --accent: #c8b2f4;
   --yellow: #f2bf27;
-  --yellow-hover: #ffd24d;
-  --selected: #2e2046;
+  --selected: #2f283c;
   --danger: #ffaaa8;
   --radius: 12px;
   --radius-panel: 16px;

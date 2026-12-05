@@ -318,15 +318,15 @@ export default function FunniesCaptionPage({ preview }) {
           />
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-2">
           <label className="field-label" htmlFor="funnies-caption">Write your punchline</label>
           <textarea
             value={captions[currentImageId] || ""}
             onChange={handleCaptionChange}
             readOnly={submissionAction === "submit"}
-            rows={4}
+            rows={3}
             id="funnies-caption"
-            className="input"
+            className="input input--highlight"
           />
           {error && <p className="text-sm text-danger" role="alert">{error}</p>}
         </div>
@@ -350,7 +350,7 @@ export default function FunniesCaptionPage({ preview }) {
           </button>
           <button
             type="button"
-            className={isPlayerComplete ? "btn btn-secondary" : "btn btn-primary"}
+            className={`btn sm:ml-auto ${isPlayerComplete ? "btn-secondary" : "btn-primary"}`}
             onClick={() => updateSubmission(isPlayerComplete ? "unready" : "submit")}
             disabled={Boolean(submissionAction) || (!isPlayerComplete && !isComplete)}
           >
@@ -361,7 +361,7 @@ export default function FunniesCaptionPage({ preview }) {
         </div>
       </section>
 
-      <aside className="panel space-y-2">
+      <aside className="caption-progress space-y-2">
         <p>{playerIds.length - pendingPlayerIds.size} of {playerIds.length || "?"} players finished</p>
         {isPlayerComplete && (
           <p className="font-semibold text-accent" role="status">
@@ -369,13 +369,12 @@ export default function FunniesCaptionPage({ preview }) {
           </p>
         )}
       </aside>
-      {isPlayerComplete && (
-        <PlayersAndRoles
-          players={roomPlayers}
-          pendingPlayerIds={pendingPlayerIds}
-          pendingLabel="Has unsubmitted captions"
-        />
-      )}
+      <PlayersAndRoles
+        label="Players"
+        players={roomPlayers}
+        pendingPlayerIds={pendingPlayerIds}
+        pendingLabel="Has unsubmitted captions"
+      />
       {!drawn && <ComicCredits />}
     </div>
   );

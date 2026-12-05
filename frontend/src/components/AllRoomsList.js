@@ -80,7 +80,7 @@ export default function AllRoomsList({ selectedGameType, previewRooms, onPreview
       <h2 id={headingId} className="section-title">Active rooms</h2>
       {showSearch && (
         <input
-          className="input"
+          className="input input--highlight"
           type="search"
           aria-label="Search rooms"
           placeholder="Search rooms"

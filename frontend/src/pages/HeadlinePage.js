@@ -100,7 +100,7 @@ export default function HeadlinePage({ preview }) {
                     <label className="field">
                         <span className="field-label">Write the headline for a {topic} story</span>
                         <textarea
-                            className="input"
+                            className="input input--highlight"
                             value={headline}
                             onChange={event => setHeadline(event.target.value)}
                             readOnly={saving}

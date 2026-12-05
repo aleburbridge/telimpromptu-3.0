@@ -1,10 +1,10 @@
 /* Shared shell, layout and controls */
 .site-header {
-  display: grid;
-  min-height: 3.5rem;
-  place-items: center;
-  padding: 0.5rem 1rem;
-  background: var(--primary);
+  display: flex;
+  min-height: 4rem;
+  align-items: center;
+  padding: 0.5rem clamp(1rem, 4vw, 3.5rem);
+  border-bottom: 1px solid var(--line);
 }
 
 .wordmark,
@@ -14,13 +14,16 @@
 }
 
 .wordmark {
-  color: #fff;
+  color: var(--text);
+  font-size: 1.375rem;
   font-style: italic;
   letter-spacing: -0.02em;
 }
 
 .page-title {
-  line-height: 1.25;
+  font-size: clamp(1.75rem, 4vw, 2.125rem);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
 }
 
@@ -101,10 +104,7 @@
 }
 
 .panel {
-  padding: clamp(1rem, 4vw, 2rem);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
+  min-width: 0;
 }
 
 .btn {
@@ -115,7 +115,8 @@
   gap: 0.625rem;
   padding: 0.625rem 1rem;
   border: 1px solid transparent;
-  border-radius: var(--radius);
+  border-radius: 999px;
+  font-size: 0.875rem;
   font-weight: 650;
   line-height: 1.35;
   text-align: center;
@@ -135,26 +136,21 @@
 }
 
 .btn-primary {
-  background: var(--primary);
-  color: #fff;
-}
-
-.btn-primary:hover:not(:disabled) {
-  background: var(--primary-hover);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .btn-yellow {
-  background: var(--yellow);
-  color: var(--canvas);
+  border-color: var(--yellow);
+  color: var(--yellow);
 }
 
-.btn-yellow:hover:not(:disabled) {
-  background: var(--yellow-hover);
+:is(.btn-primary, .btn-yellow):hover:not(:disabled) {
+  background: var(--surface-hover);
 }
 
 .btn-secondary {
   border-color: var(--control-line);
-  background: var(--surface);
   color: var(--text);
 }
 
@@ -165,9 +161,9 @@
 
 .btn:disabled {
   border-color: var(--line);
-  background: var(--surface);
   color: var(--muted);
   cursor: not-allowed;
+  opacity: 0.7;
 }
 
 .input {
@@ -177,8 +173,13 @@
   padding: 0.625rem 0.875rem;
   border: 1px solid var(--control-line);
   border-radius: var(--radius);
-  background: var(--input-surface);
+  background: transparent;
   color: var(--text);
+}
+
+.input--highlight,
+.input:focus {
+  background: var(--input-surface);
 }
 
 .input:focus {
@@ -275,7 +276,7 @@ summary:hover {
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  background: var(--surface);
+  background: var(--canvas);
   box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 36%);
 }
 
@@ -385,6 +386,7 @@ summary:hover {
 
 .game-option-tile--preview .game-option {
   z-index: 1;
+  background: var(--canvas);
 }
 
 .game-option {
@@ -395,19 +397,16 @@ summary:hover {
   padding: 1rem 2.625rem 1rem 1rem;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-panel);
-  background: var(--surface);
   text-align: left;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition: border-color 120ms ease;
 }
 
 .game-option:hover {
   border-color: var(--accent);
-  background: var(--surface-hover);
 }
 
 .game-option[aria-pressed="true"] {
   border-color: var(--accent);
-  background: var(--selected);
 }
 
 .game-option-mark {
@@ -436,8 +435,21 @@ summary:hover {
   content: "";
 }
 
+.page-frame.room-stack {
+  padding-block: clamp(2rem, 5vw, 3rem);
+}
+
 .rooms-section {
-  padding-block-start: var(--room-gap);
+  margin-top: 0.75rem;
+  padding-block-start: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.rooms-section > ul {
+  gap: 0;
+}
+
+.rooms-section li + li {
   border-top: 1px solid var(--line);
 }
 
@@ -447,20 +459,13 @@ summary:hover {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+  padding-block: 0.5rem;
   text-align: left;
 }
 
-.room-row[data-preferred="true"] {
-  border-inline-start: 3px solid var(--accent);
-}
-
+.room-row[data-preferred="true"] .font-semibold,
 :is(button, a).room-row:hover {
-  border-color: var(--accent);
-  background: var(--surface-hover);
+  color: var(--accent);
 }
 
 .player-list > li + li {
@@ -474,13 +479,17 @@ summary:hover {
   accent-color: var(--accent);
 }
 
+.lobby-actions {
+  padding-block-start: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
 .comic-source-selector {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   overflow: hidden;
   border: 1px solid var(--control-line);
   border-radius: var(--radius);
-  background: var(--input-surface);
 }
 
 .comic-source-selector label {
@@ -509,8 +518,8 @@ summary:hover {
 }
 
 .comic-source-selector input:checked + span {
-  background: var(--primary);
-  color: #fff;
+  background: var(--input-surface);
+  color: var(--accent);
 }
 
 .comic-source-selector input:focus-visible + span {
@@ -626,14 +635,18 @@ summary:hover {
   gap: 10px;
 }
 
-/* Funnies keeps the comic art on a paper-colored frame. */
 .funnies-image-frame {
   display: grid;
   place-items: center;
-  padding: clamp(0.5rem, 2vw, 1rem);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
-  background: #f4f1e9;
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+
+.caption-progress {
+  padding-block-start: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
 .funnies-drawing-canvas {
