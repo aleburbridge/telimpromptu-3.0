@@ -21,6 +21,15 @@ export default function WaitingRoomPage() {
   const gameType = normalizeGameType(room ? room.gameType : localStorage.getItem("gameType"));
   const roomName = room?.roomName || initialRoom?.roomName;
   const playersNeeded = MIN_PLAYERS - players.length;
+  const playersNotReady = players.filter(player => player.isReady !== true).length;
+  let startLabel = "Start Game";
+  if (starting) {
+    startLabel = "Starting…";
+  } else if (players.length > 0 && playersNeeded > 0) {
+    startLabel = `Need ${playersNeeded} more ${playersNeeded === 1 ? "player" : "players"}`;
+  } else if (playersNotReady > 0) {
+    startLabel = `Waiting for ${playersNotReady} ${playersNotReady === 1 ? "player" : "players"} to get ready`;
+  }
 
   useEffect(() => {
     if (roomId) return;
@@ -168,18 +177,17 @@ export default function WaitingRoomPage() {
             </p>
           )
         )}
-        {players.length > 0 && playersNeeded > 0 && (
-          <p className="text-sm text-muted">Need {playersNeeded} more to start</p>
-        )}
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={!room || room.isJoinable === false || savingReady || savingSource || starting || !canStartRoom(players, playerId)}
-          onClick={handleStart}
-        >
-          {starting ? "Starting…" : "Start Game"}
-        </button>
+        <div className="grid" aria-live="polite">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={!room || room.isJoinable === false || savingReady || savingSource || starting || !canStartRoom(players, playerId)}
+            onClick={handleStart}
+          >
+            {startLabel}
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -46,11 +46,14 @@ export default function FunniesCaptionPage() {
   const pendingPlayerIds = new Set(playerIds.filter((id) => !completedPlayerIds.has(id)));
   const playersById = new Map(players?.map((player) => [player.id, player]));
   const roomPlayers = players && playerIds.map((id) => playersById.get(id) || { id });
-  const { isComplete } = calculateCompletionState({
+  const { isComplete, remaining } = calculateCompletionState({
     images: displayOrder,
     responses: { [playerId]: captions },
     playerId,
   });
+  const submitLabel = isComplete
+    ? "Submit Answers"
+    : `Need ${remaining} more ${remaining === 1 ? "caption" : "captions"}`;
 
   useEffect(() => {
     let active = true;
@@ -342,7 +345,7 @@ export default function FunniesCaptionPage() {
           >
             {submissionAction === "submit" && "Submitting…"}
             {submissionAction === "unready" && "Updating…"}
-            {!submissionAction && (isPlayerComplete ? "Unready" : "Submit Answers")}
+            {!submissionAction && (isPlayerComplete ? "Unready" : submitLabel)}
           </button>
         </div>
       </section>

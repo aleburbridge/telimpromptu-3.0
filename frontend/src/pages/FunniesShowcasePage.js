@@ -69,6 +69,13 @@ export default function FunniesShowcasePage() {
   const currentImageTallies = tallyVotesByCaption(votes)[imageId] || {};
   const nextCaption = captions[revealedCount];
   const isFinalImage = imageIndex + 1 === imageCount;
+  const votesNeeded = round.playerIds.length - round.voteCount;
+  let advanceLabel = isFinalImage ? "See Winners" : "Next Comic";
+  if (votesNeeded > 0) {
+    advanceLabel = `Need ${votesNeeded} more ${votesNeeded === 1 ? "vote" : "votes"}`;
+  } else if (nextCaption) {
+    advanceLabel = "Reveal all captions to continue";
+  }
 
   useEffect(() => {
     let active = true;
@@ -303,17 +310,16 @@ export default function FunniesShowcasePage() {
         )}
 
         <div className="space-y-2">
-          <p className="text-sm text-muted" role="status">
-            {round.voteCount} of {round.playerIds.length} players voted
-          </p>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => updateRound("advance")}
-            disabled={isUpdating || !round.canAdvance}
-          >
-            {isFinalImage ? "See Winners" : "Next Comic"}
-          </button>
+          <div aria-live="polite">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => updateRound("advance")}
+              disabled={isUpdating || !round.canAdvance}
+            >
+              {advanceLabel}
+            </button>
+          </div>
           {actionError && <p className="text-sm text-danger" role="alert">{actionError}</p>}
         </div>
 

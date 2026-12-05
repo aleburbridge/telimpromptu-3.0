@@ -134,7 +134,7 @@ test("keeps drafts while revisiting comics and submits every caption together", 
   const firstView = renderPlayer("alex", "/funnies-caption");
   const first = within(firstView.container);
   const draft = await first.findByRole("textbox");
-  const submit = first.getByRole("button", { name: "Submit Answers" });
+  expect(first.getByRole("button", { name: "Need 4 more captions" }).disabled).toBe(true);
   fireEvent.click(first.getByRole("button", { name: "Next Comic" }));
   expect(first.getByText("Caption 2 of 4")).toBeTruthy();
   fireEvent.change(draft, { target: { value: "Second draft" } });
@@ -142,7 +142,7 @@ test("keeps drafts while revisiting comics and submits every caption together", 
   fireEvent.change(draft, { target: { value: "First draft" } });
   fireEvent.click(first.getByRole("button", { name: "Next Comic" }));
   expect(draft.value).toBe("Second draft");
-  expect(submit.disabled).toBe(true);
+  expect(first.getByRole("button", { name: "Need 2 more captions" }).disabled).toBe(true);
   expect(room.funnies.responses.alex).toBeUndefined();
 
   firstView.unmount();
@@ -157,9 +157,9 @@ test("keeps drafts while revisiting comics and submits every caption together", 
   fireEvent.change(textbox, { target: { value: "Third draft" } });
   fireEvent.click(next);
   fireEvent.change(textbox, { target: { value: "   " } });
-  const submitAnswers = view.getByRole("button", { name: "Submit Answers" });
-  expect(submitAnswers.disabled).toBe(true);
+  expect(view.getByRole("button", { name: "Need 1 more caption" }).disabled).toBe(true);
   fireEvent.change(textbox, { target: { value: "Fourth draft" } });
+  const submitAnswers = view.getByRole("button", { name: "Submit Answers" });
   expect(submitAnswers.disabled).toBe(false);
   expect(room.funnies.completedPlayers).toEqual(["bea"]);
 
@@ -215,7 +215,7 @@ test("unreadies on request and keeps the captions editable after a reload", asyn
   const textbox = view.getByRole("textbox");
   expect(textbox.value).toBe("Bea 1");
   fireEvent.change(textbox, { target: { value: "" } });
-  expect(submit.disabled).toBe(true);
+  expect(view.getByRole("button", { name: "Need 1 more caption" }).disabled).toBe(true);
   page.unmount();
 
   const reloaded = within(renderPlayer("bea", "/funnies-caption").container);
@@ -281,7 +281,7 @@ test("waits for every player to vote before advancing the showcase or opening wi
   await bea.findByText("Comic 1 of 4");
 
   expect(bea.queryByText("“Bea 1”")).toBeNull();
-  expect(bea.getByRole("button", { name: "Next Comic" }).disabled).toBe(true);
+  expect(bea.getByRole("button", { name: "Need 2 more votes" }).disabled).toBe(true);
   fireEvent.click(alex.getByRole("button", { name: "Reveal Next Caption" }));
   await waitFor(() => expect(room.funnies.presentation.revealedCount).toBe(2));
   await publishRoom();
@@ -290,9 +290,8 @@ test("waits for every player to vote before advancing the showcase or opening wi
   fireEvent.click(alex.getAllByRole("button", { name: "Vote" })[1]);
   await waitFor(() => expect(room.funnies.votes[buildVoteKey(images[0], "alex")]).toBeTruthy());
   await publishRoom();
-  expect(bea.getByText("1 of 2 players voted")).toBeTruthy();
-  expect(alex.getByRole("button", { name: "Next Comic" }).disabled).toBe(true);
-  expect(bea.getByRole("button", { name: "Next Comic" }).disabled).toBe(true);
+  expect(alex.getByRole("button", { name: "Need 1 more vote" }).disabled).toBe(true);
+  expect(bea.getByRole("button", { name: "Need 1 more vote" }).disabled).toBe(true);
   expect(window.scrollTo).toHaveBeenCalledTimes(2);
 
   const beaVoteKey = buildVoteKey(images[0], "bea");
@@ -300,7 +299,6 @@ test("waits for every player to vote before advancing the showcase or opening wi
   fireEvent.click(bea.getAllByRole("button", { name: "Vote" })[0]);
   await waitFor(() => expect(room.funnies.votes[beaVoteKey]).toBeTruthy());
   await publishRoom();
-  expect(alex.getByText("2 of 2 players voted")).toBeTruthy();
   expect(alex.getByRole("button", { name: "Next Comic" }).disabled).toBe(false);
   expect(bea.getByRole("button", { name: "Next Comic" }).disabled).toBe(false);
 
@@ -320,22 +318,25 @@ test("waits for every player to vote before advancing the showcase or opening wi
   expect(window.scrollTo).toHaveBeenCalledTimes(4);
   expect(window.scrollTo).toHaveBeenLastCalledWith(0, 0);
   expect(bea.queryByText("“Bea 2”")).toBeNull();
-  expect(bea.getByText("0 of 2 players voted")).toBeTruthy();
-  expect(bea.getByRole("button", { name: "Next Comic" }).disabled).toBe(true);
+  expect(bea.getByRole("button", { name: "Need 2 more votes" }).disabled).toBe(true);
 
-  room.funnies.presentation = { imageIndex: 3, revealedCount: 2 };
+  room.funnies.presentation = { imageIndex: 3, revealedCount: 1 };
   room.funnies.votes[buildVoteKey(images[3], "alex")] = {
     imageId: images[3],
     captionOwnerId: "alex",
     voterId: "alex",
   };
   await publishRoom();
-  expect(alex.getByRole("button", { name: "See Winners" }).disabled).toBe(true);
-  expect(bea.getByRole("button", { name: "See Winners" }).disabled).toBe(true);
+  expect(alex.getByRole("button", { name: "Need 1 more vote" }).disabled).toBe(true);
+  expect(bea.getByRole("button", { name: "Need 1 more vote" }).disabled).toBe(true);
   expect(results.size).toBe(0);
 
   fireEvent.click(bea.getAllByRole("button", { name: "Vote" })[0]);
   await waitFor(() => expect(room.funnies.votes[buildVoteKey(images[3], "bea")]).toBeTruthy());
+  await publishRoom();
+  expect(bea.getByRole("button", { name: "Reveal all captions to continue" }).disabled).toBe(true);
+  fireEvent.click(bea.getByRole("button", { name: "Reveal Next Caption" }));
+  await waitFor(() => expect(room.funnies.presentation.revealedCount).toBe(2));
   await publishRoom();
   expect(bea.getByRole("button", { name: "See Winners" }).disabled).toBe(false);
   fireEvent.click(alex.getByRole("button", { name: "See Winners" }));

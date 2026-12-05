@@ -203,16 +203,25 @@ test('keeps players in the lobby until a single enabled Start Game click closes 
     expect(within(namedRoom).getByRole('heading', { level: 1, name: 'Pet Waiting Room' })).toBeTruthy();
     expect(screen.getAllByRole('heading')).toHaveLength(1);
     const ready = within(namedRoom).getByRole('checkbox', { name: "I'm ready" });
-    const start = screen.getByRole('button', { name: 'Start Game' });
     expect(ready.checked).toBe(false);
-    expect(start.disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Waiting for 2 players to get ready' }).disabled).toBe(true);
+
+    await act(async () => publishPlayers(players.slice(0, 1)));
+    expect(screen.getByRole('button', { name: 'Need 2 more players' }).disabled).toBe(true);
+
+    await act(async () => publishPlayers(players.slice(0, 2)));
+    expect(screen.getByRole('button', { name: 'Need 1 more player' }).disabled).toBe(true);
+
+    await act(async () => publishPlayers([...players.slice(0, 2), { ...players[2], isReady: true }]));
+    expect(screen.getByRole('button', { name: 'Waiting for 1 player to get ready' }).disabled).toBe(true);
 
     fireEvent.click(ready);
     expect(updateDoc).toHaveBeenCalledWith('players/alex', { isReady: true });
 
     const readyPlayers = players.map(player => ({ ...player, isReady: true }));
     await act(async () => publishPlayers(readyPlayers));
-    await waitFor(() => expect(start.disabled).toBe(false));
+    const start = screen.getByRole('button', { name: 'Start Game' });
+    expect(start.disabled).toBe(false);
 
     const transaction = {
         get: jest.fn(ref => ref === 'rooms/test-room'
