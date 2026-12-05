@@ -154,7 +154,7 @@ function FunniesResults({ resultId }) {
                     <CaptionEntry entry={winner} />
                     {otherCaptions.length > 0 && (
                       <details className="space-y-2">
-                        <summary className="cursor-pointer text-sm text-muted">Other captions</summary>
+                        <summary className="text-sm">Other captions</summary>
                         <ul className="space-y-3">
                           {otherCaptions.map((entry, captionIndex) => (
                             <li key={captionIndex} className="space-y-1">

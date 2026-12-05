@@ -134,7 +134,7 @@ export default function CreateRoomForm({
       </div>
 
       {error && <p className="text-sm text-danger" role="alert">{error}</p>}
-      <button type="submit" className="btn btn-primary w-full sm:w-auto" disabled={isLoading}>
+      <button type="submit" className="btn btn-yellow w-full sm:w-auto" disabled={isLoading}>
         {isLoading ? "Creating room…" : "Create Room"}
       </button>
     </form>

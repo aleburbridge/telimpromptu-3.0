@@ -200,7 +200,7 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
         </select>
         <button
           type="button"
-          className="btn btn-secondary funnies-highlighter"
+          className="btn btn-secondary"
           aria-pressed={highlighting}
           disabled={locked}
           onClick={() => setHighlighting(!highlighting)}

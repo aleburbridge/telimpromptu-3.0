@@ -132,13 +132,22 @@
   background: var(--primary-hover);
 }
 
+.btn-yellow {
+  background: var(--yellow);
+  color: var(--canvas);
+}
+
+.btn-yellow:hover:not(:disabled) {
+  background: var(--yellow-hover);
+}
+
 .btn-secondary {
   border-color: var(--control-line);
   background: var(--surface);
   color: var(--text);
 }
 
-.btn-secondary:hover:not(:disabled) {
+.btn-secondary:where(:hover:not(:disabled)) {
   border-color: var(--accent);
   background: var(--surface-hover);
 }
@@ -148,6 +157,12 @@
   background: var(--surface);
   color: var(--muted);
   cursor: not-allowed;
+}
+
+.btn-secondary[aria-pressed="true"] {
+  border-color: var(--yellow);
+  background: var(--selected);
+  color: var(--yellow);
 }
 
 .input {
@@ -172,6 +187,31 @@
 textarea.input {
   min-height: 6rem;
   resize: vertical;
+}
+
+select:not([multiple]):not([size]) {
+  appearance: none;
+}
+
+select:not(:disabled) {
+  cursor: pointer;
+}
+
+summary {
+  display: block;
+  width: fit-content;
+  color: var(--yellow);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary:hover {
+  color: var(--text);
 }
 
 .field {
@@ -243,8 +283,9 @@ textarea.input {
 }
 
 .game-option[aria-pressed="true"] {
-  border-color: var(--accent);
+  border-color: var(--yellow);
   background: var(--selected);
+  color: var(--yellow);
 }
 
 .game-option-mark {
@@ -258,8 +299,8 @@ textarea.input {
 }
 
 .game-option[aria-pressed="true"] .game-option-mark {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--yellow);
+  background: var(--yellow);
 }
 
 .game-option[aria-pressed="true"] .game-option-mark::after {
@@ -293,10 +334,10 @@ textarea.input {
 }
 
 .room-row[data-preferred="true"] {
-  border-inline-start: 3px solid var(--accent);
+  border-inline-start: 3px solid var(--yellow);
 }
 
-button.room-row:hover {
+button.room-row:where(:hover) {
   border-color: var(--accent);
   background: var(--surface-hover);
 }
@@ -309,13 +350,7 @@ button.room-row:hover {
   width: 1rem;
   height: 1rem;
   flex: none;
-  accent-color: var(--accent);
-}
-
-.topic-vote-button[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--selected);
-  color: var(--text);
+  accent-color: var(--yellow);
 }
 
 .typing-indicator {
@@ -453,12 +488,6 @@ button.room-row:hover {
   background: white;
 }
 
-.funnies-highlighter[aria-pressed="true"] {
-  border-color: var(--yellow);
-  background: var(--selected);
-  color: var(--yellow);
-}
-
 .funnies-color-button {
   width: 2.5rem;
   height: 2.5rem;
@@ -501,11 +530,6 @@ button.room-row:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
-}
-
-.funnies-vote-button[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--selected);
 }
 
 .funnies-winners-grid {

@@ -271,7 +271,7 @@ export default function FunniesShowcasePage() {
                   <div className="funnies-caption-actions">
                     <button
                       type="button"
-                      className="btn btn-secondary funnies-vote-button"
+                      className="btn btn-secondary"
                       aria-pressed={currentUserVote?.captionOwnerId === response.playerId}
                       onClick={() => updateRound("vote", response.playerId)}
                       disabled={isUpdating}

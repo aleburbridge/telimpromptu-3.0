@@ -69,7 +69,7 @@ const BOOK_DASH_CREDITS = [
 export default function ComicCredits() {
   return (
     <details className="comic-credits text-sm text-muted">
-      <summary className="cursor-pointer">Comic credits</summary>
+      <summary>Comic credits</summary>
       <p>
         <a href="https://www.peppercarrot.com/en/miniFantasyTheater/001__Silent.html" target="_blank" rel="noreferrer">
           Morning Routine
@@ -110,7 +110,7 @@ export default function ComicCredits() {
         by Katsushika Hokusai.
       </p>
       <details>
-        <summary className="cursor-pointer">Book Dash stories</summary>
+        <summary>Book Dash stories</summary>
         <a href="https://bookdash.org/" target="_blank" rel="noreferrer">
           <img src="/book-dash-logo.png" alt="Book Dash" width="88" height="44" className="mx-auto" loading="lazy" />
         </a>

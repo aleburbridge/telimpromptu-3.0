@@ -183,14 +183,9 @@ export default function HomePage() {
             selectedGame={selectedGameType}
             onSelect={setSelectedGameType}
           />
-          <div className="flex flex-wrap items-center gap-4">
-            <Link to="/?create" className="btn btn-primary w-full sm:w-auto">
-              Create Room <span aria-hidden="true">→</span>
-            </Link>
-            {selectedGameType === GAME_TYPES.BROADCAST && (
-              <Link to="/script-review" className="text-link">Review scripts</Link>
-            )}
-          </div>
+          <Link to="/?create" className="btn btn-yellow w-full sm:w-auto">
+            Create Room <span aria-hidden="true">→</span>
+          </Link>
         </div>
       )}
       {isTestMode && (
