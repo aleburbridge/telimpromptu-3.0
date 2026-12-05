@@ -313,9 +313,12 @@ summary:hover {
   opacity: 0.35;
 }
 
-.preview-pencil {
-  display: inline-block;
+.preview-comic-caption .animated-pencil {
   font-size: 0.875rem;
+}
+
+.animated-pencil {
+  display: inline-block;
   line-height: 1;
   transform-origin: 35% 75%;
   animation: pencil-wiggle 1s steps(1, end) infinite;
@@ -505,19 +508,6 @@ summary:hover {
   display: inline-block;
   margin-inline-start: 0.35rem;
   white-space: nowrap;
-}
-
-.typing-dots {
-  display: inline-block;
-  font-family: monospace;
-  animation: typing-dots 1.2s steps(1, end) infinite;
-}
-
-@keyframes typing-dots {
-  0% { clip-path: inset(0 100% 0 0); }
-  25% { clip-path: inset(0 66.67% 0 0); }
-  50% { clip-path: inset(0 33.33% 0 0); }
-  75%, 100% { clip-path: inset(0); }
 }
 
 .lds-spinner,
@@ -723,17 +713,13 @@ summary:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .preview-pencil {
-    animation: none;
-  }
-
   .btn,
   .game-option {
     transition: none;
   }
 
-  .lds-spinner div,
-  .typing-dots {
+  .animated-pencil,
+  .lds-spinner div {
     animation: none;
   }
 }

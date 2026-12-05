@@ -229,7 +229,7 @@ function ComicPreview() {
     <div className="game-preview preview-comic" aria-hidden="true">
       <img src="/comicstrips/cats-playing-poker.jpg" alt="" />
       <div className="preview-comic-caption">
-        <span className="preview-pencil">✏️</span>
+        <span className="animated-pencil">✏️</span>
         <span className="preview-track" />
       </div>
     </div>
