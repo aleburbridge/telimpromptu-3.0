@@ -1,4 +1,4 @@
-import { TrashIcon, UndoIcon } from "@primer/octicons-react";
+import { PencilIcon, TrashIcon, UndoIcon } from "@primer/octicons-react";
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 
 const HIGHLIGHTER_YELLOW = "#ffec8b";
@@ -12,17 +12,68 @@ const COLORS = [
   { name: "Purple", value: "#8845ad" },
 ];
 const BRUSH_SIZES = {
-  Small: { dot: 6, pen: 3, highlighter: 24, eraser: 12 },
-  Medium: { dot: 12, pen: 8, highlighter: 42, eraser: 30 },
-  Large: { dot: 20, pen: 20, highlighter: 64, eraser: 60 },
+  Small: { dot: 6, width: 3, eraser: 12 },
+  Medium: { dot: 12, width: 8, eraser: 30 },
+  Large: { dot: 20, width: 20, eraser: 60 },
 };
-const COMPOSITE_OPERATIONS = {
-  pen: "source-over",
-  highlighter: "destination-over",
-  eraser: "destination-out",
-};
+const DRAWING_TOOLS = [
+  { id: "highlighter", label: "Highlighter", path: "m9 11 8-8 4 4-8 8M9 11l4 4-4 4H5v-4l4-4ZM5 19l-2 2m12 0h6" },
+  { id: "pen", label: "Pencil" },
+  { id: "eraser", label: "Eraser", path: "m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21M22 21H7M5 11l9 9" },
+  { id: "fill", label: "Paint bucket", path: "m3 3 7 7M12 3l8 8-8 8a2.83 2.83 0 0 1-4 0l-4-4a2.83 2.83 0 0 1 0-4l8-8ZM3 13h15m3 2c0 1.5-2 2.5-2 4a2 2 0 0 0 4 0c0-1.5-2-2.5-2-4Z" },
+];
+const FILL_TOLERANCE = 24;
 const UNDO_LIMIT = 12;
 const MAX_IMAGE_LENGTH = 1_000_000;
+
+function canvasPoint(canvas, event) {
+  const bounds = canvas.getBoundingClientRect();
+  return [
+    (event.clientX - bounds.left) * canvas.width / bounds.width,
+    (event.clientY - bounds.top) * canvas.height / bounds.height,
+  ];
+}
+
+function fillRegion({ data, width, height }, x, y, color) {
+  if (x < 0 || x >= width || y < 0 || y >= height) return false;
+
+  const start = y * width + x;
+  const [red, green, blue, alpha] = data.subarray(start * 4, start * 4 + 4);
+  const fill = [1, 3, 5].map((index) => parseInt(color.slice(index, index + 2), 16));
+  if (alpha === 255 && red === fill[0] && green === fill[1] && blue === fill[2]) return false;
+  fill.push(255);
+
+  const pixelCount = width * height;
+  const visited = new Uint8Array(pixelCount);
+  const pending = [];
+
+  function visit(index) {
+    if (visited[index]) return;
+    visited[index] = 1;
+    const offset = index * 4;
+    if (Math.abs(data[offset + 3] - alpha) > FILL_TOLERANCE) return;
+    if (alpha > FILL_TOLERANCE && (
+      Math.abs(data[offset] - red) > FILL_TOLERANCE ||
+      Math.abs(data[offset + 1] - green) > FILL_TOLERANCE ||
+      Math.abs(data[offset + 2] - blue) > FILL_TOLERANCE
+    )) return;
+
+    data.set(fill, offset);
+    pending.push(index);
+  }
+
+  visit(start);
+  while (pending.length) {
+    const index = pending.pop();
+    const column = index % width;
+    if (column > 0) visit(index - 1);
+    if (column < width - 1) visit(index + 1);
+    if (index >= width) visit(index - width);
+    if (index < pixelCount - width) visit(index + width);
+  }
+
+  return true;
+}
 
 function canvasHasInk(context) {
   const { width, height } = context.canvas;
@@ -65,21 +116,25 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
   const canvasRef = useRef(null);
   const history = useRef([]);
   const stroke = useRef(null);
+  const highlighterLayer = useRef(null);
   const [ready, setReady] = useState(false);
   const [hasInk, setHasInk] = useState(Boolean(initialImage));
   const [canUndo, setCanUndo] = useState(false);
   const [tool, setTool] = useState("pen");
-  const [brushes, setBrushes] = useState({
-    pen: { color: COLORS[0].value, size: "Medium" },
-    highlighter: { color: HIGHLIGHTER_YELLOW, size: "Medium" },
-    eraser: { size: "Medium" },
-  });
+  const [brushSize, setBrushSize] = useState("Medium");
+  const [eraserSize, setEraserSize] = useState("Medium");
+  const [brushColor, setBrushColor] = useState(COLORS[0].value);
+  const [highlighterColor, setHighlighterColor] = useState(HIGHLIGHTER_YELLOW);
   const sizeGroup = useId();
+  const toolGroup = useId();
   const locked = disabled || !ready;
   const highlighting = tool === "highlighter";
   const erasing = tool === "eraser";
-  const { size } = brushes[tool];
-  const { color } = brushes[erasing ? "pen" : tool];
+  const filling = tool === "fill";
+  const size = erasing ? eraserSize : brushSize;
+  const setSize = erasing ? setEraserSize : setBrushSize;
+  const color = highlighting ? highlighterColor : brushColor;
+  const setColor = highlighting ? setHighlighterColor : setBrushColor;
   const colorLabel = highlighting ? "Highlighter color" : "Brush color";
 
   useEffect(() => {
@@ -115,59 +170,90 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
     },
   }), [hasInk, ready]);
 
-  function updateBrush(settings) {
-    setBrushes((previous) => ({
-      ...previous,
-      [tool]: { ...previous[tool], ...settings },
-    }));
-  }
-
   function rememberCanvas(context) {
-    history.current.push({
-      pixels: context.getImageData(0, 0, context.canvas.width, context.canvas.height),
-      hasInk,
-    });
+    const pixels = context.getImageData(0, 0, context.canvas.width, context.canvas.height);
+    history.current.push({ pixels, hasInk });
     if (history.current.length > UNDO_LIMIT) history.current.shift();
     setCanUndo(true);
+    return pixels;
   }
 
   function draw(event) {
     const canvas = canvasRef.current;
-    const bounds = canvas.getBoundingClientRect();
-    const x = (event.clientX - bounds.left) * canvas.width / bounds.width;
-    const y = (event.clientY - bounds.top) * canvas.height / bounds.height;
+    const [x, y] = canvasPoint(canvas, event);
     const context = canvas.getContext("2d");
     const activeStroke = stroke.current;
+    const strokeContext = activeStroke.layer ?? context;
 
-    context.save();
-    context.globalCompositeOperation = activeStroke.compositeOperation;
-    context.beginPath();
+    strokeContext.save();
+    strokeContext.globalCompositeOperation = activeStroke.compositeOperation;
+    strokeContext.beginPath();
     if (activeStroke.point) {
-      context.strokeStyle = activeStroke.color;
-      context.lineWidth = activeStroke.width;
-      context.lineCap = "round";
-      context.moveTo(...activeStroke.point);
-      context.lineTo(x, y);
-      context.stroke();
+      strokeContext.strokeStyle = activeStroke.color;
+      strokeContext.lineWidth = activeStroke.width;
+      strokeContext.lineCap = "round";
+      strokeContext.moveTo(...activeStroke.point);
+      strokeContext.lineTo(x, y);
+      strokeContext.stroke();
     } else {
-      context.fillStyle = activeStroke.color;
-      context.arc(x, y, activeStroke.width / 2, 0, 2 * Math.PI);
-      context.fill();
+      strokeContext.fillStyle = activeStroke.color;
+      strokeContext.arc(x, y, activeStroke.width / 2, 0, 2 * Math.PI);
+      strokeContext.fill();
     }
-    context.restore();
+    strokeContext.restore();
+
+    if (activeStroke.layer) {
+      // Blend each stroke once so overlaps darken without leaving seams at pointer events.
+      context.putImageData(activeStroke.before, 0, 0);
+      context.save();
+      context.globalCompositeOperation = "multiply";
+      context.drawImage(activeStroke.layer.canvas, 0, 0);
+      context.restore();
+    }
     activeStroke.point = [x, y];
+    onChange(true);
+  }
+
+  function fillAtPointer(event, context) {
+    const [x, y] = canvasPoint(context.canvas, event).map(Math.floor);
+    const pixels = context.getImageData(0, 0, context.canvas.width, context.canvas.height);
+    if (!fillRegion(pixels, x, y, color)) return;
+    rememberCanvas(context);
+    context.putImageData(pixels, 0, 0);
+    setHasInk(true);
     onChange(true);
   }
 
   function startStroke(event) {
     if (locked || stroke.current || event.button !== 0 || (erasing && !hasInk)) return;
+    const canvas = canvasRef.current;
+    const context = canvas.getContext("2d");
+    if (filling) {
+      fillAtPointer(event, context);
+      return;
+    }
+
     event.currentTarget.setPointerCapture(event.pointerId);
-    rememberCanvas(canvasRef.current.getContext("2d"));
+    const before = rememberCanvas(context);
+    let layer;
+    if (highlighting) {
+      if (!highlighterLayer.current) {
+        const layerCanvas = document.createElement("canvas");
+        layerCanvas.width = canvas.width;
+        layerCanvas.height = canvas.height;
+        highlighterLayer.current = layerCanvas.getContext("2d");
+      }
+      layer = highlighterLayer.current;
+      layer.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
     stroke.current = {
       pointerId: event.pointerId,
       color,
-      width: BRUSH_SIZES[size][tool],
-      compositeOperation: COMPOSITE_OPERATIONS[tool],
+      width: BRUSH_SIZES[size][erasing ? "eraser" : "width"],
+      compositeOperation: erasing ? "destination-out" : "source-over",
+      before,
+      layer,
     };
     draw(event);
     setHasInk(true);
@@ -229,27 +315,18 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
               <button
                 key={name}
                 type="button"
-                className="funnies-color-button"
+                className={`funnies-color-button${name === "Black" ? " funnies-color-button--black" : ""}`}
                 style={{ "--brush-color": swatch }}
                 aria-label={name}
                 title={name}
                 aria-pressed={!erasing && color === swatch}
                 disabled={locked || erasing}
-                onClick={() => updateBrush({ color: swatch })}
+                onClick={() => setColor(swatch)}
               />
             );
           })}
-          <input
-            type="color"
-            className="funnies-custom-color"
-            aria-label={`Custom ${colorLabel.toLowerCase()}`}
-            title="Custom color"
-            disabled={locked || erasing}
-            value={color}
-            onChange={(event) => updateBrush({ color: event.target.value })}
-          />
         </div>
-        <div className="funnies-brush-sizes" role="radiogroup" aria-label={erasing ? "Eraser size" : "Brush size"}>
+        <div className="funnies-selector" role="radiogroup" aria-label={erasing ? "Eraser size" : "Brush size"}>
           {Object.entries(BRUSH_SIZES).map(([label, { dot }]) => (
             <label key={label} title={label}>
               <input
@@ -258,35 +335,35 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
                 name={sizeGroup}
                 aria-label={label}
                 checked={size === label}
-                disabled={locked}
-                onChange={() => updateBrush({ size: label })}
+                disabled={locked || filling}
+                onChange={() => setSize(label)}
               />
-              <span style={{ "--brush-dot-size": `${dot}px` }} aria-hidden="true" />
+              <span className="funnies-size-dot" style={{ "--brush-dot-size": `${dot}px` }} aria-hidden="true" />
             </label>
           ))}
         </div>
-        <button
-          type="button"
-          className="btn btn-secondary funnies-tool"
-          aria-pressed={highlighting}
-          disabled={locked}
-          onClick={() => setTool(highlighting ? "pen" : "highlighter")}
-        >
-          Highlighter
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary funnies-icon-button funnies-tool"
-          aria-label="Eraser"
-          aria-pressed={erasing}
-          title="Eraser"
-          disabled={locked}
-          onClick={() => setTool(erasing ? "pen" : "eraser")}
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21M22 21H7M5 11l9 9" />
-          </svg>
-        </button>
+        <div className="funnies-selector" role="radiogroup" aria-label="Drawing tool">
+          {DRAWING_TOOLS.map(({ id, label, path }) => (
+            <label key={id} title={label}>
+              <input
+                type="radio"
+                className="sr-only"
+                name={toolGroup}
+                aria-label={label}
+                checked={tool === id}
+                disabled={locked}
+                onChange={() => setTool(id)}
+              />
+              <span aria-hidden="true">
+                {path ? (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d={path} />
+                  </svg>
+                ) : <PencilIcon size={18} />}
+              </span>
+            </label>
+          ))}
+        </div>
         <button
           type="button"
           className="btn btn-secondary funnies-icon-button"
