@@ -474,6 +474,54 @@ summary:hover {
   accent-color: var(--accent);
 }
 
+.comic-source-selector {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--input-surface);
+}
+
+.comic-source-selector label {
+  display: grid;
+}
+
+.comic-source-selector label + label {
+  border-inline-start: 1px solid var(--control-line);
+}
+
+.comic-source-selector span {
+  display: grid;
+  min-height: 2.75rem;
+  place-items: center;
+  padding: 0.625rem 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.comic-source-selector input:not(:checked, :disabled, [aria-disabled="true"]) + span:hover {
+  background: var(--surface-hover);
+}
+
+.comic-source-selector input:checked + span {
+  background: var(--primary);
+  color: #fff;
+}
+
+.comic-source-selector input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+.comic-source-selector input:is(:disabled, [aria-disabled="true"]) + span {
+  cursor: not-allowed;
+}
+
 .topic-vote-button[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--selected);

@@ -6,6 +6,11 @@ import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-u
 import { canStartRoom, MIN_PLAYERS, setComicSource, startRoom } from "../utils/room-utils";
 import { DRAWN_COMICS, GAME_TYPES, getGameOptionById, normalizeGameType } from "../constants/gameTypes";
 
+const COMIC_SOURCES = {
+  provided: "Use provided comics",
+  [DRAWN_COMICS]: "Player-drawn comics",
+};
+
 export default function WaitingRoomPage() {
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -19,6 +24,7 @@ export default function WaitingRoomPage() {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
   const gameType = normalizeGameType(room ? room.gameType : localStorage.getItem("gameType"));
+  const comicSource = room?.comicSource === DRAWN_COMICS ? DRAWN_COMICS : "provided";
   const roomName = room?.roomName || initialRoom?.roomName;
   const playersNeeded = MIN_PLAYERS - players.length;
   const playersNotReady = players.filter(player => player.isReady !== true).length;
@@ -108,6 +114,7 @@ export default function WaitingRoomPage() {
   }
 
   async function handleComicSource(event) {
+    if (savingSource) return;
     setSavingSource(true);
     setError("");
     try {
@@ -159,21 +166,26 @@ export default function WaitingRoomPage() {
       <div className="grid gap-3">
         {room && gameType === GAME_TYPES.FUNNIES && (
           room.hostPlayerId === playerId ? (
-            <label className="field">
-              <span className="field-label">Comics to caption</span>
-              <select
-                className="input"
-                value={room.comicSource || "provided"}
-                onChange={handleComicSource}
-                disabled={savingSource || starting || room.isJoinable === false}
-              >
-                <option value="provided">Provided comics</option>
-                <option value={DRAWN_COMICS}>Player-drawn comics (experimental)</option>
-              </select>
-            </label>
+            <div className="comic-source-selector" role="radiogroup" aria-label="Comic source">
+              {Object.entries(COMIC_SOURCES).map(([value, label]) => (
+                <label key={value}>
+                  <input
+                    type="radio"
+                    name="comic-source"
+                    className="sr-only"
+                    value={value}
+                    checked={comicSource === value}
+                    onChange={handleComicSource}
+                    aria-disabled={savingSource || undefined}
+                    disabled={starting || room.isJoinable === false}
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
           ) : (
             <p className="text-sm text-muted">
-              {room.comicSource === DRAWN_COMICS ? "Player-drawn comics (experimental)" : "Provided comics"}
+              {comicSource === DRAWN_COMICS ? COMIC_SOURCES[DRAWN_COMICS] : "Provided comics"}
             </p>
           )
         )}

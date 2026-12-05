@@ -8,8 +8,10 @@ import { readPastSessions } from "../utils/past-sessions";
 import FunniesCaptionPage from "./FunniesCaptionPage";
 import FunniesShowcasePage from "./FunniesShowcasePage";
 import FunniesWinnersPage from "./FunniesWinnersPage";
+import WaitingRoomPage from "./WaitingRoomPage";
 
 jest.mock("../config/firebase", () => ({ IS_FIREBASE_CONFIGURED: true }));
+jest.mock("../config/axios", () => ({ get: jest.fn(), post: jest.fn() }));
 jest.mock("firebase/firestore", () => ({
   arrayRemove: jest.fn(),
   arrayUnion: jest.fn(),
@@ -45,7 +47,7 @@ let listeners;
 let results;
 function snapshot() {
   const data = JSON.parse(JSON.stringify(room));
-  return { exists: () => Boolean(data), data: () => data };
+  return { exists: () => Boolean(data), data: () => data, metadata: {} };
 }
 
 function renderPlayer(playerId, path) {
@@ -53,6 +55,7 @@ function renderPlayer(playerId, path) {
   return render(
     <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <Routes>
+        <Route path="/waiting-room" element={<WaitingRoomPage />} />
         <Route path="/funnies-caption" element={<FunniesCaptionPage />} />
         <Route path="/funnies-showcase" element={<FunniesShowcasePage />} />
         <Route path="/funnies-winners/:resultId?" element={<FunniesWinnersPage />} />
@@ -101,7 +104,8 @@ beforeEach(() => {
     onPlayers(players);
     return () => {};
   });
-  onSnapshot.mockImplementation((ref, listen) => {
+  onSnapshot.mockImplementation((ref, options, onRoom) => {
+    const listen = typeof options === "function" ? options : onRoom;
     listeners.add(listen);
     listen(snapshot());
     return () => listeners.delete(listen);
@@ -128,6 +132,27 @@ afterEach(() => {
   window.scrollTo.mockRestore();
   localStorage.clear();
   sessionStorage.clear();
+});
+
+test("keeps both comic sources visible for the host and shows guests the selected source", async () => {
+  room.hostPlayerId = "alex";
+  const host = renderPlayer("alex", "/waiting-room");
+  const hostView = within(host.container);
+  const selector = within(await hostView.findByRole("radiogroup", { name: "Comic source" }));
+  expect(hostView.queryByText("Comics to caption")).toBeNull();
+  const provided = selector.getByRole("radio", { name: "Use provided comics", checked: true });
+  const drawn = selector.getByRole("radio", { name: "Player-drawn comics", checked: false });
+
+  fireEvent.click(drawn);
+  await waitFor(() => expect(room.comicSource).toBe("drawn"));
+  await publishRoom();
+  expect(drawn.checked).toBe(true);
+  expect(provided.checked).toBe(false);
+
+  host.unmount();
+  const guest = within(renderPlayer("bea", "/waiting-room").container);
+  expect(await guest.findByText("Player-drawn comics")).toBeTruthy();
+  expect(guest.queryByRole("radio")).toBeNull();
 });
 
 test("keeps drafts while revisiting comics and submits every caption together", async () => {
