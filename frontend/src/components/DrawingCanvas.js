@@ -17,8 +17,8 @@ const BRUSH_SIZES = {
   Large: { dot: 20, width: 20, eraser: 60 },
 };
 const DRAWING_TOOLS = [
-  { id: "highlighter", label: "Highlighter", path: "m9 11 8-8 4 4-8 8M9 11l4 4-4 4H5v-4l4-4ZM5 19l-2 2m12 0h6" },
   { id: "pen", label: "Pencil" },
+  { id: "highlighter", label: "Highlighter", path: "m9 11 8-8 4 4-8 8M9 11l4 4-4 4H5v-4l4-4ZM5 19l-2 2m12 0h6" },
   { id: "eraser", label: "Eraser", path: "m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21M22 21H7M5 11l9 9" },
   { id: "fill", label: "Paint bucket", path: "m3 3 7 7M12 3l8 8-8 8a2.83 2.83 0 0 1-4 0l-4-4a2.83 2.83 0 0 1 0-4l8-8ZM3 13h15m3 2c0 1.5-2 2.5-2 4a2 2 0 0 0 4 0c0-1.5-2-2.5-2-4Z" },
 ];
