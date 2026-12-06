@@ -2,7 +2,7 @@ import { collection, doc, getDocFromServer, runTransaction, setDoc } from "fireb
 import { db } from "../config/firebase";
 import { DRAWN_COMICS, GAME_TYPES } from "../constants/gameTypes";
 
-export const DRAWING_DURATION_MS = 120_000;
+export const DRAWING_DURATION_MS = 180_000;
 export const DRAWING_SAVE_WINDOW_MS = 5_000;
 const DRAWINGS_COLLECTION = "funniesDrawings";
 
