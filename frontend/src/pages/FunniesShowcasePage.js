@@ -295,9 +295,6 @@ export default function FunniesShowcasePage({ preview }) {
               const voteCount = currentImageTallies[response.playerId] || 0;
               return (
                 <article key={response.playerId} className="funnies-caption-card">
-                  <p className="text-sm font-semibold text-muted break-words">
-                    {playersMap[response.playerId] || "Anonymous Player"}
-                  </p>
                   <p className="funnies-caption-text">{response.caption}</p>
                   <div className="funnies-caption-actions">
                     <button

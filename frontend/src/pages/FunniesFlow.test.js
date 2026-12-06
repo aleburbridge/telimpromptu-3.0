@@ -370,7 +370,10 @@ test("waits for every player to vote before advancing the showcase or opening wi
   fireEvent.click(alex.getByRole("button", { name: "Reveal Next Caption" }));
   await waitFor(() => expect(room.funnies.presentation.revealedCount).toBe(2));
   await publishRoom();
-  expect(bea.getByText("Bea 1")).toBeTruthy();
+  for (const caption of [alexAnswers[images[0]], beaAnswers[images[0]]]) {
+    const card = within(bea.getByText(caption).closest("article"));
+    expect(card.queryByText(/^(Alex|Bea)$/)).toBeNull();
+  }
 
   fireEvent.click(alex.getAllByRole("button", { name: "Vote" })[1]);
   await waitFor(() => expect(room.funnies.votes[buildVoteKey(images[0], "alex")]).toBeTruthy());
@@ -429,6 +432,8 @@ test("waits for every player to vote before advancing the showcase or opening wi
   await waitFor(() => expect(room.funnies.presentation.revealedCount).toBe(2));
   await publishRoom();
   expect(bea.getByRole("button", { name: "See Winners" }).disabled).toBe(false);
+  const lastCaption = within(bea.getByText(beaAnswers[images[3]]).closest("article"));
+  expect(lastCaption.queryByText("Bea")).toBeNull();
   fireEvent.click(alex.getByRole("button", { name: "See Winners" }));
   await waitFor(() => expect(room.funnies.presentation.imageIndex).toBe(4));
   await act(async () => fireEvent.click(bea.getByRole("button", { name: "See Winners" })));
@@ -450,8 +455,13 @@ test("waits for every player to vote before advancing the showcase or opening wi
   const finalImage = guest.getByRole("img", { name: "Comic panel 4" });
   expect(finalImage.getAttribute("src")).toBe(images[3]);
   const finalPanel = within(finalImage.closest("article"));
+  expect(finalPanel.getByText("Alex")).toBeTruthy();
   expect(finalPanel.getByText("2 votes")).toBeTruthy();
-  expect(finalPanel.getByText("Bea 4")).toBeTruthy();
+  const otherCaptions = finalPanel.getByText("Other captions");
+  fireEvent.click(otherCaptions);
+  const otherEntries = within(otherCaptions.closest("details"));
+  expect(otherEntries.getByText("Bea")).toBeTruthy();
+  expect(otherEntries.getByText("Bea 4")).toBeTruthy();
   expect(guest.queryByText("Winners")).toBeNull();
   expect(guest.queryByText(/'s drawing/)).toBeNull();
   expect(getRoomIdFromPlayerId).not.toHaveBeenCalled();
