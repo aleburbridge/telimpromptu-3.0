@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { onSnapshot, orderBy, query, where } from "firebase/firestore";
 import { roomsCollectionRef } from "../config/firebase";
 import { GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
+import { hasFinishedFunnies } from "./funnies-results";
 
 const ROOM_AGE_LIMIT_MS = 60 * 60 * 1000;
 const INITIAL_LOAD_TIMEOUT_MS = 10000;
@@ -34,13 +35,17 @@ export default function useActiveRooms() {
         window.clearTimeout(timeout);
         const cutoff = activeRoomCutoff();
         const activeRooms = snapshot.docs.flatMap(room => {
-          const { createdAt, gameType, isJoinable, roomName, teleprompterCompleted } = room.data();
+          const data = room.data();
+          const { createdAt, gameType, isJoinable, roomName, teleprompterCompleted } = data;
           const createdAtDate = createdAt instanceof Date ? createdAt : createdAt?.toDate?.();
-          const normalizedGameType = normalizeGameType(gameType);
-          if (!(createdAtDate > cutoff) || teleprompterCompleted) return [];
-          if (isJoinable === false && normalizedGameType !== GAME_TYPES.BROADCAST) return [];
+          if (!(createdAtDate > cutoff)) return [];
 
-          return [{ id: room.id, gameType: normalizedGameType, isJoinable, roomName }];
+          const normalizedGameType = normalizeGameType(gameType);
+          const isBroadcast = normalizedGameType === GAME_TYPES.BROADCAST;
+          const isFinished = isBroadcast ? teleprompterCompleted === true : hasFinishedFunnies(data);
+          if (isJoinable === false && !isBroadcast && !isFinished) return [];
+
+          return [{ id: room.id, gameType: normalizedGameType, isJoinable, isFinished, roomName }];
         });
         setRooms(activeRooms);
         setFailed(false);

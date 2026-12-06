@@ -181,17 +181,26 @@ test('reveals the home page with all active rooms after the first server snapsho
 
     act(() => publishRoom(roomListSnapshot([
         ...active,
-        snapshot({ ...room, ...recent, roomName: 'Finished', teleprompterCompleted: true }, 'finished'),
+        snapshot({ ...room, ...recent, roomName: 'Evening News', teleprompterCompleted: true }, 'finished'),
+        snapshot({
+            ...recent, roomName: 'Sunday Comics', gameType: 'funnies', isJoinable: false,
+            funnies: { images: ['/comic.webp'], presentation: { imageIndex: 1 } },
+        }, 'finished-comics'),
         snapshot({ ...recent, roomName: 'Locked comics', gameType: 'funnies', isJoinable: false }, 'locked'),
         snapshot({ ...room, roomName: 'Old', createdAt: new Date(startedAt - 3600001) }, 'old'),
     ])));
     expect(screen.getByRole('link', { name: 'Telimpromptu' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Create Room' })).toBeTruthy();
     const list = within(screen.getByRole('region', { name: 'Active rooms' }));
-    expect(list.getAllByRole('listitem')).toHaveLength(3);
+    expect(list.getAllByRole('listitem')).toHaveLength(5);
     expect(list.getByRole('button', { name: 'Pet Broadcast' })).toBeTruthy();
     expect(list.getByRole('button', { name: 'Comics Funnies' })).toBeTruthy();
     expect(list.getByText('In progress')).toBeTruthy();
+    for (const roomName of ['Evening News', 'Sunday Comics']) {
+        const row = list.getByText(roomName).closest('li');
+        expect(within(row).getByText('Finished')).toBeTruthy();
+        expect(within(row).queryByRole('button')).toBeNull();
+    }
 });
 
 test('offers a retry when the first server snapshot is delayed', () => {
@@ -444,10 +453,11 @@ test('shares a saved Teleprompter, returns home when done, and opens the replay 
         expect(screen.queryByRole('link', { name: 'Back to Home' })).toBeNull();
         await act(async () => jest.advanceTimersByTime(1));
         expect(broadcast.teleprompterCompleted).toBe(true);
-        expect(within(list).getByText('No Rooms')).toBeTruthy();
+        expect(within(list).getByText('Finished')).toBeTruthy();
 
         fireEvent.click(screen.getByRole('link', { name: 'Back to Home' }));
         const history = screen.getByRole('region', { name: 'Past sessions' });
+        expect(within(screen.getByRole('region', { name: 'Active rooms' })).getByText('Finished')).toBeTruthy();
         expect(within(history).getByRole('link', { name: /Pet Broadcast · Alex · host/ }).getAttribute('href')).toBe(sharePath);
 
         view.unmount();

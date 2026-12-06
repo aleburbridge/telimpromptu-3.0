@@ -58,7 +58,7 @@ export default function AllRoomsList({ rooms, selectedGameType, onPreviewJoin })
         <ul className="room-stack">
           {visibleRooms.map((room) => {
             const gameLabel = getGameOptionById(room.gameType).title;
-            const isJoinable = room.isJoinable !== false;
+            const isJoinable = !room.isFinished && room.isJoinable !== false;
             const RoomRow = isJoinable ? "button" : "div";
             return (
               <li key={room.id}>
@@ -77,7 +77,7 @@ export default function AllRoomsList({ rooms, selectedGameType, onPreviewJoin })
                   {isJoinable ? (
                     <span className="text-accent" aria-hidden="true">→</span>
                   ) : (
-                    <span className="text-sm text-muted">In progress</span>
+                    <span className="text-sm text-muted">{room.isFinished ? "Finished" : "In progress"}</span>
                   )}
                 </RoomRow>
               </li>
