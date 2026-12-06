@@ -116,7 +116,7 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({
     const { image, actions } = sharedBoard;
 
     function paint(base) {
-      if (!active || stroke.current) return;
+      if (!active) return;
       const context = canvasRef.current.getContext("2d", { willReadFrequently: true });
       const { width, height } = context.canvas;
       const previous = paintedBoard.current;
@@ -126,7 +126,14 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({
         if (base) context.drawImage(base, 0, 0, width, height);
       }
       paintDrawingActions(context, canAppend ? actions.slice(previous.actions.length) : actions);
-      paintedBoard.current = sharedBoard;
+      const localStroke = stroke.current;
+      if (localStroke?.layer) {
+        localStroke.before = context.getImageData(0, 0, width, height);
+        blendHighlighter(context, localStroke.layer);
+      } else if (localStroke) {
+        paintDrawingActions(context, [localStroke]);
+      }
+      paintedBoard.current = localStroke ? null : sharedBoard;
       setHasInk(canvasHasInk(context));
       setReady(true);
     }

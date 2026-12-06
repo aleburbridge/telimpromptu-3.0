@@ -127,7 +127,7 @@ export default function PromptAnswering({ preview }) {
         )}
       </div>
       <PlayersAndRoles players={players} pendingPlayerIds={pendingPlayerIds} />
-      {waitingForAnswers && <SharedDrawingCanvas preview={preview} />}
+      {waitingForAnswers && <SharedDrawingCanvas roomId={roomId} preview={preview} />}
     </div>
   );
 }

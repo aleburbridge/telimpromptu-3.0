@@ -91,7 +91,7 @@ beforeEach(() => {
     deleteDoc.mockResolvedValue();
     updateDoc.mockResolvedValue();
     onSnapshot.mockImplementation((ref, options, onRoom) => {
-        if (ref === 'db/waitingCanvas/global') return jest.fn();
+        if (ref === 'db/rooms/test-room/waitingCanvas/board') return jest.fn();
         publishRoom = typeof options === 'function' ? options : onRoom;
         publishRoom(snapshot(room));
         return jest.fn();
@@ -560,6 +560,7 @@ test('shows the pencil until each player submits all assigned prompts', async ()
     expect(pencil(alex)).toBeNull();
     expect(pencil(beka)).toBeTruthy();
     expect(screen.getByLabelText('Shared drawing canvas')).toBeTruthy();
+    expect(onSnapshot).toHaveBeenCalledWith('db/rooms/test-room/waitingCanvas/board', expect.any(Function), expect.any(Function));
 
     act(() => publishRoom(snapshot({ ...round, responses: { event: 'A parade', place: 'The park', reaction: 'Cheering' } })));
     expect(await screen.findByRole('heading', { name: 'Teleprompter' })).toBeTruthy();

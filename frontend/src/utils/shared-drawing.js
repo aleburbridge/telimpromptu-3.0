@@ -7,7 +7,7 @@ const CHECKPOINT_IMAGE_LIMIT = 700_000;
 const DRAWING_TOOLS = ["pen", "highlighter", "eraser", "fill"];
 
 export const emptySharedBoard = { revision: 0, image: "", actions: [] };
-export const sharedBoardRef = db => doc(db, "waitingCanvas", "global");
+export const sharedBoardRef = (db, roomId) => doc(db, "rooms", roomId, "waitingCanvas", "board");
 
 function validAction(action) {
   if (typeof action?.id !== "string" || typeof action.artistId !== "string") return false;

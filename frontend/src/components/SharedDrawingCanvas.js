@@ -11,18 +11,18 @@ function drawingId() {
   return window.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
-export default function SharedDrawingCanvas({ preview }) {
-  if (!preview && !db) return null;
+export default function SharedDrawingCanvas({ roomId, preview }) {
+  if (!preview && (!db || !roomId)) return null;
   return (
     <div className="shared-drawing space-y-2">
       <p className="section-label">Shared canvas</p>
-      {preview ? <DrawingCanvas label={label} /> : <LiveDrawingCanvas />}
+      {preview ? <DrawingCanvas label={label} /> : <LiveDrawingCanvas key={roomId} roomId={roomId} />}
     </div>
   );
 }
 
-function LiveDrawingCanvas() {
-  const ref = useMemo(() => sharedBoardRef(db), []);
+function LiveDrawingCanvas({ roomId }) {
+  const ref = useMemo(() => sharedBoardRef(db, roomId), [roomId]);
   const [artistId] = useState(() => {
     const id = drawingId();
     try {
