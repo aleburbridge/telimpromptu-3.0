@@ -137,6 +137,12 @@ export default function ComicCredits() {
           The Slant Book
         </a>.
       </p>
+      <p>
+        <a href="https://www.richjohnson.co.uk/drawing/pen/gregor-samsa" target="_blank" rel="noreferrer">
+          Gregor Samsa
+        </a>{" "}
+        by Rich Johnson.
+      </p>
       <details>
         <summary>Book Dash stories</summary>
         <a href="https://bookdash.org/" target="_blank" rel="noreferrer">

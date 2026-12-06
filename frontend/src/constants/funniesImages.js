@@ -116,6 +116,7 @@ export const FUNNIES_IMAGE_PATHS = [
   "/comicstrips/newell-the-runaway-rocking-horse.png",
   "/comicstrips/denslow-the-grabby-tree.png",
   "/comicstrips/denslow-the-candle-jump.png",
+  "/comicstrips/gregor-samsa.png",
 ];
 
 export const FUNNIES_ROUND_IMAGE_COUNT = 4;
