@@ -5,7 +5,6 @@ import CreateRoomForm from "../components/CreateRoomForm";
 import AllRoomsList from "../components/AllRoomsList";
 import GameTypeSelector from "../components/GameTypeSelector";
 import SavedComics from "../components/SavedComics";
-import SharedDrawingCanvas from "../components/SharedDrawingCanvas";
 import axios from "../config/axios";
 import { doc, runTransaction, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db, playerCollectionRef, PROJECT_ID, REGION, roomsCollectionRef } from "../config/firebase";
@@ -230,7 +229,6 @@ export default function HomePage({ rooms, roomsStatus, create, preview, savedCom
           </ul>
         </section>
       )}
-      {!showCreateRoomForm && <SharedDrawingCanvas preview={preview} />}
     </div>
   );
 }

@@ -382,7 +382,7 @@ export default function FunniesCaptionPage({ preview }) {
         pendingLabel="Has unsubmitted captions"
       />
       {!drawn && <ComicCredits />}
-      {isPlayerComplete && <SharedDrawingCanvas preview={preview} />}
+      {isPlayerComplete && pendingPlayerIds.size > 0 && <SharedDrawingCanvas preview={preview} />}
     </div>
   );
 }

@@ -74,6 +74,7 @@ function renderFlow(path) {
                 <Route path="/topic-vote" element={<TopicVotePage />} />
                 <Route path="/headline" element={<h1>The headline</h1>} />
                 <Route path="/prompt-answering" element={<PromptAnswering />} />
+                <Route path="/teleprompter" element={<h1>Teleprompter</h1>} />
             </Routes>
         </MemoryRouter>,
     );
@@ -116,6 +117,7 @@ test('shows game descriptions in setup and returns to the game picker through th
     );
 
     expect(screen.queryByRole('region', { name: 'Past sessions' })).toBeNull();
+    expect(screen.queryByLabelText('Shared drawing canvas')).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: 'Create Room' }));
     const setup = await screen.findByRole('form', { name: 'Room setup' });
     expect(screen.queryByRole('region', { name: 'Active rooms' })).toBeNull();
@@ -317,6 +319,7 @@ test('joins from Active rooms in one request and opens the lobby without a looku
 test('keeps players in the lobby until a single enabled Start Game click closes the room', async () => {
     renderFlow('/waiting-room');
     const namedRoom = await screen.findByRole('region', { name: 'Pet Waiting Room' });
+    expect(screen.queryByLabelText('Shared drawing canvas')).toBeNull();
     expect(within(namedRoom).getByRole('heading', { level: 1, name: 'Pet Waiting Room' })).toBeTruthy();
     expect(screen.getAllByRole('heading')).toHaveLength(1);
     const ready = within(namedRoom).getByRole('checkbox', { name: "I'm ready" });
@@ -530,7 +533,7 @@ test('shows the pencil until each player submits all assigned prompts', async ()
     });
 
     const eventPrompt = await screen.findByRole('textbox', { name: 'Name an event.' });
-    expect(screen.getByLabelText('Shared drawing canvas')).toBeTruthy();
+    expect(screen.queryByLabelText('Shared drawing canvas')).toBeNull();
     const list = screen.getByRole('region', { name: 'Players and roles' });
     const [alex, beka, sam] = within(list).getAllByRole('listitem');
     const pencil = player => within(player).queryByText('Has unsubmitted prompts');
@@ -552,7 +555,13 @@ test('shows the pencil until each player submits all assigned prompts', async ()
 
     act(() => publishRoom(snapshot({ ...round, responses: { event: 'A parade' } })));
     expect(pencil(alex)).toBeTruthy();
+    expect(screen.queryByLabelText('Shared drawing canvas')).toBeNull();
     act(() => publishRoom(snapshot({ ...round, responses: { event: 'A parade', place: 'The park' } })));
     expect(pencil(alex)).toBeNull();
     expect(pencil(beka)).toBeTruthy();
+    expect(screen.getByLabelText('Shared drawing canvas')).toBeTruthy();
+
+    act(() => publishRoom(snapshot({ ...round, responses: { event: 'A parade', place: 'The park', reaction: 'Cheering' } })));
+    expect(await screen.findByRole('heading', { name: 'Teleprompter' })).toBeTruthy();
+    expect(screen.queryByLabelText('Shared drawing canvas')).toBeNull();
 });

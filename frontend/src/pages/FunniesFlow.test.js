@@ -13,6 +13,7 @@ import FunniesWinnersPage from "./FunniesWinnersPage";
 import WaitingRoomPage from "./WaitingRoomPage";
 
 jest.mock("../components/DrawingCanvas", () => require("react").forwardRef(() => null));
+jest.mock("../components/SharedDrawingCanvas", () => () => <div aria-label="Shared drawing canvas" />);
 jest.mock("../config/firebase", () => ({
   IS_FIREBASE_CONFIGURED: true,
   playerCollectionRef: "players",
@@ -174,6 +175,7 @@ test("keeps drafts while revisiting comics and submits every caption together", 
   const firstView = renderPlayer("alex", "/funnies-caption");
   const first = within(firstView.container);
   const draft = await first.findByRole("textbox");
+  expect(first.queryByLabelText("Shared drawing canvas")).toBeNull();
   const roster = within(first.getByRole("region", { name: "Players" }));
   expect(within((await roster.findByText("Alex")).closest("li")).getByText("Has unsubmitted captions")).toBeTruthy();
   expect(within(roster.getByText("Bea").closest("li")).queryByText("Has unsubmitted captions")).toBeNull();
@@ -219,6 +221,7 @@ test("keeps drafts while revisiting comics and submits every caption together", 
   }).alex);
   await publishRoom();
   expect(await view.findByRole("heading", { name: "Caption showcase" })).toBeTruthy();
+  expect(view.queryByLabelText("Shared drawing canvas")).toBeNull();
 });
 
 test("shows who is still writing after a player submits their captions", async () => {
@@ -231,6 +234,7 @@ test("shows who is still writing after a player submits their captions", async (
 
   const view = within(renderPlayer("bea", "/funnies-caption").container);
   expect(await view.findByText("Your captions are in. Waiting for the other players…")).toBeTruthy();
+  expect(view.getByLabelText("Shared drawing canvas")).toBeTruthy();
   const roster = within(await view.findByRole("region", { name: "Players" }));
   await roster.findByText("Alex");
   const playerRow = (name) => within(roster.getByText(name).closest("li"));

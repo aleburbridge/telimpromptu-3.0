@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { doc, updateDoc, onSnapshot } from 'firebase/firestore';
 import { playerCollectionRef, roomsCollectionRef } from '../config/firebase';
-import SharedDrawingCanvas from '../components/SharedDrawingCanvas';
 import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from '../utils/player-utils';
 
 const TOPICS = ['Sports', 'Politics', 'Crime', 'Other'];
@@ -107,7 +106,6 @@ export default function TopicVotePage({ preview }) {
                     ))}
                 </ul>
             </section>
-            {player && <SharedDrawingCanvas preview={preview} />}
         </div>
     );
 }

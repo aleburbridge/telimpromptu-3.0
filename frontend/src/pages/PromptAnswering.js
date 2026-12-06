@@ -86,6 +86,8 @@ export default function PromptAnswering({ preview }) {
   const availablePrompts = pendingPrompts.filter(prompt =>
     [...prompt.description.matchAll(/\{!([\w-]+)\}/g)].every(([, id]) => hasAnswer(id)),
   );
+  const waitingForAnswers = player && !loadError && availablePrompts.length === 0 &&
+    [...pendingPlayerIds].some(id => id !== playerId);
   const readyToRead = promptsById.size > 0 && unansweredPrompts.length === 0;
 
   useEffect(() => {
@@ -125,7 +127,7 @@ export default function PromptAnswering({ preview }) {
         )}
       </div>
       <PlayersAndRoles players={players} pendingPlayerIds={pendingPlayerIds} />
-      {player && !loadError && !readyToRead && <SharedDrawingCanvas preview={preview} />}
+      {waitingForAnswers && <SharedDrawingCanvas preview={preview} />}
     </div>
   );
 }
