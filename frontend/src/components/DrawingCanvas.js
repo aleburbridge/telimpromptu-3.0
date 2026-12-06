@@ -55,7 +55,7 @@ function removeJpegPaper(context) {
 
 const DrawingCanvas = forwardRef(function DrawingCanvas({
   initialImage, disabled, onChange, onImageLoad, sharedBoard, onDraw, onUndo, canUndoShared,
-  label = "Comic drawing canvas",
+  label = "Comic drawing canvas", liveStrokes, onStrokePreview, readOnly,
 }, ref) {
   const canvasRef = useRef(null);
   const history = useRef([]);
@@ -63,6 +63,7 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({
   const highlighterLayer = useRef(null);
   const sharedImage = useRef(null);
   const paintedBoard = useRef(null);
+  const committedCanvas = useRef(null);
   const [ready, setReady] = useState(false);
   const [hasInk, setHasInk] = useState(Boolean(initialImage));
   const [canUndo, setCanUndo] = useState(false);
@@ -73,8 +74,8 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({
   const [highlighterColor, setHighlighterColor] = useState(HIGHLIGHTER_YELLOW);
   const sizeGroup = useId();
   const toolGroup = useId();
-  const shared = Boolean(onDraw);
-  const locked = disabled || !ready;
+  const shared = Boolean(onDraw || readOnly);
+  const locked = readOnly || disabled || !ready;
   const highlighting = tool === "highlighter";
   const erasing = tool === "eraser";
   const filling = tool === "fill";
@@ -119,13 +120,19 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({
       if (!active) return;
       const context = canvasRef.current.getContext("2d", { willReadFrequently: true });
       const { width, height } = context.canvas;
+      const committed = (committedCanvas.current ??= createDrawingContext());
       const previous = paintedBoard.current;
       const canAppend = previous?.image === image && previous.actions.every((action, index) => action.id === actions[index]?.id);
       if (!canAppend) {
-        context.clearRect(0, 0, width, height);
-        if (base) context.drawImage(base, 0, 0, width, height);
+        committed.clearRect(0, 0, width, height);
+        if (base) committed.drawImage(base, 0, 0, width, height);
       }
-      paintDrawingActions(context, canAppend ? actions.slice(previous.actions.length) : actions);
+      paintDrawingActions(committed, canAppend ? actions.slice(previous.actions.length) : actions);
+      paintedBoard.current = sharedBoard;
+
+      context.clearRect(0, 0, width, height);
+      context.drawImage(committed.canvas, 0, 0);
+      if (liveStrokes?.length) paintDrawingActions(context, liveStrokes);
       const localStroke = stroke.current;
       if (localStroke?.layer) {
         localStroke.before = context.getImageData(0, 0, width, height);
@@ -133,7 +140,6 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({
       } else if (localStroke) {
         paintDrawingActions(context, [localStroke]);
       }
-      paintedBoard.current = localStroke ? null : sharedBoard;
       setHasInk(canvasHasInk(context));
       setReady(true);
     }
@@ -148,7 +154,7 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({
       }).catch(() => paint(null));
     }
     return () => { active = false; };
-  }, [sharedBoard]);
+  }, [liveStrokes, sharedBoard]);
 
   useImperativeHandle(ref, () => ({
     getImage() {
@@ -184,6 +190,8 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({
         activeStroke.points = points.filter((_, index) => index % 4 < 2);
       }
       activeStroke.points.push(x, y);
+      const { tool, color, width } = activeStroke;
+      onStrokePreview?.({ tool, color, width, points: activeStroke.points });
     }
 
     if (activeStroke.layer) {
@@ -199,7 +207,6 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({
     const pixels = context.getImageData(0, 0, context.canvas.width, context.canvas.height);
     if (!fillRegion(pixels, x, y, color)) return;
     if (!shared) rememberCanvas(context);
-    paintedBoard.current = null;
     context.putImageData(pixels, 0, 0);
     setHasInk(true);
     onChange?.(true);
@@ -216,7 +223,6 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({
     }
 
     event.currentTarget.setPointerCapture(event.pointerId);
-    paintedBoard.current = null;
     const before = shared
       ? highlighting && context.getImageData(0, 0, canvas.width, canvas.height)
       : rememberCanvas(context);
@@ -281,6 +287,7 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({
           width={DRAWING_WIDTH}
           height={DRAWING_HEIGHT}
           aria-label={label}
+          data-read-only={readOnly || undefined}
           onPointerDown={startStroke}
           onPointerMove={(event) => {
             if (!locked && stroke.current?.pointerId === event.pointerId) draw(event);
@@ -290,84 +297,86 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({
           onLostPointerCapture={endStroke}
         />
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="funnies-colors" role="group" aria-label={colorLabel}>
-          {COLORS.map(({ name, value, highlighterValue }) => {
-            const swatch = highlighting ? highlighterValue ?? value : value;
-            return (
-              <button
-                key={name}
-                type="button"
-                className={`funnies-color-button${name === "Black" ? " funnies-color-button--black" : ""}`}
-                style={{ "--brush-color": swatch }}
-                aria-label={name}
-                title={name}
-                aria-pressed={!erasing && color === swatch}
-                disabled={locked || erasing}
-                onClick={() => setColor(swatch)}
-              />
-            );
-          })}
+      {!readOnly && (
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="funnies-colors" role="group" aria-label={colorLabel}>
+            {COLORS.map(({ name, value, highlighterValue }) => {
+              const swatch = highlighting ? highlighterValue ?? value : value;
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  className={`funnies-color-button${name === "Black" ? " funnies-color-button--black" : ""}`}
+                  style={{ "--brush-color": swatch }}
+                  aria-label={name}
+                  title={name}
+                  aria-pressed={!erasing && color === swatch}
+                  disabled={locked || erasing}
+                  onClick={() => setColor(swatch)}
+                />
+              );
+            })}
+          </div>
+          <div className="funnies-selector" role="radiogroup" aria-label={erasing ? "Eraser size" : "Brush size"}>
+            {Object.entries(BRUSH_SIZES).map(([label, { dot }]) => (
+              <label key={label} title={label}>
+                <input
+                  type="radio"
+                  className="sr-only"
+                  name={sizeGroup}
+                  aria-label={label}
+                  checked={size === label}
+                  disabled={locked || filling}
+                  onChange={() => setSize(label)}
+                />
+                <span className="funnies-size-dot" style={{ "--brush-dot-size": `${dot}px` }} aria-hidden="true" />
+              </label>
+            ))}
+          </div>
+          <div className="funnies-selector" role="radiogroup" aria-label="Drawing tool">
+            {DRAWING_TOOLS.map(({ id, label, path }) => (
+              <label key={id} title={label}>
+                <input
+                  type="radio"
+                  className="sr-only"
+                  name={toolGroup}
+                  aria-label={label}
+                  checked={tool === id}
+                  disabled={locked}
+                  onChange={() => setTool(id)}
+                />
+                <span aria-hidden="true">
+                  {path ? (
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d={path} />
+                    </svg>
+                  ) : <PencilIcon size={18} />}
+                </span>
+              </label>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary funnies-icon-button"
+            aria-label={shared ? "Undo my last action" : "Undo"}
+            title={shared ? "Undo my last action" : "Undo"}
+            onClick={shared ? onUndo : undo}
+            disabled={locked || !(shared ? canUndoShared : canUndo)}
+          >
+            <UndoIcon />
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary funnies-icon-button"
+            aria-label={shared ? "Clear shared drawing" : "Clear drawing"}
+            title={shared ? "Clear shared drawing" : "Clear drawing"}
+            onClick={shared ? () => onDraw({ tool: "clear" }) : clear}
+            disabled={locked || !hasInk}
+          >
+            <TrashIcon />
+          </button>
         </div>
-        <div className="funnies-selector" role="radiogroup" aria-label={erasing ? "Eraser size" : "Brush size"}>
-          {Object.entries(BRUSH_SIZES).map(([label, { dot }]) => (
-            <label key={label} title={label}>
-              <input
-                type="radio"
-                className="sr-only"
-                name={sizeGroup}
-                aria-label={label}
-                checked={size === label}
-                disabled={locked || filling}
-                onChange={() => setSize(label)}
-              />
-              <span className="funnies-size-dot" style={{ "--brush-dot-size": `${dot}px` }} aria-hidden="true" />
-            </label>
-          ))}
-        </div>
-        <div className="funnies-selector" role="radiogroup" aria-label="Drawing tool">
-          {DRAWING_TOOLS.map(({ id, label, path }) => (
-            <label key={id} title={label}>
-              <input
-                type="radio"
-                className="sr-only"
-                name={toolGroup}
-                aria-label={label}
-                checked={tool === id}
-                disabled={locked}
-                onChange={() => setTool(id)}
-              />
-              <span aria-hidden="true">
-                {path ? (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d={path} />
-                  </svg>
-                ) : <PencilIcon size={18} />}
-              </span>
-            </label>
-          ))}
-        </div>
-        <button
-          type="button"
-          className="btn btn-secondary funnies-icon-button"
-          aria-label={shared ? "Undo my last action" : "Undo"}
-          title={shared ? "Undo my last action" : "Undo"}
-          onClick={shared ? onUndo : undo}
-          disabled={locked || !(shared ? canUndoShared : canUndo)}
-        >
-          <UndoIcon />
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary funnies-icon-button"
-          aria-label={shared ? "Clear shared drawing" : "Clear drawing"}
-          title={shared ? "Clear shared drawing" : "Clear drawing"}
-          onClick={shared ? () => onDraw({ tool: "clear" }) : clear}
-          disabled={locked || !hasInk}
-        >
-          <TrashIcon />
-        </button>
-      </div>
+      )}
     </div>
   );
 });

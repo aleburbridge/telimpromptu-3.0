@@ -673,6 +673,11 @@ summary:hover {
   border: 1px solid var(--line);
 }
 
+.funnies-drawing-canvas[data-read-only] {
+  cursor: auto;
+  touch-action: auto;
+}
+
 .funnies-player-drawing {
   background: white;
 }

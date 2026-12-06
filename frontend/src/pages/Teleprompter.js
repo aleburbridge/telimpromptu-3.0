@@ -3,6 +3,7 @@ import { CopyIcon, DashIcon, HomeIcon, PauseIcon, PlayIcon, PlusIcon, SyncIcon }
 import { doc, getDocFromServer, onSnapshot } from 'firebase/firestore';
 import { Link, useParams } from 'react-router-dom';
 import ShareLink from '../components/ShareLink';
+import SharedDrawingCanvas from '../components/SharedDrawingCanvas';
 import { GAME_TYPES } from '../constants/gameTypes';
 import { db } from '../config/firebase';
 import { getRoomIdFromPlayerId } from '../utils/player-utils';
@@ -242,6 +243,9 @@ function RoomTeleprompter({ roomName }) {
             readingMessage={readingMessage} feedback={connectionMessage || actionMessage}
             disabled={!ready || updating} onChange={changeRoomPlayback}
             showHome={completed || Boolean(loadError)} resultId={resultId}
+            finishedDrawing={completed && roomId && (
+                <div className="teleprompter-drawing"><SharedDrawingCanvas roomId={roomId} readOnly /></div>
+            )}
             controls={<>
                 {room?.roomName && (
                     <TeleprompterButton label="Copy live room link" icon={CopyIcon} onClick={copyRoomLink} />
@@ -328,7 +332,7 @@ function TeleprompterReplay({ resultId, preview }) {
 
 function TeleprompterScreen({
     layout, playback, clockOffset, readingMessage, feedback, disabled, onChange, controls, showHome, resultId,
-    homePath = '/', sharePath = resultId ? teleprompterReplayPath(resultId) : null,
+    homePath = '/', sharePath = resultId ? teleprompterReplayPath(resultId) : null, finishedDrawing,
 }) {
     return (
         <div className="teleprompter">
@@ -358,6 +362,7 @@ function TeleprompterScreen({
                     <ShareLink path={sharePath} label="Share teleprompter" iconOnly />
                 </div>
             )}
+            {finishedDrawing}
         </div>
     );
 }

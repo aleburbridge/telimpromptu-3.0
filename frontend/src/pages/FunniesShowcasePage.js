@@ -145,7 +145,7 @@ export default function FunniesShowcasePage({ preview }) {
       }
       if (nextRound.hasFinished) {
         rememberFunniesSession(data.funnies.resultsId, data.roomName, playersMap[playerId]);
-        navigate(funniesWinnersPath(data.funnies.resultsId), { replace: true });
+        navigate(funniesWinnersPath(data.funnies.resultsId), { replace: true, state: { canvasRoomId: roomId } });
         return;
       }
 

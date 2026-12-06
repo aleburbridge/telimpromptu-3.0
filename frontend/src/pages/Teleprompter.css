@@ -97,3 +97,8 @@
   width: min(100%, 420px);
   padding-top: 8px;
 }
+
+.teleprompter-drawing {
+  width: min(100%, 24rem, 44vh);
+  margin-block-start: 0.75rem;
+}

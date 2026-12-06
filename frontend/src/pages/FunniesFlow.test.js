@@ -13,7 +13,9 @@ import FunniesWinnersPage from "./FunniesWinnersPage";
 import WaitingRoomPage from "./WaitingRoomPage";
 
 jest.mock("../components/DrawingCanvas", () => require("react").forwardRef(() => null));
-jest.mock("../components/SharedDrawingCanvas", () => () => <div aria-label="Shared drawing canvas" />);
+jest.mock("../components/SharedDrawingCanvas", () => ({ roomId, readOnly }) => (
+  <div aria-label="Shared drawing canvas" data-room-id={roomId} data-read-only={readOnly} />
+));
 jest.mock("../config/firebase", () => ({
   IS_FIREBASE_CONFIGURED: true,
   playerCollectionRef: "players",
@@ -155,6 +157,9 @@ test("keeps both comic sources visible for the host and shows guests the selecte
   const host = renderPlayer("alex", "/waiting-room");
   const hostView = within(host.container);
   const selector = within(await hostView.findByRole("radiogroup", { name: "Comic source" }));
+  expect(hostView.queryByLabelText("Shared drawing canvas")).toBeNull();
+  fireEvent.click(hostView.getByRole("button", { name: "Show canvas" }));
+  expect(hostView.getByLabelText("Shared drawing canvas").dataset.roomId).toBe("room");
   expect(hostView.queryByText("Comics to caption")).toBeNull();
   const provided = selector.getByRole("radio", { name: "Use provided comics", checked: true });
   const drawn = selector.getByRole("radio", { name: "Player-drawn comics", checked: false });
@@ -444,6 +449,9 @@ test("waits for every player to vote before advancing the showcase or opening wi
   expect(room.funnies.resultsId).toMatch(/^[A-Za-z0-9]{6}$/);
   expect(sharePath).toBe(`/funnies-winners/${room.funnies.resultsId}`);
   expect((await bea.findByRole("link", { name: /funnies-winners/ })).href).toBe(shareLink);
+  const finishedCanvas = await alex.findByLabelText("Shared drawing canvas");
+  expect(finishedCanvas.dataset.roomId).toBe("room");
+  expect(finishedCanvas.dataset.readOnly).toBe("true");
   expect(readPastSessions()).toEqual([{ gameType: "funnies", path: sharePath, title: "Funnies", playerName: "Alex" }]);
 
   room = null;
@@ -452,6 +460,7 @@ test("waits for every player to vote before advancing the showcase or opening wi
   getListOfPlayersFromRoomId.mockClear();
   const guest = within(renderPlayer(null, sharePath).container);
   expect(await guest.findByText("Alex 4")).toBeTruthy();
+  expect(guest.queryByLabelText("Shared drawing canvas")).toBeNull();
   const finalImage = guest.getByRole("img", { name: "Comic panel 4" });
   expect(finalImage.getAttribute("src")).toBe(images[3]);
   const finalPanel = within(finalImage.closest("article"));

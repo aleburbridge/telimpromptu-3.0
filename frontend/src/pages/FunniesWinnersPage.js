@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { doc, getDocFromServer, runTransaction } from "firebase/firestore";
 import { db, IS_FIREBASE_CONFIGURED } from "../config/firebase";
 import ComicCredits from "../components/ComicCredits";
 import ComicImage from "../components/ComicImage";
 import ShareLink from "../components/ShareLink";
+import SharedDrawingCanvas from "../components/SharedDrawingCanvas";
 import { GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
 import { isComicSaved, saveComicToPool } from "../utils/funnies-comic-pool";
 import { drawingPlayerId, isDrawingComic } from "../utils/funnies-drawings";
@@ -96,6 +97,7 @@ function SaveComicButton({ imageId }) {
 
 function FunniesResults({ resultId, preview }) {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [panels, setPanels] = useState(preview?.panels ?? null);
   const [error, setError] = useState("");
 
@@ -115,7 +117,7 @@ function FunniesResults({ resultId, preview }) {
           const roomId = playerId && await getRoomIdFromPlayerId(playerId);
           if (!active) return;
           const path = roomId ? await getOrArchiveRoomResults(roomId, playerId) : "/";
-          if (active) navigate(path, { replace: true });
+          if (active) navigate(path, { replace: true, state: { canvasRoomId: roomId } });
           return;
         }
 
@@ -220,6 +222,7 @@ function FunniesResults({ resultId, preview }) {
       </section>
 
       {panels.some(({ imageId }) => !isDrawingComic(imageId)) && <ComicCredits />}
+      {state?.canvasRoomId && <SharedDrawingCanvas roomId={state.canvasRoomId} readOnly />}
     </div>
   );
 }

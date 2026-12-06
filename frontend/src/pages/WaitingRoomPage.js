@@ -2,6 +2,7 @@ import React, { useState, useEffect, useId } from "react";
 import { playerCollectionRef, roomsCollectionRef } from "../config/firebase";
 import { doc, onSnapshot, updateDoc } from "firebase/firestore";
 import { useLocation, useNavigate } from "react-router-dom";
+import SharedDrawingCanvas from "../components/SharedDrawingCanvas";
 import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
 import { sampleComicPool } from "../utils/funnies-comic-pool";
 import { canStartRoom, MIN_PLAYERS, NoProvidedComicsError, setComicSource, startRoom } from "../utils/room-utils";
@@ -24,6 +25,7 @@ export default function WaitingRoomPage({ preview }) {
   const [savingReady, setSavingReady] = useState(false);
   const [savingSource, setSavingSource] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [showCanvas, setShowCanvas] = useState(false);
   const [error, setError] = useState("");
   const gameType = normalizeGameType(room ? room.gameType : localStorage.getItem("gameType"));
   const comicSource = room?.comicSource === DRAWN_COMICS ? DRAWN_COMICS : "provided";
@@ -225,6 +227,17 @@ export default function WaitingRoomPage({ preview }) {
           </button>
         </div>
       </div>
+      {room && room.isJoinable !== false && (
+        <div className="space-y-3">
+          <button type="button" className="btn btn-secondary" aria-expanded={showCanvas}
+            aria-controls={headingId + "-canvas"} onClick={() => setShowCanvas(open => !open)}>
+            {showCanvas ? "Hide canvas" : "Show canvas"}
+          </button>
+          <div id={headingId + "-canvas"} hidden={!showCanvas}>
+            {showCanvas && <SharedDrawingCanvas roomId={roomId} preview={preview} />}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

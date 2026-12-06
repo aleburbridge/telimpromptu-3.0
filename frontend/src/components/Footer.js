@@ -3,7 +3,7 @@ import { BroadcastIcon } from "@primer/octicons-react";
 export default function Footer() {
   return (
     <footer className="site-footer">
-      <p className="site-version"><BroadcastIcon /> 1.3.68</p>
+      <p className="site-version"><BroadcastIcon /> 1.3.69</p>
       <p>
         Made by{" "}
         <a href="https://github.com/aleburbridge" target="_blank" rel="noreferrer">

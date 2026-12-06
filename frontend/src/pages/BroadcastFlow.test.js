@@ -32,6 +32,7 @@ jest.mock('firebase/firestore', () => ({
     getDoc: jest.fn(),
     getDocFromServer: jest.fn(),
     getDocs: jest.fn(),
+    limit: jest.fn(),
     onSnapshot: jest.fn(),
     orderBy: jest.fn(),
     query: jest.fn(),
@@ -83,7 +84,7 @@ function renderFlow(path) {
 beforeEach(() => {
     localStorage.setItem('playerId', 'alex');
     getRoomIdFromPlayerId.mockResolvedValue('test-room');
-    collection.mockImplementation((ref, name) => `${ref}/${name}`);
+    collection.mockImplementation((ref, ...path) => [ref, ...path].join('/'));
     doc.mockImplementation((ref, ...path) => ref === 'db/teleprompterResults' ? { id: resultId } : [ref, ...path].join('/'));
     query.mockImplementation(ref => ref);
     serverTimestamp.mockReturnValue('server timestamp');
@@ -91,7 +92,7 @@ beforeEach(() => {
     deleteDoc.mockResolvedValue();
     updateDoc.mockResolvedValue();
     onSnapshot.mockImplementation((ref, options, onRoom) => {
-        if (ref === 'db/rooms/test-room/waitingCanvas/board') return jest.fn();
+        if (ref === 'db/rooms/test-room/waitingCanvas/board' || ref === 'db/rooms/test-room/waitingCanvasStrokes') return jest.fn();
         publishRoom = typeof options === 'function' ? options : onRoom;
         publishRoom(snapshot(room));
         return jest.fn();
@@ -320,6 +321,10 @@ test('keeps players in the lobby until a single enabled Start Game click closes 
     renderFlow('/waiting-room');
     const namedRoom = await screen.findByRole('region', { name: 'Pet Waiting Room' });
     expect(screen.queryByLabelText('Shared drawing canvas')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show canvas', expanded: false }));
+    expect(screen.getByLabelText('Shared drawing canvas')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide canvas', expanded: true }));
+    expect(screen.queryByLabelText('Shared drawing canvas')).toBeNull();
     expect(within(namedRoom).getByRole('heading', { level: 1, name: 'Pet Waiting Room' })).toBeTruthy();
     expect(screen.getAllByRole('heading')).toHaveLength(1);
     const ready = within(namedRoom).getByRole('checkbox', { name: "I'm ready" });
@@ -401,6 +406,7 @@ test('shares a saved Teleprompter, returns home when done, and opens the replay 
             publishList?.(roomListSnapshot([roomSnapshot]));
         };
         onSnapshot.mockImplementation((ref, options, onRoom) => {
+            if (ref === 'db/rooms/test-room/waitingCanvas/board') return jest.fn();
             if (ref === 'rooms') publishList = onRoom;
             else publishPlayback = onRoom;
             publish();
@@ -454,9 +460,11 @@ test('shares a saved Teleprompter, returns home when done, and opens the replay 
         await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Play' })));
         await act(async () => jest.advanceTimersByTime(1279));
         expect(within(list).getByText('Pet')).toBeTruthy();
+        expect(screen.queryByLabelText('Shared drawing canvas')).toBeNull();
         expect(screen.queryByRole('link', { name: 'Back to Home' })).toBeNull();
         await act(async () => jest.advanceTimersByTime(1));
         expect(broadcast.teleprompterCompleted).toBe(true);
+        expect(screen.getByLabelText('Shared drawing canvas').dataset.readOnly).toBe('true');
         expect(within(list).getByText('Finished')).toBeTruthy();
 
         fireEvent.click(screen.getByRole('link', { name: 'Back to Home' }));

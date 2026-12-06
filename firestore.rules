@@ -16,15 +16,15 @@ service cloud.firestore {
     match /rooms/{roomId} {
       allow read, write: if true;
 
+      function roomExists() {
+        return exists(/databases/$(database)/documents/rooms/$(roomId));
+      }
+
       match /{subcollection}/{document=**} {
-        allow read, write: if subcollection != 'waitingCanvas';
+        allow read, write: if !(subcollection in ['waitingCanvas', 'waitingCanvasStrokes']);
       }
 
       match /waitingCanvas/board {
-        function roomExists() {
-          return exists(/databases/$(database)/documents/rooms/$(roomId));
-        }
-
         function validBoard() {
           let board = request.resource.data;
           return board.keys().hasOnly(['revision', 'image', 'actions'])
@@ -39,6 +39,27 @@ service cloud.firestore {
         allow get: if roomExists();
         allow create: if roomExists() && validBoard() && request.resource.data.revision == 1;
         allow update: if roomExists() && validBoard() && request.resource.data.revision == resource.data.revision + 1;
+      }
+
+      match /waitingCanvasStrokes/{strokeId} {
+        function validStroke() {
+          let stroke = request.resource.data;
+          return stroke.keys().hasOnly(['id', 'artistId', 'tool', 'color', 'width', 'points', 'updatedAt'])
+            && stroke.id == strokeId
+            && stroke.artistId is string
+            && stroke.artistId.size() <= 80
+            && stroke.tool in ['pen', 'highlighter', 'eraser']
+            && stroke.color is string
+            && stroke.color.matches('#[0-9A-Fa-f]{6}')
+            && stroke.width in [3, 8, 12, 20, 30, 60]
+            && stroke.points is list
+            && stroke.points.size() >= 2
+            && stroke.points.size() <= 640
+            && stroke.updatedAt == request.time;
+        }
+
+        allow read, delete: if roomExists();
+        allow create, update: if roomExists() && validStroke();
       }
     }
 
