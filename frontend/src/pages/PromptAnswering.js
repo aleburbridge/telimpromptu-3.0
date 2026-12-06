@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { roomsCollectionRef } from "../config/firebase";
 import PlayersAndRoles from "../components/PlayersAndRoles";
 import PromptField from "../components/PromptField";
+import SharedDrawingCanvas from "../components/SharedDrawingCanvas";
 import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
 import {
   fillPromptPlaceholders, getPromptOwners, getRoomScriptSegments, getScriptPromptsById,
@@ -124,6 +125,7 @@ export default function PromptAnswering({ preview }) {
         )}
       </div>
       <PlayersAndRoles players={players} pendingPlayerIds={pendingPlayerIds} />
+      {player && !loadError && !readyToRead && <SharedDrawingCanvas preview={preview} />}
     </div>
   );
 }

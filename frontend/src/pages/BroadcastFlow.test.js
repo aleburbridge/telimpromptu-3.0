@@ -90,6 +90,7 @@ beforeEach(() => {
     deleteDoc.mockResolvedValue();
     updateDoc.mockResolvedValue();
     onSnapshot.mockImplementation((ref, options, onRoom) => {
+        if (ref === 'db/waitingCanvas/global') return jest.fn();
         publishRoom = typeof options === 'function' ? options : onRoom;
         publishRoom(snapshot(room));
         return jest.fn();
@@ -129,7 +130,7 @@ test('shows game descriptions in setup and returns to the game picker through th
     expect(screen.queryByText('Choose a game')).toBeNull();
     expect(screen.queryByRole('form', { name: 'Room setup' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Active rooms' })).toBeTruthy();
-    expect(onSnapshot).toHaveBeenCalledTimes(1);
+    expect(onSnapshot.mock.calls.filter(([ref]) => ref === 'rooms')).toHaveLength(1);
 });
 
 test('opens room setup while active rooms are loading or unavailable', () => {
@@ -529,6 +530,7 @@ test('shows the pencil until each player submits all assigned prompts', async ()
     });
 
     const eventPrompt = await screen.findByRole('textbox', { name: 'Name an event.' });
+    expect(screen.getByLabelText('Shared drawing canvas')).toBeTruthy();
     const list = screen.getByRole('region', { name: 'Players and roles' });
     const [alex, beka, sam] = within(list).getAllByRole('listitem');
     const pencil = player => within(player).queryByText('Has unsubmitted prompts');

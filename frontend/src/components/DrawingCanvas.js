@@ -1,5 +1,9 @@
 import { PencilIcon, TrashIcon, UndoIcon } from "@primer/octicons-react";
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
+import {
+  blendHighlighter, canvasHasInk, createDrawingContext, DRAWING_HEIGHT, DRAWING_WIDTH,
+  drawStrokePoint, encodeDrawing, fillRegion, loadDrawingImage, paintDrawingActions,
+} from "../utils/drawing-canvas";
 
 const HIGHLIGHTER_YELLOW = "#ffec8b";
 const COLORS = [
@@ -22,9 +26,8 @@ const DRAWING_TOOLS = [
   { id: "eraser", label: "Eraser", path: "m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21M22 21H7M5 11l9 9" },
   { id: "fill", label: "Paint bucket", path: "m3 3 7 7M12 3l8 8-8 8a2.83 2.83 0 0 1-4 0l-4-4a2.83 2.83 0 0 1 0-4l8-8ZM3 13h15m3 2c0 1.5-2 2.5-2 4a2 2 0 0 0 4 0c0-1.5-2-2.5-2-4Z" },
 ];
-const FILL_TOLERANCE = 24;
 const UNDO_LIMIT = 12;
-const MAX_IMAGE_LENGTH = 1_000_000;
+const MAX_STROKE_POINTS = 320;
 
 function canvasPoint(canvas, event) {
   const bounds = canvas.getBoundingClientRect();
@@ -32,56 +35,6 @@ function canvasPoint(canvas, event) {
     (event.clientX - bounds.left) * canvas.width / bounds.width,
     (event.clientY - bounds.top) * canvas.height / bounds.height,
   ];
-}
-
-function fillRegion({ data, width, height }, x, y, color) {
-  if (x < 0 || x >= width || y < 0 || y >= height) return false;
-
-  const start = y * width + x;
-  const [red, green, blue, alpha] = data.subarray(start * 4, start * 4 + 4);
-  const fill = [1, 3, 5].map((index) => parseInt(color.slice(index, index + 2), 16));
-  if (alpha === 255 && red === fill[0] && green === fill[1] && blue === fill[2]) return false;
-  fill.push(255);
-
-  const pixelCount = width * height;
-  const visited = new Uint8Array(pixelCount);
-  const pending = [];
-
-  function visit(index) {
-    if (visited[index]) return;
-    visited[index] = 1;
-    const offset = index * 4;
-    if (Math.abs(data[offset + 3] - alpha) > FILL_TOLERANCE) return;
-    if (alpha > FILL_TOLERANCE && (
-      Math.abs(data[offset] - red) > FILL_TOLERANCE ||
-      Math.abs(data[offset + 1] - green) > FILL_TOLERANCE ||
-      Math.abs(data[offset + 2] - blue) > FILL_TOLERANCE
-    )) return;
-
-    data.set(fill, offset);
-    pending.push(index);
-  }
-
-  visit(start);
-  while (pending.length) {
-    const index = pending.pop();
-    const column = index % width;
-    if (column > 0) visit(index - 1);
-    if (column < width - 1) visit(index + 1);
-    if (index >= width) visit(index - width);
-    if (index < pixelCount - width) visit(index + width);
-  }
-
-  return true;
-}
-
-function canvasHasInk(context) {
-  const { width, height } = context.canvas;
-  const { data } = context.getImageData(0, 0, width, height);
-  for (let alpha = 3; alpha < data.length; alpha += 4) {
-    if (data[alpha]) return true;
-  }
-  return false;
 }
 
 function removeJpegPaper(context) {
@@ -100,23 +53,16 @@ function removeJpegPaper(context) {
   context.putImageData(pixels, 0, 0);
 }
 
-function encodeDrawing(canvas) {
-  const image = canvas.toDataURL("image/png");
-  if (image.length <= MAX_IMAGE_LENGTH) return image;
-
-  // Keep dense drawings within the Firestore document size limit.
-  const smallerCanvas = document.createElement("canvas");
-  smallerCanvas.width = canvas.width / 2;
-  smallerCanvas.height = canvas.height / 2;
-  smallerCanvas.getContext("2d").drawImage(canvas, 0, 0, smallerCanvas.width, smallerCanvas.height);
-  return smallerCanvas.toDataURL("image/png");
-}
-
-const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled, onChange, onImageLoad }, ref) {
+const DrawingCanvas = forwardRef(function DrawingCanvas({
+  initialImage, disabled, onChange, onImageLoad, sharedBoard, onDraw, onUndo, canUndoShared,
+  label = "Comic drawing canvas",
+}, ref) {
   const canvasRef = useRef(null);
   const history = useRef([]);
   const stroke = useRef(null);
   const highlighterLayer = useRef(null);
+  const sharedImage = useRef(null);
+  const paintedBoard = useRef(null);
   const [ready, setReady] = useState(false);
   const [hasInk, setHasInk] = useState(Boolean(initialImage));
   const [canUndo, setCanUndo] = useState(false);
@@ -127,6 +73,7 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
   const [highlighterColor, setHighlighterColor] = useState(HIGHLIGHTER_YELLOW);
   const sizeGroup = useId();
   const toolGroup = useId();
+  const shared = Boolean(onDraw);
   const locked = disabled || !ready;
   const highlighting = tool === "highlighter";
   const erasing = tool === "eraser";
@@ -138,6 +85,7 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
   const colorLabel = highlighting ? "Highlighter color" : "Brush color";
 
   useEffect(() => {
+    if (shared) return;
     const context = canvasRef.current.getContext("2d", { willReadFrequently: true });
     context.clearRect(0, 0, context.canvas.width, context.canvas.height);
     if (!initialImage) {
@@ -155,19 +103,52 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
     image.onerror = () => {
       setHasInk(false);
       setReady(true);
-      onChange(false);
+      onChange?.(false);
       onImageLoad?.(false);
     };
     image.src = initialImage;
     return () => { image.onload = image.onerror = null; };
-  }, [initialImage, onChange, onImageLoad]);
+  }, [initialImage, onChange, onImageLoad, shared]);
+
+  useEffect(() => {
+    if (!sharedBoard) return;
+    let active = true;
+    const { image, actions } = sharedBoard;
+
+    function paint(base) {
+      if (!active || stroke.current) return;
+      const context = canvasRef.current.getContext("2d", { willReadFrequently: true });
+      const { width, height } = context.canvas;
+      const previous = paintedBoard.current;
+      const canAppend = previous?.image === image && previous.actions.every((action, index) => action.id === actions[index]?.id);
+      if (!canAppend) {
+        context.clearRect(0, 0, width, height);
+        if (base) context.drawImage(base, 0, 0, width, height);
+      }
+      paintDrawingActions(context, canAppend ? actions.slice(previous.actions.length) : actions);
+      paintedBoard.current = sharedBoard;
+      setHasInk(canvasHasInk(context));
+      setReady(true);
+    }
+
+    if (!image || sharedImage.current?.source === image) {
+      paint(image ? sharedImage.current.element : null);
+    } else {
+      loadDrawingImage(image).then(element => {
+        if (!active) return;
+        sharedImage.current = { source: image, element };
+        paint(element);
+      }).catch(() => paint(null));
+    }
+    return () => { active = false; };
+  }, [sharedBoard]);
 
   useImperativeHandle(ref, () => ({
     getImage() {
       if (!ready) return undefined;
       if (!hasInk) return null;
       const canvas = canvasRef.current;
-      if (stroke.current?.compositeOperation === "destination-out" && !canvasHasInk(canvas.getContext("2d"))) return null;
+      if (stroke.current?.tool === "eraser" && !canvasHasInk(canvas.getContext("2d"))) return null;
       return encodeDrawing(canvas);
     },
   }), [hasInk, ready]);
@@ -182,48 +163,40 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
 
   function draw(event) {
     const canvas = canvasRef.current;
-    const [x, y] = canvasPoint(canvas, event);
+    const point = canvasPoint(canvas, event);
+    const [x, y] = shared ? point.map(Math.round) : point;
     const context = canvas.getContext("2d");
     const activeStroke = stroke.current;
-    const strokeContext = activeStroke.layer ?? context;
+    if (shared && activeStroke.point?.[0] === x && activeStroke.point?.[1] === y) return;
+    drawStrokePoint(activeStroke.layer ?? context, activeStroke, x, y);
 
-    strokeContext.save();
-    strokeContext.globalCompositeOperation = activeStroke.compositeOperation;
-    strokeContext.beginPath();
-    if (activeStroke.point) {
-      strokeContext.strokeStyle = activeStroke.color;
-      strokeContext.lineWidth = activeStroke.width;
-      strokeContext.lineCap = "round";
-      strokeContext.moveTo(...activeStroke.point);
-      strokeContext.lineTo(x, y);
-      strokeContext.stroke();
-    } else {
-      strokeContext.fillStyle = activeStroke.color;
-      strokeContext.arc(x, y, activeStroke.width / 2, 0, 2 * Math.PI);
-      strokeContext.fill();
+    if (shared) {
+      const { points } = activeStroke;
+      if (points.length === MAX_STROKE_POINTS * 2) {
+        // Keep recording long strokes at lower resolution.
+        activeStroke.points = points.filter((_, index) => index % 4 < 2);
+      }
+      activeStroke.points.push(x, y);
     }
-    strokeContext.restore();
 
     if (activeStroke.layer) {
       // Blend each stroke once so overlaps darken without leaving seams at pointer events.
       context.putImageData(activeStroke.before, 0, 0);
-      context.save();
-      context.globalCompositeOperation = "multiply";
-      context.drawImage(activeStroke.layer.canvas, 0, 0);
-      context.restore();
+      blendHighlighter(context, activeStroke.layer);
     }
-    activeStroke.point = [x, y];
-    onChange(true);
+    onChange?.(true);
   }
 
   function fillAtPointer(event, context) {
     const [x, y] = canvasPoint(context.canvas, event).map(Math.floor);
     const pixels = context.getImageData(0, 0, context.canvas.width, context.canvas.height);
     if (!fillRegion(pixels, x, y, color)) return;
-    rememberCanvas(context);
+    if (!shared) rememberCanvas(context);
+    paintedBoard.current = null;
     context.putImageData(pixels, 0, 0);
     setHasInk(true);
-    onChange(true);
+    onChange?.(true);
+    onDraw?.({ tool, color, points: [x, y] });
   }
 
   function startStroke(event) {
@@ -236,24 +209,23 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
     }
 
     event.currentTarget.setPointerCapture(event.pointerId);
-    const before = rememberCanvas(context);
+    paintedBoard.current = null;
+    const before = shared
+      ? highlighting && context.getImageData(0, 0, canvas.width, canvas.height)
+      : rememberCanvas(context);
     let layer;
     if (highlighting) {
-      if (!highlighterLayer.current) {
-        const layerCanvas = document.createElement("canvas");
-        layerCanvas.width = canvas.width;
-        layerCanvas.height = canvas.height;
-        highlighterLayer.current = layerCanvas.getContext("2d");
-      }
+      highlighterLayer.current ??= createDrawingContext();
       layer = highlighterLayer.current;
       layer.clearRect(0, 0, canvas.width, canvas.height);
     }
 
     stroke.current = {
       pointerId: event.pointerId,
+      tool,
       color,
       width: BRUSH_SIZES[size][erasing ? "eraser" : "width"],
-      compositeOperation: erasing ? "destination-out" : "source-over",
+      points: shared ? [] : undefined,
       before,
       layer,
     };
@@ -265,11 +237,13 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
     const activeStroke = stroke.current;
     if (activeStroke?.pointerId !== event.pointerId) return;
     stroke.current = null;
-    if (activeStroke.compositeOperation === "destination-out") {
+    if (activeStroke.tool === "eraser") {
       const remainingInk = canvasHasInk(canvasRef.current.getContext("2d"));
       setHasInk(remainingInk);
-      onChange(remainingInk);
+      onChange?.(remainingInk);
     }
+    const { tool, color, width, points } = activeStroke;
+    onDraw?.({ tool, color, width, points });
   }
 
   function undo() {
@@ -279,7 +253,7 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
     canvasRef.current.getContext("2d").putImageData(previous.pixels, 0, 0);
     setHasInk(previous.hasInk);
     setCanUndo(history.current.length > 0);
-    onChange(previous.hasInk);
+    onChange?.(previous.hasInk);
   }
 
   function clear() {
@@ -288,7 +262,7 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
     rememberCanvas(context);
     context.clearRect(0, 0, context.canvas.width, context.canvas.height);
     setHasInk(false);
-    onChange(false);
+    onChange?.(false);
   }
 
   return (
@@ -297,9 +271,9 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
         <canvas
           ref={canvasRef}
           className="funnies-drawing-canvas"
-          width={720}
-          height={480}
-          aria-label="Comic drawing canvas"
+          width={DRAWING_WIDTH}
+          height={DRAWING_HEIGHT}
+          aria-label={label}
           onPointerDown={startStroke}
           onPointerMove={(event) => {
             if (!locked && stroke.current?.pointerId === event.pointerId) draw(event);
@@ -369,19 +343,19 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({ initialImage, disabled
         <button
           type="button"
           className="btn btn-secondary funnies-icon-button"
-          aria-label="Undo"
-          title="Undo"
-          onClick={undo}
-          disabled={locked || !canUndo}
+          aria-label={shared ? "Undo my last action" : "Undo"}
+          title={shared ? "Undo my last action" : "Undo"}
+          onClick={shared ? onUndo : undo}
+          disabled={locked || !(shared ? canUndoShared : canUndo)}
         >
           <UndoIcon />
         </button>
         <button
           type="button"
           className="btn btn-secondary funnies-icon-button"
-          aria-label="Clear drawing"
-          title="Clear drawing"
-          onClick={clear}
+          aria-label={shared ? "Clear shared drawing" : "Clear drawing"}
+          title={shared ? "Clear shared drawing" : "Clear drawing"}
+          onClick={shared ? () => onDraw({ tool: "clear" }) : clear}
           disabled={locked || !hasInk}
         >
           <TrashIcon />

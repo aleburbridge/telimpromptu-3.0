@@ -11,6 +11,7 @@ import {
 import PlayersAndRoles from "../components/PlayersAndRoles";
 import ComicCredits from "../components/ComicCredits";
 import ComicImage from "../components/ComicImage";
+import SharedDrawingCanvas from "../components/SharedDrawingCanvas";
 import { db, IS_FIREBASE_CONFIGURED } from "../config/firebase";
 import { DRAWN_COMICS, FUNNIES_TITLE, GAME_TYPES, normalizeGameType } from "../constants/gameTypes";
 import { FUNNIES_ROUND_IMAGE_COUNT } from "../constants/funniesImages";
@@ -381,6 +382,7 @@ export default function FunniesCaptionPage({ preview }) {
         pendingLabel="Has unsubmitted captions"
       />
       {!drawn && <ComicCredits />}
+      {isPlayerComplete && <SharedDrawingCanvas preview={preview} />}
     </div>
   );
 }

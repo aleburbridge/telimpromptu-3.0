@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { doc, getDoc, onSnapshot } from "firebase/firestore";
 import DrawingCanvas from "../components/DrawingCanvas";
 import PlayersAndRoles from "../components/PlayersAndRoles";
+import SharedDrawingCanvas from "../components/SharedDrawingCanvas";
 import { db, IS_FIREBASE_CONFIGURED } from "../config/firebase";
 import { DRAWN_COMICS, GAME_TYPES } from "../constants/gameTypes";
 import {
@@ -192,6 +193,9 @@ export default function FunniesDrawingPage({ preview }) {
             pendingLabel="Still drawing"
           />
         )
+      )}
+      {(finished || outOfTime) && (deadline || preview) && !roundClosed && !loadError && (
+        <SharedDrawingCanvas preview={preview} />
       )}
     </div>
   );

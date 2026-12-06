@@ -7,6 +7,7 @@ import { setRoomHeadline } from '../utils/room-utils';
 import { getRandomIdea } from '../utils/headline-ideas';
 import { getRandomEmoji } from '../utils/topic-to-emoji';
 import PlayersAndRoles from '../components/PlayersAndRoles';
+import SharedDrawingCanvas from '../components/SharedDrawingCanvas';
 import TypingIndicator from '../components/TypingIndicator';
 
 export default function HeadlinePage({ preview }) {
@@ -127,6 +128,7 @@ export default function HeadlinePage({ preview }) {
                 )}
                 <PlayersAndRoles players={players} />
             </div>
+            <SharedDrawingCanvas preview={preview} />
         </div>
     );
 }

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useId } from "react";
 import { playerCollectionRef, roomsCollectionRef } from "../config/firebase";
 import { doc, onSnapshot, updateDoc } from "firebase/firestore";
 import { useLocation, useNavigate } from "react-router-dom";
+import SharedDrawingCanvas from "../components/SharedDrawingCanvas";
 import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
 import { sampleComicPool } from "../utils/funnies-comic-pool";
 import { canStartRoom, MIN_PLAYERS, NoProvidedComicsError, setComicSource, startRoom } from "../utils/room-utils";
@@ -225,6 +226,7 @@ export default function WaitingRoomPage({ preview }) {
           </button>
         </div>
       </div>
+      {room && <SharedDrawingCanvas preview={preview} />}
     </div>
   );
 }

@@ -5,12 +5,29 @@ service cloud.firestore {
     match /{collection}/{document=**} {
       allow read, write: if !(collection in [
         'funniesResults', 'teleprompterResults', 'scriptSegmentEdits', 'scriptReviewSamples',
-        'funniesCatalog'
+        'funniesCatalog', 'waitingCanvas'
       ]);
     }
 
     match /funniesCatalog/provided {
       allow get: if true;
+    }
+
+    match /waitingCanvas/global {
+      function validBoard() {
+        let board = request.resource.data;
+        return board.keys().hasOnly(['revision', 'image', 'actions'])
+          && board.revision is int
+          && board.image is string
+          && board.image.size() <= 700000
+          && (board.image == '' || board.image.matches('data:image/png;base64,.*'))
+          && board.actions is list
+          && board.actions.size() <= 36;
+      }
+
+      allow get: if true;
+      allow create: if validBoard() && request.resource.data.revision == 1;
+      allow update: if validBoard() && request.resource.data.revision == resource.data.revision + 1;
     }
 
     match /funniesResults/{resultId} {

@@ -669,6 +669,10 @@ summary:hover {
   touch-action: none;
 }
 
+.shared-drawing .funnies-image-frame {
+  border: 1px solid var(--line);
+}
+
 .funnies-player-drawing {
   background: white;
 }
