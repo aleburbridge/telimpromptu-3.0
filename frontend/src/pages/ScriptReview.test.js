@@ -87,7 +87,12 @@ test("creates and restores a segment draft without the editor key or a working r
   fireEvent.click(screen.getByRole("button", { name: "Create a segment" }));
   fireEvent.change(screen.getByLabelText("Segment name"), { target: { value: "The Umbrella Report" } });
   fireEvent.change(screen.getByLabelText("Segment type"), { target: { value: "closing" } });
-  fireEvent.change(screen.getByLabelText("Dialogue"), { target: { value: "Take {!answer-1} with you." } });
+  const example = "I’m {@name}, and tonight we’re covering {#topic}.";
+  expect(screen.getByLabelText("Segment topic").value).toBe("other");
+  expect(screen.getByText(example)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Segment topic"), { target: { value: "weather" } });
+  fireEvent.change(screen.getByLabelText("Speaker"), { target: { value: "Jamie" } });
+  fireEvent.change(screen.getByLabelText("Dialogue"), { target: { value: `${example} Take {!answer-1} with you.` } });
   fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
   expect(screen.getByText(/Unknown placeholder/)).toBeTruthy();
 
@@ -105,6 +110,7 @@ test("creates and restores a segment draft without the editor key or a working r
   expect(screen.getByRole("heading", { name: "Closing The Umbrella Report" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "a titanium umbrella" })).toBeTruthy();
   expect(screen.getByText("Meteorologist:")).toBeTruthy();
+  expect(screen.getByText(/I’m Jamie, and tonight we’re covering Weather\./)).toBeTruthy();
 
   const draftId = draftOption.value;
   unmount();
@@ -112,9 +118,15 @@ test("creates and restores a segment draft without the editor key or a working r
   await screen.findByText("Could not load the script review");
   fireEvent.change(screen.getByLabelText("Segment drafts"), { target: { value: draftId } });
   fireEvent.click(screen.getByRole("button", { name: "Edit draft" }));
+  expect(screen.getByLabelText("Segment topic").value).toBe("weather");
+  fireEvent.change(screen.getByLabelText("Segment topic"), { target: { value: "any" } });
   fireEvent.change(screen.getByLabelText("Segment name"), { target: { value: "Revised Umbrella Report" } });
   fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
   expect(screen.getByRole("option", { name: "Revised Umbrella Report" }).value).toBe(draftId);
   expect(screen.queryByRole("option", { name: "The Umbrella Report" })).toBeNull();
+  fireEvent.change(screen.getByRole("combobox", { name: "Topic", exact: true }), { target: { value: "politics" } });
+  await screen.findByText("Could not load the script review");
+  fireEvent.change(screen.getByLabelText("Segment drafts"), { target: { value: draftId } });
+  expect(screen.getByText(/I’m Jamie, and tonight we’re covering Politics\./)).toBeTruthy();
   localStorage.clear();
 });

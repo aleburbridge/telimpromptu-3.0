@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { scriptReviewTopics } from "../constants/broadcastTopics";
 
 const storageKey = "script-review:segment-drafts";
 const segmentTypes = { introduction: "Opening", segment: "Story", closing: "Closing" };
@@ -12,17 +13,22 @@ function readDrafts() {
   }
 }
 
-export function previewDraft(draft, headline) {
+export function previewDraft(draft, activeTopic, review) {
+  const topic = !draft.topic || draft.topic === "any" ? activeTopic : draft.topic;
+  const [{ speaker }] = draft.lines;
+  const sampleName = review?.players.find(({ role }) => role === speaker.toLowerCase())?.playerName;
   return {
-    headline: headline || "Tonight’s top story",
-    players: [],
+    topic: scriptReviewTopics[topic],
+    headline: (review?.topic === topic && review.headline) || "Tonight’s top story",
+    players: [{ id: "name", role: "name", playerName: sampleName ?? speaker }],
     responses: Object.fromEntries(draft.prompts.map(({ id, sample }) => [id, sample || "Sample answer"])),
     segments: [{ ...draft, label: segmentTypes[draft.tag] }],
   };
 }
 
-export default function SegmentCreator({ selected, onSelect }) {
+export default function SegmentCreator({ selected, onSelect, defaultTopic }) {
   const savedId = useId();
+  const exampleId = useId();
   const lineNumber = useRef(0);
   const promptNumber = useRef(0);
   const [drafts, setDrafts] = useState(readDrafts);
@@ -33,7 +39,9 @@ export default function SegmentCreator({ selected, onSelect }) {
   function open(draft) {
     lineNumber.current = Math.max(0, ...(draft?.lines ?? []).map(({ id }) => id));
     promptNumber.current = Math.max(0, ...(draft?.prompts ?? []).map(({ id }) => Number(id.slice(7))));
-    setForm(draft ?? { name: "", tag: "segment", lines: [newLine()], prompts: [] });
+    setForm(draft ? { ...draft, topic: draft.topic ?? "any" } : {
+      name: "", tag: "segment", topic: defaultTopic, lines: [newLine()], prompts: [],
+    });
     setError("");
     setStatus("");
   }
@@ -53,9 +61,9 @@ export default function SegmentCreator({ selected, onSelect }) {
   function save(event) {
     event.preventDefault();
     setError("");
-    const { id, name, tag, lines, prompts } = form;
+    const { id, name, tag, topic, lines, prompts } = form;
     const draft = {
-      id: id ?? `draft-${Date.now()}-${Math.random().toString(36).slice(2)}`, name: name.trim(), tag,
+      id: id ?? `draft-${Date.now()}-${Math.random().toString(36).slice(2)}`, name: name.trim(), tag, topic,
       lines: lines.map(line => ({ ...line, speaker: line.speaker.trim(), content: line.content.trim() })),
       prompts: prompts.map(prompt => ({ ...prompt, description: prompt.description.trim(), sample: prompt.sample.trim() })),
     };
@@ -65,12 +73,12 @@ export default function SegmentCreator({ selected, onSelect }) {
       return;
     }
 
-    const placeholders = new Set(["{#headline}", ...prompts.map(({ id }) => `{!${id}}`)]);
+    const placeholders = new Set(["{#headline}", "{#topic}", "{@name}", ...prompts.map(({ id }) => `{!${id}}`)]);
     const templateText = [...lines.map(({ content }) => content), ...prompts.map(({ description }) => description)];
     const unknown = templateText.flatMap(text => text.match(/\{[!@#][^{}]*\}/g) ?? [])
       .find(token => !placeholders.has(token));
     if (unknown) {
-      setError(`Unknown placeholder ${unknown}. Use {#headline} or a placeholder from this segment’s prompts.`);
+      setError(`Unknown placeholder ${unknown}.`);
       return;
     }
 
@@ -120,6 +128,16 @@ export default function SegmentCreator({ selected, onSelect }) {
           {Object.entries(segmentTypes).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
       </label>
+      <label className="field">
+        <span className="field-label">Segment topic</span>
+        <select className="input" value={form.topic} onChange={event => setForm({ ...form, topic: event.target.value })}>
+          <option value="any">Any topic</option>
+          {Object.entries(scriptReviewTopics).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </label>
+      <p id={exampleId} className="text-sm text-muted">
+        <code>{"I’m {@name}, and tonight we’re covering {#topic}."}</code>
+      </p>
       {form.lines.map(({ id, speaker, content }, index) => (
         <fieldset className="form-fields script-review-creator-row" key={id}>
           <legend className="field-label">Line {index + 1}</legend>
@@ -130,7 +148,7 @@ export default function SegmentCreator({ selected, onSelect }) {
           </label>
           <label className="field">
             <span className="field-label">Dialogue</span>
-            <textarea className="input" value={content} required rows={3} maxLength={2000}
+            <textarea className="input" value={content} required rows={3} maxLength={2000} aria-describedby={exampleId}
               onChange={event => updateRow("lines", id, { content: event.target.value })} />
           </label>
           {form.lines.length > 1 && (
@@ -146,9 +164,6 @@ export default function SegmentCreator({ selected, onSelect }) {
           setForm({ ...form, prompts: [...form.prompts, prompt] });
         }}>Add prompt</button>
       </div>
-      <p className="text-sm text-muted">
-        Use <code>{"{#headline}"}</code> for the headline. To insert a player’s answer, paste the prompt’s placeholder into the dialogue.
-      </p>
       {form.prompts.map(({ id, description, sample }, index) => (
         <fieldset className="form-fields script-review-creator-row" key={id}>
           <legend className="field-label">Prompt {index + 1} <code>{`{!${id}}`}</code></legend>

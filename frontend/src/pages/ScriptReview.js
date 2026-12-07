@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import PromptField from "../components/PromptField";
-import { broadcastTopics } from "../constants/broadcastTopics";
+import { scriptReviewTopics } from "../constants/broadcastTopics";
 import {
   fillPromptPlaceholders, getScriptPromptsById, getScriptReview, renderTeleprompterDialogue, sendScriptReviewEdit,
 } from "../utils/scripts-utils";
@@ -8,11 +8,6 @@ import { EditorAccess, InlineScriptEdit, PromptEdits, SampleEdit } from "./Scrip
 import SegmentCreator, { previewDraft } from "./SegmentCreator";
 import "./Teleprompter.css";
 import "./ScriptReview.css";
-
-const topics = [
-  ["other", "General"],
-  ...broadcastTopics.filter(topic => topic !== "Other").sort().map(topic => [topic.toLowerCase(), topic]),
-];
 
 function SegmentSelect({ label, value, options, placeholder, onChange, action }) {
   const inputId = useId();
@@ -42,7 +37,8 @@ export default function ScriptReview({ preview }) {
   const [draft, setDraft] = useState(null);
   const { review, error } = preview ? { review: preview } : result;
   const loading = !preview && result.request !== request;
-  const displayedReview = draft ? previewDraft(draft, review?.headline) : review;
+  const activeTopic = preview?.topic ?? request.topic;
+  const displayedReview = draft ? previewDraft(draft, activeTopic, review) : review;
   const canEditPreview = editorKey && !draft;
 
   useEffect(() => {
@@ -125,7 +121,7 @@ export default function ScriptReview({ preview }) {
                   setDraft(null);
                   setRequest({ topic: event.target.value });
                 }}>
-                {topics.map(([value, name]) => <option value={value} key={value}>{name}</option>)}
+                {Object.entries(scriptReviewTopics).map(([value, name]) => <option value={value} key={value}>{name}</option>)}
               </select>
             </label>
             <button type="button" className="btn btn-primary"
@@ -168,7 +164,7 @@ export default function ScriptReview({ preview }) {
               </button>
             </div>
           )}
-          <SegmentCreator selected={draft} onSelect={selectDraft} />
+          <SegmentCreator selected={draft} onSelect={selectDraft} defaultTopic={activeTopic} />
         </div>
         <section className="script-review-preview" aria-labelledby="script-review-heading" aria-busy={!draft && loading}>
           <div className="script-review-preview-header">
