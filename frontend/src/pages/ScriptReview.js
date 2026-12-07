@@ -1,17 +1,17 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import PromptField from "../components/PromptField";
+import { broadcastTopics } from "../constants/broadcastTopics";
 import {
   fillPromptPlaceholders, getScriptPromptsById, getScriptReview, renderTeleprompterDialogue, sendScriptReviewEdit,
 } from "../utils/scripts-utils";
 import { EditorAccess, InlineScriptEdit, PromptEdits, SampleEdit } from "./ScriptReviewEditor";
+import SegmentCreator, { previewDraft } from "./SegmentCreator";
 import "./Teleprompter.css";
 import "./ScriptReview.css";
 
 const topics = [
   ["other", "General"],
-  ["crime", "Crime"],
-  ["politics", "Politics"],
-  ["sports", "Sports"],
+  ...broadcastTopics.filter(topic => topic !== "Other").sort().map(topic => [topic.toLowerCase(), topic]),
 ];
 
 function SegmentSelect({ label, value, options, placeholder, onChange, action }) {
@@ -39,8 +39,11 @@ export default function ScriptReview({ preview }) {
   const [editorKey, setEditorKey] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState("");
+  const [draft, setDraft] = useState(null);
   const { review, error } = preview ? { review: preview } : result;
   const loading = !preview && result.request !== request;
+  const displayedReview = draft ? previewDraft(draft, review?.headline) : review;
+  const canEditPreview = editorKey && !draft;
 
   useEffect(() => {
     if (preview) return;
@@ -63,7 +66,13 @@ export default function ScriptReview({ preview }) {
   function editSegments(index, removeCount, ...newIds) {
     const segmentIds = review.segments.map(({ id }) => id);
     segmentIds.splice(index, removeCount, ...newIds);
+    setDraft(null);
     setRequest({ topic: review.topic, segmentIds });
+  }
+
+  function selectDraft(nextDraft) {
+    setDraft(nextDraft);
+    if (previewRef.current) previewRef.current.scrollTop = 0;
   }
 
   async function publish(edits) {
@@ -86,8 +95,8 @@ export default function ScriptReview({ preview }) {
   }
 
   function inspectPrompt({ prompt, segmentId }) {
-    const { players, responses } = review;
-    const [filled] = fillPromptPlaceholders([prompt], review, players);
+    const { players, responses } = displayedReview;
+    const [filled] = fillPromptPlaceholders([prompt], displayedReview, players);
     setPromptPreview({ filled, definition: prompt, segmentId, players, answer: responses[prompt.id] });
     promptDialogRef.current.showModal();
   }
@@ -112,12 +121,18 @@ export default function ScriptReview({ preview }) {
             <label className="field">
               <span className="field-label">Topic</span>
               <select className="input" value={loading ? request.topic : review?.topic ?? request.topic}
-                onChange={event => setRequest({ topic: event.target.value })}>
+                onChange={event => {
+                  setDraft(null);
+                  setRequest({ topic: event.target.value });
+                }}>
                 {topics.map(([value, name]) => <option value={value} key={value}>{name}</option>)}
               </select>
             </label>
             <button type="button" className="btn btn-primary"
-              onClick={() => setRequest({ topic: review?.topic ?? request.topic })}>
+              onClick={() => {
+                setDraft(null);
+                setRequest({ topic: review?.topic ?? request.topic });
+              }}>
               Randomize script
             </button>
             {review && (
@@ -153,29 +168,35 @@ export default function ScriptReview({ preview }) {
               </button>
             </div>
           )}
+          <SegmentCreator selected={draft} onSelect={selectDraft} />
         </div>
-        <section className="script-review-preview" aria-labelledby="script-review-heading" aria-busy={loading}>
+        <section className="script-review-preview" aria-labelledby="script-review-heading" aria-busy={!draft && loading}>
           <div className="script-review-preview-header">
-            <h2 className="section-title" id="script-review-heading">Teleprompter preview</h2>
+            <div className="script-review-field-heading">
+              <h2 className="section-title" id="script-review-heading">{draft ? "Draft preview" : "Teleprompter preview"}</h2>
+              {draft && (
+                <button type="button" className="text-link" onClick={() => selectDraft(null)}>Back to broadcast</button>
+              )}
+            </div>
             <div className="script-review-legend">
-              <span>Scripted text{editorKey && " (select to edit)"}</span>
+              <span>Scripted text{canEditPreview && " (select to edit)"}</span>
               <span className="script-review-response">
-                Sample responses{review?.segments.some(segment => segment.prompts?.length) && " (select to view prompt)"}
+                Sample responses{displayedReview?.segments.some(segment => segment.prompts?.length) && " (select to view prompt)"}
               </span>
             </div>
           </div>
           <div className="script-review-screen" id="script-review-preview" ref={previewRef} role="region"
             aria-label="Scrollable teleprompter script" tabIndex={0}>
-            {review ? (
-              <ReviewDialogue key={editorKey ? request.topic : "viewer"} review={review} onInspect={inspectPrompt}
-                editor={editorKey && { publish, saving: saving || loading, inspectSample }} />
+            {displayedReview ? (
+              <ReviewDialogue key={draft?.id ?? (editorKey ? request.topic : "viewer")} review={displayedReview} onInspect={inspectPrompt}
+                editor={canEditPreview && { publish, saving: saving || loading, inspectSample }} />
             ) : (
               <p className="script-review-message" role="status">
                 {loading ? "Loading script…" : "Preview unavailable"}
               </p>
             )}
           </div>
-          {loading && review && <p className="sr-only" role="status">Updating script…</p>}
+          {!draft && loading && review && <p className="sr-only" role="status">Updating script…</p>}
         </section>
       </div>
       <dialog id="script-review-prompt" className="panel script-review-prompt-dialog" ref={promptDialogRef}
@@ -183,7 +204,7 @@ export default function ScriptReview({ preview }) {
         onCancel={event => { if (saving) event.preventDefault(); }}>
         <div className="script-review-prompt-header">
           <h2 className="section-title" id="script-review-prompt-title">
-            {promptPreview?.target ? promptPreview.label : editorKey ? "Edit prompt" : "Prompt preview"}
+            {promptPreview?.target ? promptPreview.label : canEditPreview ? "Edit prompt" : "Prompt preview"}
           </h2>
           <form method="dialog">
             <button type="submit" className="btn btn-secondary" disabled={saving} autoFocus>Close</button>
@@ -193,7 +214,7 @@ export default function ScriptReview({ preview }) {
           <SampleEdit preview={promptPreview} onSave={publish} saving={saving}
             onCancel={() => promptDialogRef.current.close()} />
         )}
-        {promptPreview?.filled && (editorKey ? (
+        {promptPreview?.filled && (canEditPreview ? (
           <PromptEdits preview={promptPreview} onSave={publish} saving={saving}
             onCancel={() => promptDialogRef.current.close()} />
         ) : (
@@ -216,7 +237,7 @@ function ReviewDialogue({ review, onInspect, editor }) {
       const player = players.find(player => player.role === role.toLowerCase());
       return { role, name: player ? `${role} (${player.playerName})` : role };
     });
-    const label = index === 0 ? "Opening" : index === segments.length - 1 ? "Closing" : `Story ${index}`;
+    const label = segment.label ?? (index === 0 ? "Opening" : index === segments.length - 1 ? "Closing" : `Story ${index}`);
     const heading = onEdit => (
       <h3 className="script-review-segment-title">
         <span>{label}</span>

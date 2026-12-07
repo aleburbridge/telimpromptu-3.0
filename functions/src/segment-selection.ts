@@ -4,6 +4,17 @@ import { Segment } from "./types";
 export const getRandomElement = <T>(items: T[]): T =>
   items[Math.floor(Math.random() * items.length)];
 
+export const weatherGuestRoles = ["meteorologist", "stormchaser"];
+
+export function prioritizeWeatherGuests(topic: string, guests: string[]) {
+  if (topic.toLowerCase() !== "weather") return guests;
+  // Give small broadcasts a weather guest before filling the remaining seats.
+  return [
+    ...guests.filter(role => weatherGuestRoles.includes(role)),
+    ...guests.filter(role => !weatherGuestRoles.includes(role)),
+  ];
+}
+
 export function segmentHasTopic(segment: Segment, topic: string) {
   return segment.topic === "any" || segment.topic.toLowerCase() === topic.toLowerCase();
 }

@@ -79,7 +79,7 @@ test("an earlier story can replace a later story's guest slot", () => {
 
 test("random reviews are cast and ordered like a live broadcast", t => {
   const random = t.mock.method(Math, "random");
-  for (const topic of ["other", "crime", "politics", "sports"]) {
+  for (const topic of ["other", "crime", "politics", "sports", "weather"]) {
     const scripts = new Set();
     for (const draw of [0, 0.4, 0.99]) {
       random.mock.mockImplementation(() => draw);
@@ -90,6 +90,7 @@ test("random reviews are cast and ordered like a live broadcast", t => {
       assert.ok(optionIds(options.closings).includes(segments.at(-1).id));
       assert.ok(players.length >= 3 && players.length <= 8);
       assert.ok(segments.filter(segment => [momStory, momClosing].includes(segment.id)).length <= 1);
+      if (topic === "weather") assert.ok(segments.some(({ id }) => id.startsWith("weather-")));
     }
     assert.ok(scripts.size > 1);
   }

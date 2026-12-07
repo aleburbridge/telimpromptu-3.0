@@ -369,23 +369,23 @@ test('shows each live vote alongside the players who have yet to vote', async ()
     const votes = await screen.findByRole('region', { name: 'Player votes' });
     await waitFor(() => expect(within(votes).getAllByText('Hasn’t voted')).toHaveLength(3));
 
-    const sports = screen.getByRole('button', { name: 'Sports' });
-    fireEvent.click(sports);
-    expect(updateDoc).toHaveBeenCalledWith('players/alex', { topicVote: 'Sports' });
+    const weather = screen.getByRole('button', { name: 'Weather' });
+    fireEvent.click(weather);
+    expect(updateDoc).toHaveBeenCalledWith('players/alex', { topicVote: 'Weather' });
     await act(async () => publishPlayers([
-        { ...players[0], topicVote: 'Sports' },
+        { ...players[0], topicVote: 'Weather' },
         { ...players[1], topicVote: 'Other' },
         players[2],
     ]));
 
     const [alex, beka, sam] = within(votes).getAllByRole('listitem');
     expect(within(alex).getByText('Alex (you)')).toBeTruthy();
-    expect(within(alex).getByText('Sports')).toBeTruthy();
+    expect(within(alex).getByText('Weather')).toBeTruthy();
     expect(within(beka).getByText('Beka')).toBeTruthy();
     expect(within(beka).getByText('Other')).toBeTruthy();
     expect(within(sam).getByText('Sam')).toBeTruthy();
     expect(within(sam).getByText('Hasn’t voted')).toBeTruthy();
-    expect(sports.disabled).toBe(true);
+    expect(weather.disabled).toBe(true);
 });
 
 test('shares a saved Teleprompter, returns home when done, and opens the replay for guests', async () => {

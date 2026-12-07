@@ -27,6 +27,13 @@ export const reviewTopics = {
       "The team's mascot is already asking for a share of the prize money.",
     ],
   },
+  weather: {
+    headline: "A Cloud Has Been Following the Number 8 Bus All Morning",
+    storyInfo: [
+      "The cloud stops raining whenever the bus stops to pick up passengers.",
+      "The transit authority is considering making the cloud pay a fare.",
+    ],
+  },
 };
 
 export const reviewSampleResponses: Readonly<Record<string, string>> = {
@@ -176,6 +183,13 @@ export const reviewSampleResponses: Readonly<Record<string, string>> = {
   "ritual-duration": "every game except the one I played in borrowed cleats",
 
   "host-story-description": "I think we'll remember exactly where we were when this stopped making sense.",
+  "weather-map-symbol": "a tiny bus with windshield wipers",
+  "weather-afternoon-forecast": "The cloud will transfer to the number 12 and rain all the way to the airport.",
+  "weather-forecast-advice": "Stand under the bus shelter until the cloud misses its connection.",
+  "weather-chase-location": "the lost-and-found desk at the bus depot",
+  "weather-chase-sighting": "a line of umbrellas boarding without paying",
+  "weather-chase-equipment": "a shower curtain clipped to a selfie stick",
+  "weather-chase-signoff": "Send somebody with a day pass. This cloud is going to outlast me.",
   "cohost-statistic": "four out of five people we surveyed agreed the news had happened sometime today",
   "musical-artist": "The Midnight Toasters",
   "cohost-lyric": "Leave the porch light on, I've got crumbs to bring home.",

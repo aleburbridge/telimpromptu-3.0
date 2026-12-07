@@ -4,7 +4,9 @@ import { FieldValue, GrpcStatus } from "firebase-admin/firestore";
 import { createHash, timingSafeEqual } from "node:crypto";
 import cors from "cors";
 import { currentSegments, segments, segmentTags } from "./segments";
-import { getRandomElement, segmentContainsOnlyTheseRoles, segmentHasTopic, selectSegments } from "./segment-selection";
+import {
+  getRandomElement, prioritizeWeatherGuests, segmentContainsOnlyTheseRoles, segmentHasTopic, selectSegments, weatherGuestRoles,
+} from "./segment-selection";
 import { assignPrompts } from "./prompt-assignments";
 import { createScriptReview, isReviewTopic } from "./script-review";
 import { loadPublishedCatalog, loadPublishedSegments, SampleEdits, SCRIPT_SAMPLES_COLLECTION } from "./script-catalog";
@@ -481,6 +483,7 @@ enum Topics {
   Sports = "sports",
   Politics = "politics",
   Crime = "crime",
+  Weather = "weather",
   Other = "any",
 }
 
@@ -534,6 +537,7 @@ const topicToRolesMap = new Map<string, string[]>([
       "victim",
     ],
   ],
+  [Topics.Weather, weatherGuestRoles],
 ]);
 
 // checks if all topics are in then tallies the votes when they are
@@ -710,7 +714,7 @@ function assignRoles(topic: string, players: Player[]) {
   }
 
   const anchors = ["host", "cohost"];
-  const guests = roles.length ? roles : ["guestexpert"];
+  const guests = prioritizeWeatherGuests(topic, roles.length ? roles : ["guestexpert"]);
   const initialRoles = [...anchors, ...guests];
   const repeatableGuests = guests.filter(role => role !== "mother");
   return players.map((player, index) => ({

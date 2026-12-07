@@ -39,3 +39,18 @@ test("casts one Mom scene at most, with a single player-choice prompt", t => {
     }
   }
 });
+
+test("puts a weather story on air for either weather guest", () => {
+  const anchors = ["host", "cohost"];
+  const scenes = [
+    ["meteorologist", "weather-forecast"],
+    ["stormchaser", "weather-storm-chase"],
+  ];
+  for (const [role, id] of scenes) {
+    const weather = selectSegments("Weather", [...anchors, role]);
+    assert.deepEqual(weather.slice(1, -1).map(segment => segment.id), [id]);
+    assert.ok(!selectSegments("Sports", [...anchors, role]).some(segment => segment.id === id));
+  }
+  const weather = selectSegments("Weather", [...anchors, ...scenes.map(([role]) => role)]);
+  assert.deepEqual(weather.slice(1, -1).map(segment => segment.id), scenes.map(([, id]) => id));
+});

@@ -25,6 +25,11 @@ const ideas = [
         'A new sport is gaining popularity: ___', 
         'Competitive ___ makes its debut on the international stage.'
     ]
+    },
+    { topic: 'weather', ideas: [
+        'Meteorologists issue the first-ever warning for falling ___.',
+        'The same rain cloud has been following ___ since Tuesday.'
+    ]
     }
 ];
 

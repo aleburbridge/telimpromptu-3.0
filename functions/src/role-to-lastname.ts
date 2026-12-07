@@ -29,4 +29,6 @@ export const roleToLastNameList = [
   { role: 'prosecutor', lastNames: ['Guilty', 'Charger'] },
   { role: 'defense', lastNames: ['Defender', 'Innocent'] },
   { role: 'victim', lastNames: ['Harmed', 'Wronged'] },
+  { role: 'meteorologist', lastNames: ['Fairweather', 'Isobar'] },
+  { role: 'stormchaser', lastNames: ['Gust', 'Raincheck'] },
 ];

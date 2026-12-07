@@ -1019,6 +1019,52 @@ const expandedSegments: Segment[] = drafts.map(({ additionalDialogue, ...segment
   };
 });
 
-export const currentSegments: Segment[] = [...expandedSegments, hostOpinionOpening];
+const weatherSegments: Segment[] = [
+  {
+    tag: segmentTags.segment,
+    id: 'weather-forecast',
+    name: 'The Five-Day Forecast',
+    topic: 'weather',
+    lines: [
+      { speaker: 'Host', content: `Let's bring in meteorologist {@meteorologist} {@meteorologist-lastname}. I think your weather map is trying to tell us something.` },
+      { speaker: 'meteorologist', content: `If you look just west of downtown, you'll see {!weather-map-symbol}. That's new. I had to draw it myself.` },
+      { speaker: 'Cohost', content: `Is that in the official forecast now?` },
+      { speaker: 'meteorologist', content: `It will be as soon as they send me a matching magnet. In the meantime, here's what to expect this afternoon.` },
+      { speaker: 'meteorologist', content: `{!weather-afternoon-forecast}` },
+      { speaker: 'Host', content: `People are getting ready to leave work. What's the one thing they should do?` },
+      { speaker: 'meteorologist', content: `{!weather-forecast-advice}` },
+      { speaker: 'Cohost', content: `That's one day down. We'll have the other four as soon as we get the magnets off the break room fridge.` },
+    ],
+    prompts: [
+      { id: 'weather-map-symbol', description: `Invent an odd symbol for a weather map about “{#headline}”. Finish “Just west of downtown, you'll see ___.”` },
+      { id: 'weather-afternoon-forecast', description: `Give a one-sentence afternoon forecast that takes “{#headline}” one step further. Say what will happen and where.` },
+      { id: 'weather-forecast-advice', description: `The afternoon forecast says “{!weather-afternoon-forecast}” Give commuters one surprisingly specific instruction.` },
+    ],
+  },
+  {
+    tag: segmentTags.segment,
+    id: 'weather-storm-chase',
+    name: 'Live from the Storm Chase',
+    topic: 'weather',
+    lines: [
+      { speaker: 'Cohost', content: `We sent storm chaser {@stormchaser} {@stormchaser-lastname} to get a closer look at “{#headline}”. Where did you end up?` },
+      { speaker: 'stormchaser', content: `I'm reporting live from {!weather-chase-location}. They asked me to keep the door shut behind me.` },
+      { speaker: 'Host', content: `What's happening out there?` },
+      { speaker: 'stormchaser', content: `About thirty seconds ago I saw {!weather-chase-sighting}. Our camera operator is still trying to get a shot of it.` },
+      { speaker: 'Cohost', content: `How are you keeping the camera dry?` },
+      { speaker: 'stormchaser', content: `With {!weather-chase-equipment}. I paid for it myself, so if anyone finds the receipt, please keep it dry.` },
+      { speaker: 'Host', content: `We've got time for one last update before we lose your signal.` },
+      { speaker: 'stormchaser', content: `{!weather-chase-signoff}` },
+    ],
+    prompts: [
+      { id: 'weather-chase-location', description: `Name a place a storm chaser could get stuck while covering “{#headline}”. Finish “I'm reporting live from ___.”` },
+      { id: 'weather-chase-sighting', description: `What odd sight might a storm chaser spot while covering “{#headline}”? Finish “About thirty seconds ago I saw ___.”` },
+      { id: 'weather-chase-equipment', description: `Name a makeshift piece of gear a storm chaser is using to protect a TV camera. Finish “With ___.”` },
+      { id: 'weather-chase-signoff', description: `Write the storm chaser's urgent final update from “{!weather-chase-location}”. Give them one short line to say before the signal cuts.` },
+    ],
+  },
+];
+
+export const currentSegments: Segment[] = [...expandedSegments, hostOpinionOpening, ...weatherSegments];
 
 export const segments: Segment[] = [...drafts.map(({ additionalDialogue, ...segment }) => segment), ...currentSegments];

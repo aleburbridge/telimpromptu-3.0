@@ -1,7 +1,9 @@
 import { roleToLastNameList } from "./role-to-lastname";
 import { getLeafPrompts, SampleEdits } from "./script-catalog";
 import { reviewSampleResponses, reviewTopics } from "./script-review-samples";
-import { canIncludeSegment, getEligibleSegments, getSegmentRoles, getStoryChoices, selectSegments } from "./segment-selection";
+import {
+  canIncludeSegment, getEligibleSegments, getSegmentRoles, getStoryChoices, prioritizeWeatherGuests, selectSegments,
+} from "./segment-selection";
 import { currentSegments, segmentTags } from "./segments";
 import { Segment } from "./types";
 
@@ -40,6 +42,8 @@ const castNames: Readonly<Record<string, string>> = {
   criminologist: "Ari",
   prosecutor: "Dana",
   defense: "Linden",
+  meteorologist: "Sky",
+  stormchaser: "Lee",
 };
 
 function randomizeRoles(roles: string[]) {
@@ -57,7 +61,8 @@ function createRandomScript(topic: string, stories: Segment[]) {
   anchors.forEach(role => guestRoles.delete(role));
   // A normal broadcast seats up to eight players, including both anchors.
   const guestCount = 1 + Math.floor(Math.random() * Math.min(6, guestRoles.size));
-  return selectSegments(topic, [...anchors, ...randomizeRoles([...guestRoles]).slice(0, guestCount)]);
+  const guests = prioritizeWeatherGuests(topic, randomizeRoles([...guestRoles]));
+  return selectSegments(topic, [...anchors, ...guests.slice(0, guestCount)]);
 }
 
 export function createScriptReview(topic: unknown, ids?: string[], catalog = currentSegments, samples: SampleEdits = {}) {

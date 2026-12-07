@@ -78,3 +78,43 @@ test("clicking white dialogue opens its inline editor and saves the script templ
     global.fetch = previousFetch;
   }
 });
+
+test("creates and restores a segment draft without the editor key or a working review API", async () => {
+  axios.get.mockRejectedValue(new Error("Offline"));
+  localStorage.clear();
+  const { unmount } = render(<ScriptReview />);
+  await screen.findByText("Could not load the script review");
+  fireEvent.click(screen.getByRole("button", { name: "Create a segment" }));
+  fireEvent.change(screen.getByLabelText("Segment name"), { target: { value: "The Umbrella Report" } });
+  fireEvent.change(screen.getByLabelText("Segment type"), { target: { value: "closing" } });
+  fireEvent.change(screen.getByLabelText("Dialogue"), { target: { value: "Take {!answer-1} with you." } });
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+  expect(screen.getByText(/Unknown placeholder/)).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Add prompt" }));
+  fireEvent.change(screen.getByLabelText("Prompt for players"), { target: { value: "What should viewers bring?" } });
+  fireEvent.change(screen.getByLabelText("Sample answer (optional)"), { target: { value: "a titanium umbrella" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add line" }));
+  const secondLine = within(screen.getByRole("group", { name: "Line 2" }));
+  fireEvent.change(secondLine.getByLabelText("Speaker"), { target: { value: "Meteorologist" } });
+  fireEvent.change(secondLine.getByLabelText("Dialogue"), { target: { value: "Good night!" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+
+  const draftOption = screen.getByRole("option", { name: "The Umbrella Report" });
+  expect(draftOption.selected).toBe(true);
+  expect(screen.getByRole("heading", { name: "Closing The Umbrella Report" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "a titanium umbrella" })).toBeTruthy();
+  expect(screen.getByText("Meteorologist:")).toBeTruthy();
+
+  const draftId = draftOption.value;
+  unmount();
+  render(<ScriptReview />);
+  await screen.findByText("Could not load the script review");
+  fireEvent.change(screen.getByLabelText("Segment drafts"), { target: { value: draftId } });
+  fireEvent.click(screen.getByRole("button", { name: "Edit draft" }));
+  fireEvent.change(screen.getByLabelText("Segment name"), { target: { value: "Revised Umbrella Report" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+  expect(screen.getByRole("option", { name: "Revised Umbrella Report" }).value).toBe(draftId);
+  expect(screen.queryByRole("option", { name: "The Umbrella Report" })).toBeNull();
+  localStorage.clear();
+});

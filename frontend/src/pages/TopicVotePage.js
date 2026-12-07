@@ -2,9 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { doc, updateDoc, onSnapshot } from 'firebase/firestore';
 import { playerCollectionRef, roomsCollectionRef } from '../config/firebase';
+import { broadcastTopics } from '../constants/broadcastTopics';
 import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from '../utils/player-utils';
-
-const TOPICS = ['Sports', 'Politics', 'Crime', 'Other'];
 
 export default function TopicVotePage({ preview }) {
     const playerId = preview?.playerId ?? localStorage.getItem('playerId');
@@ -77,7 +76,7 @@ export default function TopicVotePage({ preview }) {
                 )}
             </header>
             <div className="grid grid-cols-2 gap-3">
-                {TOPICS.map(topic => (
+                {broadcastTopics.map(topic => (
                     <button
                         key={topic}
                         type="button"

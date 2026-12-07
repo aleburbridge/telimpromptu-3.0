@@ -22,6 +22,29 @@
   margin-bottom: 1rem;
 }
 
+.script-review-creator {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.script-review-creator-row {
+  min-width: 0;
+  gap: 0.75rem;
+  padding: 0 0.75rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.script-review-creator-row legend {
+  margin: 0 0 0.75rem;
+  padding-inline: 0.25rem;
+}
+
+.script-review-creator .text-link {
+  justify-self: start;
+}
+
 .script-review-field-heading {
   display: flex;
   align-items: center;
