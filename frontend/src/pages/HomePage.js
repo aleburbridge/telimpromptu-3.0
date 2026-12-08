@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { PlayIcon } from "@primer/octicons-react";
+import { ChevronDownIcon, ChevronRightIcon, PlayIcon } from "@primer/octicons-react";
 import CreateRoomForm from "../components/CreateRoomForm";
 import AllRoomsList from "../components/AllRoomsList";
 import GameTypeSelector from "../components/GameTypeSelector";
@@ -207,26 +207,41 @@ export default function HomePage({ rooms, roomsStatus, create, preview, savedCom
         <SavedComics comics={savedComics} />
       )}
       {!showCreateRoomForm && pastSessions.length > 0 && (
-        <section className="rooms-section room-stack" aria-labelledby="past-sessions">
-          <h2 id="past-sessions" className="section-title">Past sessions</h2>
-          <ul className="room-stack">
-            {pastSessions.map(({ path, title, gameType, playerName, role }) => (
-              <li key={path}>
-                <Link to={path} className="room-row">
-                  <span className="min-w-0 break-words">
-                    <span className="room-row-title block font-semibold">{title}</span>
-                    <span className="block text-sm text-muted">
-                      {[getGameOptionById(normalizeGameType(gameType)).title, playerName, role].filter(Boolean).join(" · ")}
-                    </span>
-                  </span>
-                  <span className="text-accent" aria-hidden="true">→</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <PastSessions sessions={pastSessions} />
       )}
     </div>
+  );
+}
+
+function PastSessions({ sessions }) {
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <section className="rooms-section room-stack" aria-labelledby="past-sessions">
+      <h2 id="past-sessions" className="section-title">
+        <button type="button" className="inline-flex items-center gap-2 hover:text-accent"
+          aria-expanded={expanded} aria-controls="past-session-list"
+          onClick={() => setExpanded(wasExpanded => !wasExpanded)}>
+          Past sessions
+          {expanded ? <ChevronDownIcon aria-hidden="true" /> : <ChevronRightIcon aria-hidden="true" />}
+        </button>
+      </h2>
+      <ul id="past-session-list" hidden={!expanded} className={expanded ? "room-stack" : undefined}>
+        {expanded && sessions.map(({ path, title, gameType, playerName, role }) => (
+          <li key={path}>
+            <Link to={path} className="room-row">
+              <span className="min-w-0 break-words">
+                <span className="room-row-title block font-semibold">{title}</span>
+                <span className="block text-sm text-muted">
+                  {[getGameOptionById(normalizeGameType(gameType)).title, playerName, role].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+              <span className="text-accent" aria-hidden="true">→</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

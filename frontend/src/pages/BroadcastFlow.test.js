@@ -477,7 +477,11 @@ test('shares a saved Teleprompter, returns home when done, and opens the replay 
         fireEvent.click(screen.getByRole('link', { name: 'Back to Home' }));
         const history = screen.getByRole('region', { name: 'Past sessions' });
         expect(within(screen.getByRole('region', { name: 'Active rooms' })).getByText('Finished')).toBeTruthy();
+        expect(within(history).queryByRole('link')).toBeNull();
+        fireEvent.click(within(history).getByRole('button', { name: 'Past sessions', expanded: false }));
         expect(within(history).getByRole('link', { name: /Pet Broadcast · Alex · host/ }).getAttribute('href')).toBe(sharePath);
+        fireEvent.click(within(history).getByRole('button', { name: 'Past sessions', expanded: true }));
+        expect(within(history).queryByRole('link')).toBeNull();
 
         view.unmount();
         localStorage.clear();
