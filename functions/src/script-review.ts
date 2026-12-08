@@ -3,7 +3,7 @@ import { awardsShowSegments, awardsShowTopic } from "./awards-show";
 import { getLeafPrompts, getPartsRevision, SampleEdits } from "./script-catalog";
 import { reviewSampleResponses, reviewTopics } from "./script-review-samples";
 import {
-  canIncludeSegment, getEligibleSegments, getSegmentRoles, getStoryChoices, linkStoryUpdates, prioritizeWeatherGuests,
+  getClosingChoices, getEligibleSegments, getSegmentRoles, getStoryChoices, linkStoryUpdates, prioritizeWeatherGuests,
   selectSegments,
 } from "./segment-selection";
 import { currentSegments, segmentTags } from "./segments";
@@ -93,12 +93,12 @@ export function createScriptReview(topic: unknown, ids?: string[], catalog = cur
     : createRandomScript(topic, stories);
 
   const introduction = requested[0];
-  const closing = requested[requested.length - 1];
-  if (introduction?.tag !== segmentTags.introduction || closing?.tag !== segmentTags.closing) return null;
+  const requestedClosing = requested[requested.length - 1];
+  if (introduction?.tag !== segmentTags.introduction || requestedClosing?.tag !== segmentTags.closing) return null;
 
   const storyOptions = [];
   const includedStories = [];
-  const rolesCovered = getSegmentRoles(closing);
+  const rolesCovered = requestedClosing.continuity?.requiredStoryId ? new Set<string>() : getSegmentRoles(requestedClosing);
   for (const story of requested.slice(1, -1)) {
     if (story?.tag !== segmentTags.segment) return null;
 
@@ -110,7 +110,8 @@ export function createScriptReview(topic: unknown, ids?: string[], catalog = cur
     includedStories.push(story);
     getSegmentRoles(story).forEach(role => rolesCovered.add(role));
   }
-  const storyRoles = new Set(includedStories.flatMap(story => [...getSegmentRoles(story)]));
+  const closingChoices = getClosingChoices(closings, includedStories);
+  const closing = closingChoices.includes(requestedClosing) ? requestedClosing : closingChoices[0];
   const selected = [introduction, ...includedStories, closing];
   const templates = selected.map(segment => published.get(segment.id) ?? segment);
   const script = linkStoryUpdates(templates);
@@ -149,7 +150,7 @@ export function createScriptReview(topic: unknown, ids?: string[], catalog = cur
       introductions: describeSegments(introductions),
       stories: storyOptions,
       nextStory: describeSegments(getStoryChoices(stories, rolesCovered)),
-      closings: describeSegments(closings.filter(segment => canIncludeSegment(segment, storyRoles))),
+      closings: describeSegments(closingChoices),
     },
   };
 }

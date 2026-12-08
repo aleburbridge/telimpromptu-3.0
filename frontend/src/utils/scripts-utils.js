@@ -352,6 +352,12 @@ function getMomChild(room, players) {
     : players.find(player => player.playerName === room.motherOf);
 }
 
+const momSignOffIntroductions = new Set([
+  "We've saved the last word for {#mother-of}'s mom. You're on the air, ma'am.",
+  "We've saved the last word for {!whose-mom}'s mom. You're on the air, ma'am.",
+  "We'll leave you with one last call. We have {!whose-mom}'s mom on the line.",
+]);
+
 export function renderTeleprompterDialogue(segments, room, players, options) {
   const child = getMomChild(room, players);
 
@@ -360,8 +366,13 @@ export function renderTeleprompterDialogue(segments, room, players, options) {
     return fillPromptPlaceholders(segment.lines, room, players, options).map(({ speaker, content, parts }, index) => {
       const role = speaker.toLowerCase();
       const player = role === 'mother-child' ? child : players.find(p => p.role?.toLowerCase() === role);
+      const isMomChild = child && player?.id === child.id;
       const followsMom = segment.lines[index - 1]?.speaker.toLowerCase() === 'mother';
-      if (!segment.continuity && !greetedMom && followsMom && role !== 'mother' && player && player.id === child?.id) {
+      if (isMomChild && momSignOffIntroductions.has(segment.lines[index].content)) {
+        content = "We've said the last word for a caller named....why, it's my mom!";
+        if (parts) parts = [{ text: content }];
+      }
+      if (!segment.continuity && !greetedMom && followsMom && role !== 'mother' && isMomChild) {
         content = 'Hi, Mom! ' + content;
         parts?.unshift({ text: 'Hi, Mom! ' });
         greetedMom = true;

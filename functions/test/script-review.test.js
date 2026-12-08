@@ -10,6 +10,7 @@ const opening = "intro-2-v3";
 const closing = "closing-1-v3";
 const momStory = "crime-mother-v3";
 const momClosing = "closing-mother-v3";
+const momCallback = "closing-mom-callback-v3";
 const story = "fieldreporter-1-v3";
 const optionIds = options => options.map(({ id }) => id);
 
@@ -21,7 +22,10 @@ test("every active segment includes its player prompts and sample responses", ()
     if (topic !== awardsShowTopic) {
       ids = [opening, closing];
       if (segment.tag === "introduction") ids[0] = segment.id;
-      else if (segment.tag === "closing") ids[1] = segment.id;
+      else if (segment.tag === "closing") {
+        ids[1] = segment.id;
+        if (segment.continuity?.requiredStoryId) ids.splice(1, 0, segment.continuity.requiredStoryId);
+      }
       else ids.splice(1, 0, segment.id);
     }
     const review = createScriptReview(topic, ids);
@@ -81,6 +85,7 @@ test("reviews the full awards show in podium order", () => {
 test("review options obey the live Mom rule in either direction", () => {
   const withMomStory = createScriptReview("other", [opening, momStory, story, closing]);
   assert.ok(!optionIds(withMomStory.options.closings).includes(momClosing));
+  assert.ok(optionIds(withMomStory.options.closings).includes(momCallback));
   assert.ok(!optionIds(withMomStory.options.stories[1]).includes(momStory));
   assert.ok(!optionIds(withMomStory.options.nextStory).includes(momStory));
 
@@ -92,6 +97,17 @@ test("review options obey the live Mom rule in either direction", () => {
   const withoutMom = createScriptReview("other", [opening, story, closing]);
   assert.ok(optionIds(withoutMom.options.nextStory).includes(momStory));
   assert.ok(optionIds(withoutMom.options.closings).includes(momClosing));
+  assert.ok(!optionIds(withoutMom.options.closings).includes(momCallback));
+});
+
+test("review keeps the callback only while the first call is in the script", () => {
+  const withCallback = createScriptReview("other", [opening, momStory, story, momCallback]);
+  assert.deepEqual(optionIds(withCallback.segments), [opening, momStory, story, momCallback]);
+  assert.equal(withCallback.players.filter(({ role }) => role === "mother").length, 1);
+
+  const removedCall = createScriptReview("other", [opening, story, momCallback]);
+  assert.deepEqual(optionIds(removedCall.segments), [opening, story, closing]);
+  assert.ok(!optionIds(removedCall.options.closings).includes(momCallback));
 });
 
 test("an earlier story can replace a later story's guest slot", () => {
@@ -119,6 +135,7 @@ test("random reviews are cast and ordered like a live broadcast", t => {
       assert.ok(optionIds(options.closings).includes(segments.at(-1).id));
       assert.ok(players.length >= 3 && players.length <= 8);
       assert.ok(segments.filter(segment => [momStory, momClosing].includes(segment.id)).length <= 1);
+      if (segments.at(-1).id === momCallback) assert.ok(optionIds(segments.slice(1, -1)).includes(momStory));
       if (topic === "weather") assert.ok(segments.some(({ id }) => id.startsWith("weather-")));
     }
     assert.ok(scripts.size > 1);

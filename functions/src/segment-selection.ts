@@ -36,8 +36,18 @@ export function getEligibleSegments(topic: string, roles: string[]) {
   );
 }
 
-export function canIncludeSegment(segment: Segment, rolesCovered: ReadonlySet<string>) {
+function canIncludeSegment(segment: Segment, rolesCovered: ReadonlySet<string>) {
   return !(rolesCovered.has("mother") && getSegmentRoles(segment).has("mother"));
+}
+
+export function getClosingChoices(closings: Segment[], includedStories: Segment[]) {
+  const storyRoles = new Set(includedStories.flatMap(story => [...getSegmentRoles(story)]));
+  return closings.filter(closing => {
+    const requiredStoryId = closing.continuity?.requiredStoryId;
+    return requiredStoryId
+      ? includedStories.some(({ id }) => id === requiredStoryId)
+      : canIncludeSegment(closing, storyRoles);
+  });
 }
 
 function isUncoveredGuest(role: string, rolesCovered: ReadonlySet<string>) {
@@ -58,10 +68,16 @@ export function selectSegments(topic: string, roles: string[]) {
 
   const eligible = getEligibleSegments(topic, roles);
   const intro = getRandomElement(eligible.filter(segment => segment.tag === segmentTags.introduction));
-  const closing = getRandomElement(eligible.filter(segment => segment.tag === segmentTags.closing));
   const stories = eligible.filter(segment => segment.tag === segmentTags.segment);
-  const selected = [intro];
-  const rolesCovered = getSegmentRoles(closing);
+  const storiesById = new Map(stories.map(story => [story.id, story]));
+  const closingChoices = eligible.filter(segment => segment.tag === segmentTags.closing).flatMap(closing => {
+    const requiredStoryId = closing.continuity?.requiredStoryId;
+    const requiredStory = requiredStoryId ? storiesById.get(requiredStoryId) : undefined;
+    return requiredStoryId && !requiredStory ? [] : [{ closing, requiredStory }];
+  });
+  const { closing, requiredStory } = getRandomElement(closingChoices);
+  const selected = requiredStory ? [intro, requiredStory] : [intro];
+  const rolesCovered = getSegmentRoles(requiredStory ?? closing);
 
   for (const role of roles) {
     if (!isUncoveredGuest(role, rolesCovered)) continue;

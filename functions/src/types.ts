@@ -40,7 +40,7 @@ export interface RoomData {
     topic: string;
     lines: ScriptLine[];
     prompts: PromptObject[];
-    continuity?: { followUpId?: string; updateId?: string };
+    continuity?: { followUpId?: string; updateId?: string; requiredStoryId?: string };
   }
   
   export interface Script {

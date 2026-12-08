@@ -5,6 +5,8 @@ const { linkStoryUpdates, selectSegments } = require("../lib/segment-selection")
 const { awardsGuestRoles, castAwardsShow } = require("../lib/awards-show");
 
 const isMomScene = ({ lines }) => lines.some(({ speaker }) => speaker === "mother");
+const momStoryId = "crime-mother-v3";
+const momCallbackId = "closing-mom-callback-v3";
 
 test("serves older room scripts by ID and uses new IDs for every rewritten segment", () => {
   const byId = new Map(segments.map(segment => [segment.id, segment]));
@@ -12,6 +14,7 @@ test("serves older room scripts by ID and uses new IDs for every rewritten segme
   const activeIds = new Set(currentSegments.map(({ id }) => id));
   for (const { id } of currentSegments) {
     assert.match(id, /-v3$/);
+    if (id === momCallbackId) continue;
     const originalId = id.replace(/-v3$/, "");
     assert.ok(byId.has(originalId), originalId);
     assert.ok(!activeIds.has(originalId), originalId);
@@ -38,18 +41,22 @@ test("each interview and closing sees the last guest update in the actual runnin
   assert.equal(linked[2].prompts[0].context.length, 1, "interview questions can be drafted in parallel");
 });
 
-test("casts one Mom scene at most, with a single player-choice prompt", t => {
+test("casts Mom twice only for the callback and asks whose mom is calling once", t => {
   const random = t.mock.method(Math, "random", () => 0);
   const anchors = ["host", "cohost"];
 
-  for (const draw of [0, 0.5, 0.99]) {
+  for (const draw of [0, 0.3, 0.6, 0.99]) {
     random.mock.mockImplementation(() => draw);
     for (const topic of ["crime", "sports", "politics", "other"]) {
       const script = selectSegments(topic, [...anchors, "mother", "mother", "guestexpert"]);
       assert.equal(script[0].tag, "introduction");
       assert.equal(script.at(-1).tag, "closing");
-      assert.equal(script.filter(isMomScene).length, 1);
-      assert.equal(isMomScene(script.at(-1)), draw === 0.99);
+      assert.equal(script.filter(isMomScene).length, draw === 0.99 ? 2 : 1);
+      assert.equal(isMomScene(script.at(-1)), draw >= 0.6);
+      if (draw === 0.99) {
+        assert.equal(script.at(-1).id, momCallbackId);
+        assert.ok(script.slice(1, -1).some(({ id }) => id === momStoryId));
+      }
       assert.deepEqual(
         script.flatMap(({ prompts }) => prompts).filter(prompt => prompt.type === "player"),
         [{ id: "whose-mom", description: "Whose mom is calling?", type: "player" }],
@@ -58,6 +65,16 @@ test("casts one Mom scene at most, with a single player-choice prompt", t => {
       assert.ok(!selectSegments(topic, [...anchors, "guestexpert"]).some(isMomScene));
     }
   }
+});
+
+test("the callback follows up on Mom's first call with another guest in between", t => {
+  t.mock.method(Math, "random", () => 0.99);
+  const script = linkStoryUpdates(selectSegments("other", ["host", "cohost", "mother", "fieldreporter"]));
+  assert.deepEqual(script.slice(1).map(({ id }) => id), [momStoryId, "fieldreporter-1-v3", momCallbackId]);
+  const [{ context: question }, { context: update }, { context: reminder }] = script.at(-1).prompts;
+  assert.deepEqual(question.map(({ promptId }) => promptId), ["crime-mother-question", "crime-mother-update"]);
+  assert.deepEqual(update.map(({ promptId }) => promptId), ["crime-mother-update", "broadcast-mom-callback-question"]);
+  assert.deepEqual(reminder.map(({ promptId }) => promptId), ["crime-mother-update", "broadcast-mom-callback-update", "whose-mom"]);
 });
 
 test("puts a weather story on air for either weather guest", () => {

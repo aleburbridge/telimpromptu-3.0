@@ -11,6 +11,7 @@ export const segmentTags = {
 const openingReport = { label: "Opening report", promptId: "broadcast-opening-report" };
 const openingQuestion = { label: "Opening question", promptId: "broadcast-opening-question" };
 const whoseMom: PromptObject = { id: "whose-mom", type: "player", description: "Whose mom is calling?" };
+const momInterviewId = "crime-mother";
 
 const openings: Segment[] = [
   {
@@ -129,7 +130,7 @@ const interviews = [
     answer: "Explain how you'd test the assumption and what your test would reveal about this story.",
   }),
   interview({
-    id: "crime-mother", name: "Mom Calls the News Desk", topic: "any", role: "mother",
+    id: momInterviewId, name: "Mom Calls the News Desk", topic: "any", role: "mother",
     introduction: "We have {!whose-mom}'s mom on the line.",
     question: "Ask the caller how the story has affected people where she's calling from.",
     answer: "You're {!whose-mom}'s mom. Give a firsthand update and address something in the story you want them to know.",
@@ -294,6 +295,9 @@ const interviews = [
 
 const closingContext = [openingReport, openingQuestion];
 const closingInstructions = "Answer the opening question with the latest facts. Bring back a specific detail from the opening or a guest response. If the answer is still uncertain, say what happens next and who will do it.";
+const firstMomUpdate = { label: "Mom's first call", promptId: `${momInterviewId}-update` };
+const momCallbackQuestion = { label: "Follow-up question", promptId: "broadcast-mom-callback-question" };
+const momCallbackUpdate = { label: "Mom's new update", promptId: "broadcast-mom-callback-update" };
 
 const closings: Segment[] = [
   {
@@ -347,6 +351,38 @@ const closings: Segment[] = [
         id: "broadcast-signoff-mom",
         context: closingContext,
         description: "You're {!whose-mom}'s mom, and the anchors have asked you for the last word. Write one or two sentences in your own voice. " + closingInstructions,
+      },
+    ],
+  },
+  {
+    id: "closing-mom-callback-v3",
+    name: "Mom Calls Back",
+    tag: segmentTags.closing,
+    topic: "any",
+    continuity: { requiredStoryId: `${momInterviewId}-v3` },
+    lines: [
+      { speaker: "Cohost", content: "We were about to sign off, but Mom's calling back." },
+      { speaker: "Host", content: `{!${momCallbackQuestion.promptId}}` },
+      { speaker: "mother", content: `{!${momCallbackUpdate.promptId}}` },
+      { speaker: "Cohost", content: "Can we let you go this time?" },
+      { speaker: "mother", content: "{!broadcast-mom-callback-reminder}" },
+      { speaker: "Host", content: "And that really is our show. Good night." },
+    ],
+    prompts: [
+      {
+        id: momCallbackQuestion.promptId,
+        context: [{ label: "Question from the first call", promptId: `${momInterviewId}-question` }, firstMomUpdate],
+        description: "Ask Mom a short follow-up about a specific detail she mentioned on her first call. Ask what happened after she hung up.",
+      },
+      {
+        id: momCallbackUpdate.promptId,
+        context: [firstMomUpdate, momCallbackQuestion],
+        description: "You're Mom, calling back. Answer the follow-up in one or two sentences. Build on what you told the anchors the first time by adding something you just found out.",
+      },
+      {
+        id: "broadcast-mom-callback-reminder",
+        context: [firstMomUpdate, momCallbackUpdate, { label: "Your child", promptId: "whose-mom" }],
+        description: "Before you hang up, give your child a slightly embarrassing reminder. Address them directly in one sentence and tie the reminder to something from either call.",
       },
     ],
   },

@@ -81,6 +81,27 @@ test("the selected player greets their own mom and the other speakers keep their
   expect(hostLines[3].content).toBe("Everybody can hear you.");
 });
 
+test.each([
+  ["We've saved the last word for {!whose-mom}'s mom. You're on the air, ma'am.",
+    "We've saved the last word for Alex's mom. You're on the air, ma'am."],
+  ["We'll leave you with one last call. We have {!whose-mom}'s mom on the line.",
+    "We'll leave you with one last call. We have Alex's mom on the line."],
+])("the closing introduction changes when the caller is the speaker's mom (%s)", (content, otherMomLine) => {
+  const players = [
+    { id: "anchor", role: "cohost", playerName: "Alex" },
+    { id: "guest", role: "guest", playerName: "Alex" },
+  ];
+  const segments = [{ lines: [{ speaker: "Cohost", content }] }];
+  const room = { responses: { "whose-mom": "anchor" } };
+  const ownMomLine = "We've said the last word for a caller named....why, it's my mom!";
+
+  expect(renderTeleprompterDialogue(segments, room, players)[0].content).toBe(ownMomLine);
+  expect(renderTeleprompterDialogue(segments, room, players, { includePromptResponses: true })[0].parts)
+    .toEqual([{ text: ownMomLine }]);
+  expect(renderTeleprompterDialogue(segments, { responses: { "whose-mom": "guest" } }, players)[0].content)
+    .toBe(otherMomLine);
+});
+
 test("review marks only the interpolated answers and preserves live dialogue", () => {
   const room = {
     headline: "Breaking news",
