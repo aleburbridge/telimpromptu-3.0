@@ -5,12 +5,11 @@ import {
   drawStrokePoint, encodeDrawing, fillRegion, loadDrawingImage, paintDrawingActions,
 } from "../utils/drawing-canvas";
 
-const HIGHLIGHTER_YELLOW = "#ffec8b";
 const COLORS = [
   { name: "Black", value: "#241b24" },
   { name: "Red", value: "#cf3048" },
   { name: "Orange", value: "#e98324" },
-  { name: "Yellow", value: "#e7b91b", highlighterValue: HIGHLIGHTER_YELLOW },
+  { name: "Yellow", value: "#e7b91b", highlighterValue: "#ffec8b" },
   { name: "Green", value: "#25844d" },
   { name: "Blue", value: "#2863ca" },
   { name: "Purple", value: "#8845ad" },
@@ -70,8 +69,7 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({
   const [tool, setTool] = useState("pen");
   const [brushSize, setBrushSize] = useState("Medium");
   const [eraserSize, setEraserSize] = useState("Medium");
-  const [brushColor, setBrushColor] = useState(COLORS[0].value);
-  const [highlighterColor, setHighlighterColor] = useState(HIGHLIGHTER_YELLOW);
+  const [selectedSwatch, setSelectedSwatch] = useState(COLORS[0]);
   const sizeGroup = useId();
   const toolGroup = useId();
   const shared = Boolean(onDraw || readOnly);
@@ -81,8 +79,7 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({
   const filling = tool === "fill";
   const size = erasing ? eraserSize : brushSize;
   const setSize = erasing ? setEraserSize : setBrushSize;
-  const color = highlighting ? highlighterColor : brushColor;
-  const setColor = highlighting ? setHighlighterColor : setBrushColor;
+  const color = (highlighting && selectedSwatch.highlighterValue) || selectedSwatch.value;
   const colorLabel = highlighting ? "Highlighter color" : "Brush color";
 
   useEffect(() => {
@@ -300,19 +297,19 @@ const DrawingCanvas = forwardRef(function DrawingCanvas({
       {!readOnly && (
         <div className="flex flex-wrap items-center gap-3">
           <div className="funnies-colors" role="group" aria-label={colorLabel}>
-            {COLORS.map(({ name, value, highlighterValue }) => {
-              const swatch = highlighting ? highlighterValue ?? value : value;
+            {COLORS.map((swatch) => {
+              const { name, value, highlighterValue } = swatch;
               return (
                 <button
                   key={name}
                   type="button"
                   className={`funnies-color-button${name === "Black" ? " funnies-color-button--black" : ""}`}
-                  style={{ "--brush-color": swatch }}
+                  style={{ "--brush-color": (highlighting && highlighterValue) || value }}
                   aria-label={name}
                   title={name}
-                  aria-pressed={!erasing && color === swatch}
+                  aria-pressed={!erasing && selectedSwatch === swatch}
                   disabled={locked || erasing}
-                  onClick={() => setColor(swatch)}
+                  onClick={() => setSelectedSwatch(swatch)}
                 />
               );
             })}
