@@ -119,21 +119,27 @@ test('shows game descriptions in setup and returns to the game picker through th
 
     expect(screen.queryByRole('region', { name: 'Past sessions' })).toBeNull();
     expect(screen.queryByLabelText('Shared drawing canvas')).toBeNull();
-    fireEvent.click(screen.getByRole('link', { name: 'Create Room' }));
+    expect(screen.queryByRole('link', { name: 'Create Room' })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: /^Broadcast/ }));
     const setup = await screen.findByRole('form', { name: 'Room setup' });
     expect(screen.queryByRole('region', { name: 'Active rooms' })).toBeNull();
     expect(within(setup).queryByRole('heading', { name: 'Room setup' })).toBeNull();
     expect(within(setup).getByRole('button', { name: 'Create Room' })).toBeTruthy();
-    expect(within(setup).getByRole('button', { name: /Broadcast Write a fill-in-the-blank news script/ })).toBeTruthy();
+    expect(within(setup).getByRole('button', { name: /Broadcast Write a fill-in-the-blank news script/, pressed: true })).toBeTruthy();
     fireEvent.click(within(setup).getByRole('button', { name: /Funnies Caption comic strips/ }));
+    expect(within(setup).getByRole('button', { name: /^Funnies/, pressed: true })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('link', { name: 'Telimpromptu' }));
     const picker = await screen.findByRole('group', { name: 'Game' });
-    expect(within(picker).getByRole('button', { name: /^Funnies/, pressed: true })).toBeTruthy();
+    const funnies = within(picker).getByRole('link', { name: /^Funnies/ });
     expect(screen.queryByText('Choose a game')).toBeNull();
     expect(screen.queryByRole('form', { name: 'Room setup' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Active rooms' })).toBeTruthy();
     expect(onSnapshot.mock.calls.filter(([ref]) => ref === 'rooms')).toHaveLength(1);
+
+    fireEvent.click(funnies);
+    const funniesSetup = screen.getByRole('form', { name: 'Room setup' });
+    expect(within(funniesSetup).getByRole('button', { name: /^Funnies/, pressed: true })).toBeTruthy();
 });
 
 test('opens room setup while active rooms are loading or unavailable', () => {
@@ -194,7 +200,8 @@ test('reveals the home page with all active rooms after the first server snapsho
         snapshot({ ...room, roomName: 'Old', createdAt: new Date(startedAt - 3600001) }, 'old'),
     ])));
     expect(screen.getByRole('link', { name: 'Telimpromptu' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Create Room' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Broadcast/ }).getAttribute('href')).toBe('/?create=broadcast');
+    expect(screen.getByRole('link', { name: /^Funnies/ }).getAttribute('href')).toBe('/?create=funnies');
     const list = within(screen.getByRole('region', { name: 'Active rooms' }));
     expect(list.getAllByRole('listitem')).toHaveLength(5);
     expect(list.getByRole('button', { name: 'Pet Broadcast' })).toBeTruthy();

@@ -404,7 +404,8 @@ summary:hover {
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 
-.game-option:hover {
+.game-option:hover,
+.game-option-tile--preview:is(:hover, :focus-visible) .game-option {
   border-color: var(--accent);
   background: #2a203d;
 }
@@ -817,16 +818,6 @@ summary:hover {
 
 .funnies-winners-card img {
   max-height: 45vh;
-}
-
-@media (min-width: 640px) {
-  .home-create-room {
-    min-width: 13rem;
-    min-height: 3.5rem;
-    justify-self: center;
-    padding-inline: 1.75rem;
-    font-size: 1.0625rem;
-  }
 }
 
 @media (max-width: 480px) {

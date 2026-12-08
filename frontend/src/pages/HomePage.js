@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { PlayIcon } from "@primer/octicons-react";
 import CreateRoomForm from "../components/CreateRoomForm";
 import AllRoomsList from "../components/AllRoomsList";
@@ -10,7 +10,6 @@ import { doc, runTransaction, serverTimestamp, updateDoc } from "firebase/firest
 import { db, playerCollectionRef, PROJECT_ID, REGION, roomsCollectionRef } from "../config/firebase";
 import { setRoomHeadline } from "../utils/room-utils";
 import {
-  DEFAULT_GAME_TYPE,
   getGameOptionById,
   GAME_TYPES,
   normalizeGameType,
@@ -27,15 +26,12 @@ import { readPastSessions } from "../utils/past-sessions";
 export default function HomePage({ rooms, roomsStatus, create, preview, savedComics }) {
   const showCreateRoomForm = preview?.create ?? create;
   const [isCreatingTestRoom, setIsCreatingTestRoom] = useState(false);
-  const [selectedGameType, setSelectedGameType] = useState(() => {
-    if (preview) return DEFAULT_GAME_TYPE;
-    if (typeof window !== "undefined") {
-      const storedGameType = window.localStorage.getItem("gameType");
-      return normalizeGameType(storedGameType);
-    }
-    return DEFAULT_GAME_TYPE;
-  });
+  const { pathname, search, hash } = useLocation();
   const navigate = useNavigate();
+  const searchParams = new URLSearchParams(search);
+  const requestedGame = showCreateRoomForm && getGameOptionById(searchParams.get("create"));
+  const storedGameType = !preview && typeof window !== "undefined" ? window.localStorage.getItem("gameType") : null;
+  const selectedGameType = requestedGame?.id ?? normalizeGameType(storedGameType);
   const pastSessions = preview ? preview.sessions : readPastSessions();
   const activeRooms = preview?.rooms ?? rooms;
 
@@ -51,6 +47,11 @@ export default function HomePage({ rooms, roomsStatus, create, preview, savedCom
       );
     }
   }, [preview, selectedGameType]);
+
+  function selectSetupGame(gameType) {
+    searchParams.set("create", gameType);
+    navigate({ pathname, search: searchParams.toString(), hash }, { replace: true });
+  }
 
   const createTestRoomWith4Players = async () => {
     setIsCreatingTestRoom(true);
@@ -177,23 +178,19 @@ export default function HomePage({ rooms, roomsStatus, create, preview, savedCom
       {showCreateRoomForm ? (
         <CreateRoomForm
           selectedGameType={selectedGameType}
-          onGameTypeChange={setSelectedGameType}
+          onGameTypeChange={selectSetupGame}
           onPreviewCreate={preview?.openWaitingRoom}
         />
       ) : (
         <>
           <h1 className="sr-only">Improv news games with friends</h1>
           <GameTypeSelector
-            selectedGame={selectedGameType}
-            onSelect={setSelectedGameType}
+            getGamePath={preview?.createPath ?? (gameType => `/?create=${gameType}`)}
             previews={{
               [GAME_TYPES.BROADCAST]: <BroadcastPreview />,
               [GAME_TYPES.FUNNIES]: <ComicPreview />,
             }}
           />
-          <Link to={preview?.createPath ?? "/?create"} className="btn btn-yellow home-create-room w-full sm:w-auto">
-            Create Room <span aria-hidden="true">→</span>
-          </Link>
         </>
       )}
       {isTestMode && (

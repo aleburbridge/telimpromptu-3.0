@@ -31,6 +31,10 @@ function gallery() {
   return within(screen.getByRole("region", { name: "Saved comics" }));
 }
 
+function openGallery() {
+  fireEvent.click(gallery().getByRole("button", { name: "Saved comics", expanded: false }));
+}
+
 async function editComic() {
   fireEvent.click(gallery().getByRole("link", { name: "Edit saved comic 1" }));
   expect(screen.queryByRole("timer")).toBeNull();
@@ -85,7 +89,12 @@ test("hides the gallery when there are no saved drawings", () => {
 test("copies an edited legacy drawing and deletes only the selected saved entry", async () => {
   localStorage.setItem(storageKey, "1");
   openHome();
+  expect(gallery().queryByRole("link", { name: "Edit saved comic 1" })).toBeNull();
+  openGallery();
   expect((await gallery().findByRole("img")).getAttribute("src")).toBe(originalImage);
+  fireEvent.click(gallery().getByRole("button", { name: "Saved comics", expanded: true }));
+  expect(gallery().queryByRole("img")).toBeNull();
+  openGallery();
 
   await editComic();
   fireEvent.click(screen.getByRole("button", { name: "Save a copy" }));
@@ -109,6 +118,7 @@ test("copies an edited legacy drawing and deletes only the selected saved entry"
 test("overwrites a saved drawing after a retry while preserving its shared original", async () => {
   localStorage.setItem(storageKey, "1");
   openHome();
+  openGallery();
   await gallery().findByRole("img");
   await editComic();
 
@@ -127,6 +137,7 @@ test("overwrites a saved drawing after a retry while preserving its shared origi
 test("does not restore a comic deleted while an overwrite is in progress", async () => {
   localStorage.setItem(storageKey, "1");
   openHome();
+  openGallery();
   await gallery().findByRole("img");
   await editComic();
 

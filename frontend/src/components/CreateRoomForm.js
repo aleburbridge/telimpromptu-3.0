@@ -16,7 +16,6 @@ export default function CreateRoomForm({
   const [error, setError] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [initialRoomName, setInitialRoomName] = useState("");
-  const [gameType, setGameType] = useState(selectedGameType);
 
   const generateWordSlug = () => {
     let wordSlug = generateSlug(2, { format: "title" });
@@ -40,25 +39,14 @@ export default function CreateRoomForm({
     setInitialRoomName(generateWordSlug());
   }, []);
 
-  useEffect(() => {
-    setGameType(selectedGameType);
-  }, [selectedGameType]);
-
   const handleRegenerate = () => {
     setInitialRoomName(generateWordSlug());
-  };
-
-  const handleGameSelection = (nextGameType) => {
-    setGameType(nextGameType);
-    if (onGameTypeChange) {
-      onGameTypeChange(nextGameType);
-    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (onPreviewCreate) {
-      onPreviewCreate(gameType);
+      onPreviewCreate(selectedGameType);
       return;
     }
     setIsLoading(true);
@@ -72,7 +60,7 @@ export default function CreateRoomForm({
         {
           roomName: payload.roomName,
           password: payload.password,
-          gameType: payload.gameType || gameType,
+          gameType: selectedGameType,
           playerName: payload.playerName,
         },
       );
@@ -100,10 +88,9 @@ export default function CreateRoomForm({
   return (
     <form className="room-stack" aria-label="Room setup" onSubmit={handleSubmit}>
       <GameTypeSelector
-        selectedGame={gameType}
-        onSelect={handleGameSelection}
+        selectedGame={selectedGameType}
+        onSelect={onGameTypeChange}
       />
-      <input type="hidden" name="gameType" value={gameType} />
 
       <div className="form-fields">
         <label className="field">

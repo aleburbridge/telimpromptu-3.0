@@ -34,7 +34,7 @@ const screens = [
     id: "home", label: "Home", Page: HomePage,
     data: ({ path, open }) => ({
       rooms,
-      createPath: path("create-room"),
+      createPath: gameType => path("create-room", `?create=${gameType}`),
       openJoin: game => open(game === GAME_TYPES.FUNNIES ? "join-comics" : "join-room"),
       sessions: [
         { ...broadcastRoom, path: path("teleprompter-replay"), title: broadcastRoom.roomName, playerName: "Maya", role: "Host" },
@@ -126,7 +126,7 @@ export default function DevPreview({ screenId }) {
   const [previewDocument, setPreviewDocument] = useState(null);
   const index = screens.findIndex(screen => screen.id === screenId);
   const focused = screens[index];
-  const path = id => focused ? screenPath(id) : `${rootPath}#${id}`;
+  const path = (id, search = "") => focused ? `${screenPath(id)}${search}` : `${rootPath}${search}#${id}`;
   const open = id => navigate(path(id));
 
   useEffect(() => {
