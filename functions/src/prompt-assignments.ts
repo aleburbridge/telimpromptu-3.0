@@ -15,10 +15,14 @@ export function assignPrompts(
 
   const dependencies = new Map<string, Set<string>>();
   for (const promptObject of promptObjects) {
-    for (const { id, description } of promptObject.subPrompts ?? [promptObject]) {
+    for (const { id, description, context } of promptObject.subPrompts ?? [promptObject]) {
       if (id) {
         const references = (description ?? "").matchAll(/\{!([\w-]+)\}/g);
-        dependencies.set(id, new Set([...references].map(([, reference]) => reference)));
+        dependencies.set(id, new Set([
+          ...[...references].map(([, reference]) => reference),
+          // Older updates are optional reading and already precede the latest update.
+          ...(context ?? []).filter(({ earlier }) => !earlier).map(({ promptId }) => promptId),
+        ]));
       }
     }
   }

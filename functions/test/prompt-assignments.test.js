@@ -58,6 +58,17 @@ test("considers dependencies when the follow-up appears before its setup", (t) =
   assert.deepEqual(assignments.get("b"), ["extra", "setup"]);
 });
 
+test("prefers a different writer for a previous update shown in a context block", (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const assignments = assignPrompts([], [
+    { id: "aside" },
+    { id: "setup" },
+    { id: "follow-up", context: [{ label: "Latest update", promptId: "setup" }] },
+  ], players.slice(0, 2));
+  assert.deepEqual(assignments.get("a"), ["aside", "follow-up"]);
+  assert.deepEqual(assignments.get("b"), ["setup"]);
+});
+
 test("allows one writer to handle both prompts when both other players read them", () => {
   const lines = [
     { speaker: "Host", content: "{!setup} {!follow-up}" },

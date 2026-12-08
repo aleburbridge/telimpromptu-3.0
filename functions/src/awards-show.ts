@@ -6,86 +6,128 @@ const podiumRoles = ["bronze", "silver", "gold"];
 const broadcasterRoles = ["fieldreporter", "commentator", "analyst"];
 export const awardsGuestRoles = [...podiumRoles, ...broadcasterRoles];
 
+const judgingCriterion = { label: "Judging criterion", promptId: "awards-judging-criterion" };
+const bronzeName = { label: "Third-place finisher", promptId: "awards-bronze-name-v3" };
+const bronzePerformance = { label: "Third-place performance", promptId: "awards-bronze-performance" };
+const bronzeResult = { label: "Third-place result", promptId: "awards-bronze-result" };
+const silverName = { label: "Second-place finisher", promptId: "awards-silver-name-v3" };
+const silverPerformance = { label: "Second-place performance", promptId: "awards-silver-performance" };
+const silverResult = { label: "Second-place replay", promptId: "awards-silver-result" };
+const goldName = { label: "Winner", promptId: "awards-gold-name-v3" };
+const goldPerformance = { label: "Winning performance", promptId: "awards-gold-performance" };
+const goldSpeech = { label: "Acceptance speech", promptId: "awards-gold-speech-v3" };
+
 export const awardsShowSegments: Segment[] = [
   {
-    id: "awards-opening",
+    id: "awards-opening-v3",
     name: "Live from the Awards Show",
     tag: "introduction",
     topic: awardsShowTopic,
     lines: [
-      { speaker: "Host", content: "This is Telimpromptu News. We're live at {#headline}! Thanks for joining us tonight." },
-      { speaker: "Cohost", content: "We're counting down from third place to first. The judges just handed me the envelopes, and one of them is warm." },
-      { speaker: "Host", content: "Let's open that one before it hatches." },
+      { speaker: "Host", content: "This is Telimpromptu News. We're live at {#headline}." },
+      { speaker: "Cohost", content: "Before we count down the results, here's what the judges were looking for. {!awards-judging-criterion}" },
     ],
-    prompts: [],
+    prompts: [{
+      id: judgingCriterion.promptId,
+      description: "What one thing are the judges looking for at “{#headline}”? Write a complete sentence explaining what contestants have to do to earn a high score.",
+    }],
   },
   {
-    id: "awards-third-place",
-    name: "Third Place and a Minor Setback",
+    id: "awards-third-place-v3",
+    name: "Third Place Sets the Standard",
     tag: "segment",
     topic: awardsShowTopic,
     lines: [
-      { speaker: "Host", content: "Taking third place tonight: {!awards-bronze-name}! What did you have to overcome to get here?" },
-      { speaker: "bronze", content: "[As the third-place finisher.]\n{!awards-bronze-setback}" },
-      { speaker: "fieldreporter", content: "We saw that from the press seats. {!awards-bronze-comment}" },
-      { speaker: "Cohost", content: "One quick thing before you go. Is that a trophy or were they asking you to hold it for a second?" },
-      { speaker: "bronze", content: "It's a trophy if I get it to the parking lot." },
+      { speaker: "Host", content: "In third place, {!awards-bronze-name-v3}. How did it go for you?" },
+      { speaker: "bronze", content: "[As the third-place finisher.]\n{!awards-bronze-performance}" },
+      { speaker: "fieldreporter", content: "{!awards-bronze-result}" },
     ],
     prompts: [
-      { id: "awards-bronze-name", description: "Invent the name of the third-place finisher at “{#headline}”. Enter just the name." },
-      { id: "awards-bronze-setback", description: "What absurd setback did {!awards-bronze-name} overcome to finish third at “{#headline}”? Answer as the finisher in one sentence." },
-      { id: "awards-bronze-comment", description: "The third-place finisher describes their setback: “{!awards-bronze-setback}” Write one dry observation from a broadcaster who saw it happen." },
+      {
+        id: bronzeName.promptId,
+        description: "Invent a name for the third-place finisher at “{#headline}”. Enter just the name.",
+      },
+      {
+        id: bronzePerformance.promptId,
+        context: [judgingCriterion, bronzeName],
+        description: "As the third-place finisher, describe how you tried to meet the judging criterion and what happened. Give the broadcasters a concrete moment they can call back to.",
+      },
+      {
+        id: bronzeResult.promptId,
+        context: [judgingCriterion, bronzeName, bronzePerformance],
+        description: "As the broadcaster, explain how the judges scored the moment the third-place finisher described. Point out what someone would need to do to beat that result.",
+      },
     ],
   },
   {
-    id: "awards-second-place",
-    name: "Second Place Asks for a Replay",
+    id: "awards-second-place-v3",
+    name: "Second Place on Replay",
     tag: "segment",
     topic: awardsShowTopic,
     lines: [
-      { speaker: "Cohost", content: "In second place, it's {!awards-silver-name}! How close did you think you were to winning?" },
-      { speaker: "silver", content: "[As the second-place finisher.]\n{!awards-silver-reaction}" },
-      { speaker: "commentator", content: "We can go to the replay. [Squint at the monitor.] {!awards-silver-replay}" },
-      { speaker: "Host", content: "Our producer just asked if you'd like us to delete that footage." },
-      { speaker: "silver", content: "Only if you've got a better angle." },
+      { speaker: "Cohost", content: "In second place, {!awards-silver-name-v3}. What did you try?" },
+      { speaker: "silver", content: "[As the second-place finisher.]\n{!awards-silver-performance}" },
+      { speaker: "commentator", content: "Let's take a look at the replay. {!awards-silver-result}" },
     ],
     prompts: [
-      { id: "awards-silver-name", description: "Invent the name of the second-place finisher at “{#headline}”. Enter just the name." },
-      { id: "awards-silver-reaction", description: "How does {!awards-silver-name} explain narrowly missing first place at “{#headline}”? Answer as the finisher in one sentence." },
-      { id: "awards-silver-replay", description: "The runner-up says “{!awards-silver-reaction}” Write one sentence describing a detail the replay reveals." },
+      {
+        id: silverName.promptId,
+        description: "Invent a name for the second-place finisher at “{#headline}”. Enter just the name.",
+      },
+      {
+        id: silverPerformance.promptId,
+        context: [judgingCriterion, bronzeResult, silverName],
+        description: "As the second-place finisher, describe what you did differently from the third-place finisher on the same challenge.",
+      },
+      {
+        id: silverResult.promptId,
+        context: [judgingCriterion, bronzeResult, silverName, silverPerformance],
+        description: "Describe one visible detail from the runner-up's replay that explains how they beat third place and what still kept them from a perfect result.",
+      },
     ],
   },
   {
-    id: "awards-first-place",
-    name: "First Place Takes the Mic",
+    id: "awards-first-place-v3",
+    name: "What Won First Place",
     tag: "segment",
     topic: awardsShowTopic,
     lines: [
-      { speaker: "Host", content: "And the winner tonight is… {!awards-gold-name}! [Applaud.]" },
-      { speaker: "analyst", content: "Here's what clinched it. {!awards-gold-highlight}" },
-      { speaker: "Cohost", content: "The microphone is yours. Who do you want to thank?" },
-      { speaker: "gold", content: "[As the winner.]\n{!awards-gold-speech}" },
-      { speaker: "Host", content: "[Listen to the walk-off music.] They're playing you off already. That's the same music they used when our parking meter expired." },
+      { speaker: "Host", content: "And in first place, {!awards-gold-name-v3}." },
+      { speaker: "analyst", content: "Here's the moment that decided it. {!awards-gold-performance}" },
+      { speaker: "Cohost", content: "The microphone is yours." },
+      { speaker: "gold", content: "[As the winner.]\n{!awards-gold-speech-v3}" },
     ],
     prompts: [
-      { id: "awards-gold-name", description: "Invent the winner's name for “{#headline}”. Enter just the name." },
-      { id: "awards-gold-highlight", description: "What remarkable thing did {!awards-gold-name} do to win at “{#headline}”? Describe the moment in one sentence of broadcaster commentary." },
-      { id: "awards-gold-speech", description: "The broadcaster says this clinched your win: “{!awards-gold-highlight}” Give a short acceptance speech thanking an unexpected person or thing." },
+      {
+        id: goldName.promptId,
+        description: "Invent a name for the winner at “{#headline}”. Enter just the name.",
+      },
+      {
+        id: goldPerformance.promptId,
+        context: [judgingCriterion, silverResult, goldName, { ...bronzeResult, earlier: true }],
+        description: "As the analyst, describe how the winner handled the same challenge. Explain what they did that the runner-up couldn't and tie it to the judging criterion.",
+      },
+      {
+        id: goldSpeech.promptId,
+        context: [judgingCriterion, goldName, goldPerformance],
+        description: "Give a short acceptance speech in the winner's voice. Bring back a specific detail from the winning moment and thank someone or something that helped make it happen.",
+      },
     ],
   },
   {
-    id: "awards-closing",
+    id: "awards-closing-v3",
     name: "Good Night from the Awards Show",
     tag: "closing",
     topic: awardsShowTopic,
     lines: [
-      { speaker: "Cohost", content: "Congratulations to all three finishers. If you're headed to the after-party, look for {!awards-after-party}." },
-      { speaker: "Host", content: "And if you find a warm envelope under your seat, please leave it with an usher." },
-      { speaker: "Cohost", content: "Thanks for spending the evening with us. Good night from Telimpromptu News!" },
+      { speaker: "Cohost", content: "{!awards-final-call}" },
+      { speaker: "Host", content: "Thanks for joining us. Good night from Telimpromptu News." },
     ],
-    prompts: [
-      { id: "awards-after-party", description: "Give viewers an oddly specific thing to look for to find the after-party for “{#headline}”. Finish “Look for ___.” Leave off the final punctuation." },
-    ],
+    prompts: [{
+      id: "awards-final-call",
+      context: [judgingCriterion, goldPerformance, goldSpeech, { ...bronzeResult, earlier: true }, { ...silverResult, earlier: true }],
+      description: "Give the broadcast a closing line about what decided the result tonight. Bring back one detail from earlier in the show that has a new meaning after the winner's speech.",
+    }],
   },
 ];
 

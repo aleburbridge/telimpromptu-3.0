@@ -18,6 +18,11 @@ export function hasPromptAnswer(responses, id) {
   return typeof responses?.[id] === "string" && responses[id].trim() !== "";
 }
 
+export function isPromptReady({ description = "", context = [] }, responses) {
+  return context.every(({ promptId }) => hasPromptAnswer(responses, promptId)) &&
+    [...description.matchAll(/\{!([\w-]+)\}/g)].every(([, id]) => hasPromptAnswer(responses, id));
+}
+
 export function savePromptAnswer(roomRef, id, answer) {
   return runTransaction(roomRef.firestore, async transaction => {
     const room = await transaction.get(roomRef);
@@ -256,6 +261,7 @@ export function fillPromptPlaceholders(prompts, roomData, players, { includeProm
     namesMapping[`${role}-lastname`] = player.lastName;
   });
   const momChild = getMomChild(roomData, players);
+  const getResponse = id => id === 'whose-mom' ? momChild?.playerName : responses[id];
 
   return prompts.map(prompt => {
     const text = prompt.description || prompt.content;
@@ -264,7 +270,7 @@ export function fillPromptPlaceholders(prompts, roomData, players, { includeProm
     // One pass keeps literal tokens inside player-written text intact.
     const prefilledDescription = text.replace(/\{([!@#])([\w-]+)\}([.!?])?/g, (match, kind, id, ending, index) => {
       let replacement = namesMapping[id];
-      if (kind === '!') replacement = id === 'whose-mom' ? momChild?.playerName : responses[id];
+      if (kind === '!') replacement = getResponse(id);
       if (kind === '#') replacement = roomData[id === 'mother-of' ? 'motherOf' : id];
       if (!replacement) return match;
 
@@ -293,7 +299,11 @@ export function fillPromptPlaceholders(prompts, roomData, players, { includeProm
       parts.push({ text: text.slice(cursor) });
       return { ...prompt, description: prefilledDescription, content: prefilledDescription, parts };
     }
-    return { ...prompt, description: prefilledDescription, content: prefilledDescription };
+    const context = prompt.context?.flatMap(entry => {
+      const text = getResponse(entry.promptId);
+      return text ? [{ ...entry, text }] : [];
+    });
+    return { ...prompt, description: prefilledDescription, content: prefilledDescription, ...(context && { context }) };
   });
 }
 
@@ -313,7 +323,7 @@ export function renderTeleprompterDialogue(segments, room, players, options) {
       const role = speaker.toLowerCase();
       const player = role === 'mother-child' ? child : players.find(p => p.role?.toLowerCase() === role);
       const followsMom = segment.lines[index - 1]?.speaker.toLowerCase() === 'mother';
-      if (!greetedMom && followsMom && role !== 'mother' && player && player.id === child?.id) {
+      if (!segment.continuity && !greetedMom && followsMom && role !== 'mother' && player && player.id === child?.id) {
         content = 'Hi, Mom! ' + content;
         parts?.unshift({ text: 'Hi, Mom! ' });
         greetedMom = true;

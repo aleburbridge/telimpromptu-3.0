@@ -1,9 +1,10 @@
 import { roleToLastNameList } from "./role-to-lastname";
-import { awardsShowTopic } from "./awards-show";
+import { awardsShowSegments, awardsShowTopic } from "./awards-show";
 import { getLeafPrompts, SampleEdits } from "./script-catalog";
 import { reviewSampleResponses, reviewTopics } from "./script-review-samples";
 import {
-  canIncludeSegment, getEligibleSegments, getSegmentRoles, getStoryChoices, prioritizeWeatherGuests, selectSegments,
+  canIncludeSegment, getEligibleSegments, getSegmentRoles, getStoryChoices, linkStoryUpdates, prioritizeWeatherGuests,
+  selectSegments,
 } from "./segment-selection";
 import { currentSegments, segmentTags } from "./segments";
 import { Segment } from "./types";
@@ -75,6 +76,9 @@ export function createScriptReview(topic: unknown, ids?: string[], catalog = cur
   if (!isReviewTopic(topic)) return null;
 
   const sample = reviewTopics[topic];
+  const isAwardsShow = topic === awardsShowTopic;
+  if (isAwardsShow && ids && (ids.length !== awardsShowSegments.length ||
+    !awardsShowSegments.every(({ id }, index) => ids[index] === id))) return null;
   const roles = Object.keys(castNames);
   const eligible = getEligibleSegments(topic, roles);
   const published = new Map(catalog.map(segment => [segment.id, segment]));
@@ -99,7 +103,7 @@ export function createScriptReview(topic: unknown, ids?: string[], catalog = cur
     if (story?.tag !== segmentTags.segment) return null;
 
     // A changed earlier selection can make a later story ineligible.
-    const choices = getStoryChoices(stories, rolesCovered);
+    const choices = isAwardsShow ? [story] : getStoryChoices(stories, rolesCovered);
     if (!choices.includes(story)) continue;
 
     storyOptions.push(describeSegments(choices));
@@ -108,7 +112,7 @@ export function createScriptReview(topic: unknown, ids?: string[], catalog = cur
   }
   const storyRoles = new Set(includedStories.flatMap(story => [...getSegmentRoles(story)]));
   const selected = [introduction, ...includedStories, closing];
-  const script = selected.map(segment => published.get(segment.id) ?? segment);
+  const script = linkStoryUpdates(selected.map(segment => published.get(segment.id) ?? segment));
 
   const usedRoles = new Set(selected.flatMap(segment => [...getSegmentRoles(segment)]));
   const players = [...usedRoles].map(role => ({
@@ -120,15 +124,14 @@ export function createScriptReview(topic: unknown, ids?: string[], catalog = cur
 
   const answers: Readonly<Record<string, string>> = {
     ...reviewSampleResponses,
-    "story-info-1": sample.storyInfo[0],
-    "story-info-2": sample.storyInfo[1],
+    ...sample.responses,
     ...samples.responses,
   };
   const responses: Record<string, string> = Object.fromEntries(script.flatMap(segment =>
     getLeafPrompts(segment).flatMap(({ id }) => id && answers[id] ? [[id, answers[id]]] : []),
   ));
   if (responses["whose-mom"] && !players.some(player => player.id === responses["whose-mom"])) {
-    responses["whose-mom"] = reviewSampleResponses["whose-mom"];
+    responses["whose-mom"] = "host";
   }
 
   return {
@@ -136,8 +139,8 @@ export function createScriptReview(topic: unknown, ids?: string[], catalog = cur
     headline: samples.headline ?? sample.headline,
     players,
     responses,
-    segments: script.map(({ id, name, lines, prompts }, index) => ({
-      id, name, lines, prompts,
+    segments: script.map(({ id, name, lines, prompts, continuity }, index) => ({
+      id, name, lines, prompts, continuity,
       speakers: [...new Set(selected[index].lines.map(({ speaker }) => speaker))],
     })),
     options: {

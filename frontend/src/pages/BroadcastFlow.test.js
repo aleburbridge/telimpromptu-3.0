@@ -574,3 +574,58 @@ test('shows the pencil until each player submits all assigned prompts', async ()
     expect(await screen.findByRole('heading', { name: 'Teleprompter' })).toBeTruthy();
     expect(screen.queryByLabelText('Shared drawing canvas')).toBeNull();
 });
+
+test('unlocks a closing prompt with the other players’ submitted story context', async () => {
+    const context = [
+        { label: 'Opening question', promptId: 'opening-question' },
+        { label: 'Latest update', promptId: 'guest-update' },
+        { label: 'Live at the scene', promptId: 'earlier-update', earlier: true },
+    ];
+    const scriptSegments = [
+        { id: 'opening', prompts: [{ id: 'opening-question', description: 'Ask the opening question.' }] },
+        { id: 'guest', prompts: [
+            { id: 'earlier-update', description: 'Report from the scene.' },
+            { id: 'guest-update', description: 'Give an update.' },
+        ] },
+        { id: 'closing', prompts: [{ id: 'signoff', context, description: 'Answer the opening question.' }] },
+    ];
+    const round = { ...room, scriptSegments, segmentIds: scriptSegments.map(({ id }) => id) };
+    await act(async () => renderFlow('/prompt-answering'));
+    act(() => {
+        publishRoom(snapshot(round));
+        publishPlayers([
+            { ...players[0], prompts: ['signoff'] },
+            { ...players[1], prompts: ['opening-question', 'earlier-update'] },
+            { ...players[2], prompts: ['guest-update'] },
+        ]);
+    });
+    const question = 'Who delivered the missing bell?';
+    const update = 'The cart went to the depot, where {@host} was waiting.';
+    const earlier = 'The bell left the tower on a service cart.';
+    const previousResponses = { 'opening-question': question, 'earlier-update': earlier };
+    act(() => publishRoom(snapshot({ ...round, responses: { ...previousResponses, 'guest-update': ' ' } })));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByRole('status').textContent).toMatch(/More prompts will appear/);
+
+    const responses = { ...previousResponses, 'guest-update': update };
+    act(() => publishRoom(snapshot({ ...round, responses })));
+    const input = screen.getByRole('textbox', { name: 'Answer the opening question.' });
+    const contextBlock = document.getElementById(input.getAttribute('aria-describedby'));
+    expect(within(contextBlock).getByText(question)).toBeTruthy();
+    expect(within(contextBlock).getByText(update)).toBeTruthy();
+    const summary = within(input.form).getByText('Earlier updates');
+    expect(summary.parentElement.open).toBe(false);
+    fireEvent.click(summary);
+    expect(summary.parentElement.open).toBe(true);
+    expect(within(summary.parentElement).getByText(earlier)).toBeTruthy();
+    expect(input.value).toBe('');
+
+    const transaction = { get: () => snapshot({ ...round, responses }), update: jest.fn() };
+    runTransaction.mockImplementation((db, submit) => submit(transaction));
+    const signoff = 'The driver delivered it to the depot.';
+    fireEvent.change(input, { target: { value: signoff } });
+    await act(async () => fireEvent.click(within(input.form).getByRole('button', { name: 'Submit answer' })));
+    expect(transaction.update).toHaveBeenCalledWith('rooms/test-room', expect.any(FieldPath), signoff);
+    act(() => publishRoom(snapshot({ ...round, responses: { ...responses, signoff } })));
+    expect(await screen.findByRole('heading', { name: 'Teleprompter' })).toBeTruthy();
+});

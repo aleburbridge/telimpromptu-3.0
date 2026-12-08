@@ -5,11 +5,11 @@ const { currentSegments } = require("../lib/segments");
 const { createScriptReview } = require("../lib/script-review");
 const { applySegmentEdits, getTemplateError, hasPromptDependencyCycle } = require("../lib/script-catalog");
 
-const opening = "intro-2-v2";
-const closing = "closing-1-v2";
-const momStory = "crime-mother-v2";
-const momClosing = "closing-mother-v2";
-const story = "fieldreporter-1-v2";
+const opening = "intro-2-v3";
+const closing = "closing-1-v3";
+const momStory = "crime-mother-v3";
+const momClosing = "closing-mother-v3";
+const story = "fieldreporter-1-v3";
 const optionIds = options => options.map(({ id }) => id);
 
 test("every active segment includes its player prompts and sample responses", () => {
@@ -27,7 +27,19 @@ test("every active segment includes its player prompts and sample responses", ()
 
     const entry = review.segments.find(({ id }) => id === segment.id);
     assert.ok(entry?.name && !names.has(entry.name), segment.id);
-    assert.deepEqual(entry.prompts, segment.prompts);
+    assert.deepEqual(optionIds(entry.prompts), optionIds(segment.prompts));
+    const earlierPrompts = new Set();
+    for (const { prompts } of review.segments) {
+      for (const { id, context = [], description } of prompts) {
+        const refs = [
+          ...context.map(({ promptId }) => promptId),
+          ...Array.from(description.matchAll(/\{!([\w-]+)\}/g), ([, ref]) => ref),
+        ];
+        assert.equal(new Set(refs).size, refs.length, id);
+        for (const ref of refs) assert.ok(earlierPrompts.has(ref), id + " depends on " + ref);
+        earlierPrompts.add(id);
+      }
+    }
     names.add(entry.name);
 
     const reviewPrompts = new Map(review.segments.flatMap(segment =>
@@ -55,11 +67,14 @@ test("every active segment includes its player prompts and sample responses", ()
 
 test("reviews the full awards show in podium order", () => {
   const review = createScriptReview(awardsShowTopic);
-  const ids = ["awards-opening", "awards-third-place", "awards-second-place", "awards-first-place", "awards-closing"];
+  const ids = ["awards-opening-v3", "awards-third-place-v3", "awards-second-place-v3", "awards-first-place-v3", "awards-closing-v3"];
   assert.deepEqual(optionIds(review.segments), ids);
   assert.deepEqual(optionIds(createScriptReview(awardsShowTopic, ids).segments), ids);
   assert.deepEqual(optionIds(review.options.introductions), [ids[0]]);
   assert.deepEqual(optionIds(review.options.closings), [ids.at(-1)]);
+  assert.deepEqual(review.options.stories.map(optionIds), ids.slice(1, -1).map(id => [id]));
+  assert.equal(createScriptReview(awardsShowTopic, ids.filter(id => id !== ids[1])), null);
+  assert.equal(createScriptReview(awardsShowTopic, [ids[0], ids[2], ids[1], ids[3], ids[4]]), null);
 });
 
 test("review options obey the live Mom rule in either direction", () => {
@@ -79,8 +94,8 @@ test("review options obey the live Mom rule in either direction", () => {
 });
 
 test("an earlier story can replace a later story's guest slot", () => {
-  const expert = "guestexpert-1-v2";
-  const alternate = "guestexpert-2-v2";
+  const expert = "guestexpert-1-v3";
+  const alternate = "guestexpert-2-v3";
   const before = createScriptReview("other", [opening, story, expert, closing]);
   assert.ok(optionIds(before.options.stories[0]).includes(alternate));
 
@@ -108,7 +123,7 @@ test("random reviews are cast and ordered like a live broadcast", t => {
     assert.ok(scripts.size > 1);
   }
   assert.equal(createScriptReview("unknown"), null);
-  assert.equal(createScriptReview("sports", [opening, "crime-1-v2", closing]), null);
+  assert.equal(createScriptReview("sports", [opening, "crime-1-v3", closing]), null);
   assert.equal(createScriptReview("other", [closing, opening]), null);
 });
 
@@ -119,17 +134,17 @@ test("published overrides preserve casting and remain valid script templates", (
   const edited = applySegmentEdits(original, {
     name: "A revised opening",
     lines: { "0": line },
-    hints: { "story-info-1": hint },
+    hints: { "broadcast-opening-report": hint },
   });
 
   assert.equal(edited.lines[0].content, line);
   assert.deepEqual(edited.lines.map(({ speaker }) => speaker), original.lines.map(({ speaker }) => speaker));
-  assert.equal(edited.prompts.find(({ id }) => id === "story-info-1").description, hint);
+  assert.equal(edited.prompts.find(({ id }) => id === "broadcast-opening-report").description, hint);
   assert.notEqual(original.lines[0].content, line);
   assert.equal(getTemplateError(original, line), null);
   assert.match(getTemplateError(original, "Unknown {!missing-prompt}."), /Unknown placeholder/);
   assert.equal(hasPromptDependencyCycle(currentSegments), false);
   assert.equal(hasPromptDependencyCycle([applySegmentEdits(original, {
-    hints: { "story-info-1": "Follow up on {!story-info-2}." },
+    hints: { "broadcast-opening-report": "Follow up on {!broadcast-opening-question}." },
   })]), true);
 });

@@ -85,7 +85,8 @@ export async function saveScriptEdits(db: FirebaseFirestore.Firestore, body: unk
         } else if (field === "hint" && key) {
           const prompt = getLeafPrompts(segment).find(prompt => prompt.id === key);
           checkValue(edit, prompt?.description, value);
-          const error = getTemplateError(original, value);
+          const context = getLeafPrompts(original).find(prompt => prompt.id === key)?.context;
+          const error = getTemplateError(original, value, context);
           if (error) throw new ScriptEditError(error);
           changes.hints = { ...changes.hints, [key]: value };
         } else {

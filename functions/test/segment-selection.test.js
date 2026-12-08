@@ -1,22 +1,41 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { currentSegments, segments } = require("../lib/segments");
-const { selectSegments } = require("../lib/segment-selection");
+const { linkStoryUpdates, selectSegments } = require("../lib/segment-selection");
 const { awardsGuestRoles, castAwardsShow } = require("../lib/awards-show");
 
 const isMomScene = ({ lines }) => lines.some(({ speaker }) => speaker === "mother");
 
-test("adds about half as many words to expanded segments and keeps older room IDs", () => {
-  const count = ({ lines }) =>
-    lines.reduce((total, { content }) => total + content.trim().split(/\s+/).length, 0);
-
-  const activeById = new Map(currentSegments.map(segment => [segment.id, segment]));
-  for (const original of segments) {
-    if (activeById.has(original.id)) continue;
-    const updated = activeById.get(original.id + "-v2");
-    assert.ok(updated, original.id);
-    assert.ok(Math.abs(count(updated) - 1.5 * count(original)) <= 1, updated.id);
+test("serves older room scripts by ID and uses new IDs for every rewritten segment", () => {
+  const byId = new Map(segments.map(segment => [segment.id, segment]));
+  assert.equal(byId.size, segments.length);
+  const activeIds = new Set(currentSegments.map(({ id }) => id));
+  for (const { id } of currentSegments) {
+    assert.match(id, /-v3$/);
+    const originalId = id.replace(/-v3$/, "");
+    assert.ok(byId.has(originalId), originalId);
+    assert.ok(!activeIds.has(originalId), originalId);
+    if (originalId !== "intro-host-opinion" && !/^(weather|awards)-/.test(originalId)) {
+      assert.ok(byId.has(originalId + "-v2"), originalId);
+    }
   }
+  assert.match(byId.get("awards-opening").lines[1].content, /envelopes/);
+});
+
+test("each interview and closing sees the last guest update in the actual running order", () => {
+  const selected = selectSegments("Weather", ["host", "cohost", "stormchaser", "meteorologist"]);
+  const linked = linkStoryUpdates(selected);
+  const latest = ({ continuity, prompts }) => prompts.find(({ id }) => id === continuity.followUpId)
+    .context.filter(({ label }) => label === "Latest update").map(({ promptId }) => promptId);
+
+  assert.deepEqual(linked.slice(1).map(latest), [[], ["weather-storm-chase-update"], ["weather-forecast-update"]]);
+  const closingHistory = linked.at(-1).prompts.find(({ context }) => context).context.filter(({ earlier }) => earlier);
+  assert.deepEqual(closingHistory, [{ label: "Live from the Storm Chase", promptId: "weather-storm-chase-update", earlier: true }]);
+  assert.deepEqual(linkStoryUpdates([selected[0], selected[2], selected[3]]).slice(1).map(latest),
+    [[], ["weather-forecast-update"]]);
+  assert.deepEqual(latest(linkStoryUpdates([selected[0], selected[3]])[1]), []);
+  assert.deepEqual(selected.slice(1).map(latest), [[], [], []]);
+  assert.equal(linked[2].prompts[0].context.length, 1, "interview questions can be drafted in parallel");
 });
 
 test("casts one Mom scene at most, with a single player-choice prompt", t => {
@@ -44,8 +63,8 @@ test("casts one Mom scene at most, with a single player-choice prompt", t => {
 test("puts a weather story on air for either weather guest", () => {
   const anchors = ["host", "cohost"];
   const scenes = [
-    ["meteorologist", "weather-forecast"],
-    ["stormchaser", "weather-storm-chase"],
+    ["meteorologist", "weather-forecast-v3"],
+    ["stormchaser", "weather-storm-chase-v3"],
   ];
   for (const [role, id] of scenes) {
     const weather = selectSegments("Weather", [...anchors, role]);
@@ -63,7 +82,7 @@ test("casts every awards show placement and gives all players a turn for three t
     const roles = cast.slice(0, size);
     const script = castAwardsShow(selectSegments("Awards Show", roles), roles);
     assert.deepEqual(script.map(({ id }) => id), [
-      "awards-opening", "awards-third-place", "awards-second-place", "awards-first-place", "awards-closing",
+      "awards-opening-v3", "awards-third-place-v3", "awards-second-place-v3", "awards-first-place-v3", "awards-closing-v3",
     ]);
     assert.deepEqual(new Set(script.flatMap(({ lines }) => lines.map(({ speaker }) => speaker.toLowerCase()))), new Set(roles));
     for (const [index, segment] of script.slice(1, -1).entries()) {

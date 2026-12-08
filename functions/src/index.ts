@@ -6,7 +6,8 @@ import cors from "cors";
 import { awardsGuestRoles, awardsShowTopic, castAwardsShow } from "./awards-show";
 import { currentSegments, segments, segmentTags } from "./segments";
 import {
-  getRandomElement, prioritizeWeatherGuests, segmentContainsOnlyTheseRoles, segmentHasTopic, selectSegments, weatherGuestRoles,
+  getRandomElement, linkStoryUpdates, prioritizeWeatherGuests, segmentContainsOnlyTheseRoles, segmentHasTopic, selectSegments,
+  weatherGuestRoles,
 } from "./segment-selection";
 import { assignPrompts } from "./prompt-assignments";
 import { createScriptReview, isReviewTopic } from "./script-review";
@@ -673,7 +674,9 @@ export const onTopicAssigned = functions.firestore
       const roles = players.map(({ role }) => role);
       const selected = selectSegments(topic, roles);
       const published = await loadPublishedSegments(firestore, selected, transaction);
-      const scriptSegments = topic.toLowerCase() === awardsShowTopic ? castAwardsShow(published, roles) : published;
+      const scriptSegments = topic.toLowerCase() === awardsShowTopic
+        ? castAwardsShow(published, roles)
+        : linkStoryUpdates(published);
       const prompts = assignPrompts(
         scriptSegments.flatMap(({ lines }) => lines),
         scriptSegments.flatMap(({ prompts }) => prompts),

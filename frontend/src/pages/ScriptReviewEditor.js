@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import PromptField from "../components/PromptField";
+import PromptField, { PromptContext } from "../components/PromptField";
 import { sendScriptReviewEdit } from "../utils/scripts-utils";
 
 export function EditorAccess({ editorKey, onUnlock, onLock, saving, disabled }) {
@@ -142,7 +142,8 @@ export function PromptEdits({ preview, onSave, onCancel, saving }) {
     <EditForm changes={changes} onSave={onSave} onCancel={onCancel} saving={saving}>
       <EditText label="Prompt hint" value={hint} onChange={setHint} multiline />
       {filled.description !== definition.description && <p className="text-sm text-muted">{filled.description}</p>}
-      <PromptField prompt={{ ...filled, description: "Sample response" }} players={players}
+      <PromptContext entries={filled.context} />
+      <PromptField prompt={{ type: filled.type, description: "Sample response" }} players={players}
         value={sample} onChange={setSample} />
     </EditForm>
   );

@@ -61,8 +61,11 @@ export async function loadPublishedSegments(
   return mergeSegmentEdits(segments, await transaction.getAll(...refs));
 }
 
-export function getTemplateError(segment: Segment, text: string) {
-  const promptIds = new Set(getLeafPrompts(segment).map(({ id }) => id));
+export function getTemplateError(segment: Segment, text: string, context: PromptObject["context"] = []) {
+  const promptIds = new Set([
+    ...getLeafPrompts(segment).map(({ id }) => id),
+    ...context.map(({ promptId }) => promptId),
+  ]);
   const roles = new Set(segment.lines.map(({ speaker }) => speaker.toLowerCase()));
   roles.delete("mother-child");
   for (const [, kind, id] of text.matchAll(/\{([!@#])([^{}]*)\}/g)) {
@@ -77,10 +80,11 @@ export function getTemplateError(segment: Segment, text: string) {
 export function hasPromptDependencyCycle(segments: Segment[]) {
   const dependencies = new Map<string, Set<string>>();
   for (const segment of segments) {
-    for (const { id, description } of getLeafPrompts(segment)) {
+    for (const { id, description, context = [] } of getLeafPrompts(segment)) {
       if (!id) continue;
       const refs = dependencies.get(id) ?? new Set<string>();
       for (const [, ref] of (description ?? "").matchAll(/\{!([\w-]+)\}/g)) refs.add(ref);
+      for (const { promptId } of context) refs.add(promptId);
       dependencies.set(id, refs);
     }
   }

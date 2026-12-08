@@ -8,7 +8,7 @@ import SharedDrawingCanvas from "../components/SharedDrawingCanvas";
 import { getRoomIdFromPlayerId, subscribeToRoomPlayers } from "../utils/player-utils";
 import {
   fillPromptPlaceholders, getPromptOwners, getRoomScriptSegments, getScriptPromptsById,
-  getSegments, hasPromptAnswer, savePromptAnswer,
+  getSegments, hasPromptAnswer, isPromptReady, savePromptAnswer,
 } from "../utils/scripts-utils";
 
 export default function PromptAnswering({ preview }) {
@@ -83,9 +83,7 @@ export default function PromptAnswering({ preview }) {
   const unansweredPrompts = [...promptsById.values()].filter(({ id }) => !hasAnswer(id));
   const pendingPlayerIds = new Set(unansweredPrompts.map(({ id }) => owners.get(id)).filter(Boolean));
   const pendingPrompts = unansweredPrompts.filter(({ id }) => owners.get(id) === playerId);
-  const availablePrompts = pendingPrompts.filter(prompt =>
-    [...prompt.description.matchAll(/\{!([\w-]+)\}/g)].every(([, id]) => hasAnswer(id)),
-  );
+  const availablePrompts = pendingPrompts.filter(prompt => isPromptReady(prompt, room?.responses));
   const waitingForAnswers = player && !loadError && availablePrompts.length === 0 &&
     [...pendingPlayerIds].some(id => id !== playerId);
   const readyToRead = promptsById.size > 0 && unansweredPrompts.length === 0;

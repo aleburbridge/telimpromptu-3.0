@@ -38,6 +38,7 @@ export default function ScriptReview({ preview }) {
   const { review, error } = preview ? { review: preview } : result;
   const loading = !preview && result.request !== request;
   const activeTopic = preview?.topic ?? request.topic;
+  const isAwardsShow = activeTopic === awardsShowTopic.toLowerCase();
   const displayedReview = draft ? previewDraft(draft, activeTopic, review) : review;
   const canEditPreview = editorKey && !draft;
 
@@ -124,7 +125,7 @@ export default function ScriptReview({ preview }) {
                 {Object.entries(scriptReviewTopics).map(([value, name]) => <option value={value} key={value}>{name}</option>)}
               </select>
             </label>
-            {activeTopic !== awardsShowTopic.toLowerCase() && (
+            {!isAwardsShow && (
               <button type="button" className="btn btn-primary"
                 onClick={() => {
                   setDraft(null);
@@ -140,7 +141,7 @@ export default function ScriptReview({ preview }) {
                 {review.segments.slice(1, -1).map(({ id, name }, index) => (
                   <SegmentSelect key={index} label={`Story ${index + 1}`} value={id}
                     options={review.options.stories[index]} onChange={nextId => editSegments(index + 1, 1, nextId)}
-                    action={(
+                    action={!isAwardsShow && (
                       <button type="button" className="text-link script-review-remove"
                         aria-label={`Remove story ${index + 1}, ${name}`}
                         onClick={() => editSegments(index + 1, 1)}>

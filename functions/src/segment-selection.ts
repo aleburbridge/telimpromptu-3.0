@@ -75,3 +75,25 @@ export function selectSegments(topic: string, roles: string[]) {
 
   return [...selected, closing];
 }
+
+export function linkStoryUpdates(segments: Segment[]) {
+  const guestUpdates: { label: string; promptId: string }[] = [];
+  return segments.map(segment => {
+    const { followUpId, updateId } = segment.continuity ?? {};
+    const latest = guestUpdates[guestUpdates.length - 1];
+    const earlier = guestUpdates.slice(0, -1);
+    if (updateId) guestUpdates.push({ label: segment.name, promptId: updateId });
+    if (!followUpId || !latest) return segment;
+
+    return {
+      ...segment,
+      prompts: segment.prompts.map(prompt => prompt.id === followUpId
+        ? { ...prompt, context: [
+          ...(prompt.context ?? []),
+          { ...latest, label: "Latest update" },
+          ...earlier.map(update => ({ ...update, earlier: true as const })),
+        ] }
+        : prompt),
+    };
+  });
+}

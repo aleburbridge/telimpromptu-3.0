@@ -40,6 +40,7 @@ export interface RoomData {
     topic: string;
     lines: ScriptLine[];
     prompts: PromptObject[];
+    continuity?: { followUpId?: string; updateId?: string };
   }
   
   export interface Script {
@@ -66,6 +67,7 @@ export interface RoomData {
     type?: 'player';
     subPrompts?: PromptObject[];
     groupId?: string;
+    context?: { label: string; promptId: string; earlier?: true }[];
   }
   
   export interface ScriptLine {
