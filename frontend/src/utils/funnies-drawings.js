@@ -23,6 +23,15 @@ export function drawingPlayerId(imageId) {
   return /^drawing_[\w-]+_([a-z\d]+)$/i.exec(imageId)?.[1];
 }
 
+export function drawingIdentity(imageId, drawing) {
+  return {
+    // Each room gives a player a new ID and at most one original drawing.
+    // Older saved versions kept that player ID in their document IDs.
+    comicId: drawing?.comicId || drawingPlayerId(imageId) || imageId,
+    isEdited: drawing?.isEdited ?? imageId.startsWith("drawing_saved-"),
+  };
+}
+
 export function drawingRef(imageId) {
   return doc(db, DRAWINGS_COLLECTION, imageId);
 }
@@ -47,7 +56,10 @@ export async function saveDrawingVersion(sourceImageId, image) {
   const { id } = doc(collection(db, DRAWINGS_COLLECTION));
   const artistId = drawingPlayerId(sourceImageId);
   const imageId = `drawing_saved-${id}${artistId ? `_${artistId}` : ""}`;
-  await setDoc(drawingRef(imageId), { image });
+  const source = (await getDocFromServer(drawingRef(sourceImageId))).data();
+  const { comicId, isEdited } = drawingIdentity(sourceImageId, source);
+  const version = { image, comicId, isEdited: isEdited || image !== drawingImage(source) };
+  await setDoc(drawingRef(imageId), version);
   return imageId;
 }
 

@@ -133,6 +133,7 @@ test("does not restore a comic deleted while an overwrite is in progress", async
   let finishWrite;
   setDoc.mockImplementationOnce(() => new Promise(resolve => { finishWrite = resolve; }));
   fireEvent.click(screen.getByRole("button", { name: "Overwrite original" }));
+  await waitFor(() => expect(finishWrite).toBeDefined());
   deleteSavedComic(originalId);
   finishWrite();
 

@@ -1,5 +1,5 @@
 import { FUNNIES_ROUND_IMAGE_COUNT } from "../constants/funniesImages";
-import { drawingImage, drawingRef, isDrawingComic, saveDrawingVersion } from "./funnies-drawings";
+import { drawingIdentity, drawingImage, drawingRef, isDrawingComic, saveDrawingVersion } from "./funnies-drawings";
 import { selectRandomImages, shuffleArray } from "./funnies-utils";
 
 const SAVED_COMIC_PREFIX = "funnies:comic-pool:";
@@ -82,17 +82,28 @@ export async function selectSuppliedComics(transaction, suppliedImages, players)
   const savedCount = SAVED_COMIC_CHANCES.filter(chance => roll < chance).length;
   if (!savedCount) return selectRandomImages(suppliedImages);
 
-  const candidates = shuffleArray([...new Set(players.flatMap(({ comicPoolPicks }) =>
+  const candidates = [...new Set(players.flatMap(({ comicPoolPicks }) =>
     Array.isArray(comicPoolPicks)
       ? comicPoolPicks.slice(0, SAVED_COMIC_CHANCES.length).filter(isDrawingComic)
       : [],
-  ))]);
-  const saved = [];
-  for (const imageId of candidates) {
-    if (saved.length === savedCount) break;
-    const drawing = await transaction.get(drawingRef(imageId));
-    if (drawingImage(drawing.data())) saved.push(imageId);
+  ))];
+  const drawings = await Promise.all(candidates.map(imageId => transaction.get(drawingRef(imageId))));
+  const comics = new Map();
+  for (const [index, imageId] of candidates.entries()) {
+    const drawing = drawings[index].data();
+    if (!drawingImage(drawing)) continue;
+
+    const { comicId, isEdited } = drawingIdentity(imageId, drawing);
+    const comic = comics.get(comicId);
+    if (!comic || (isEdited && !comic.isEdited)) {
+      comics.set(comicId, { isEdited, versions: [imageId] });
+    } else if (isEdited === comic.isEdited) {
+      comic.versions.push(imageId);
+    }
   }
+  const saved = shuffleArray([...comics.values()]).slice(0, savedCount).map(({ versions }) =>
+    versions.length === 1 ? versions[0] : versions[Math.floor(Math.random() * versions.length)],
+  );
 
   const supplied = selectRandomImages(suppliedImages, FUNNIES_ROUND_IMAGE_COUNT - saved.length);
   return saved.length ? shuffleArray([...saved, ...supplied]) : supplied;
