@@ -1,6 +1,6 @@
 import { roleToLastNameList } from "./role-to-lastname";
 import { awardsShowSegments, awardsShowTopic } from "./awards-show";
-import { getLeafPrompts, SampleEdits } from "./script-catalog";
+import { getLeafPrompts, getPartsRevision, SampleEdits } from "./script-catalog";
 import { reviewSampleResponses, reviewTopics } from "./script-review-samples";
 import {
   canIncludeSegment, getEligibleSegments, getSegmentRoles, getStoryChoices, linkStoryUpdates, prioritizeWeatherGuests,
@@ -112,7 +112,8 @@ export function createScriptReview(topic: unknown, ids?: string[], catalog = cur
   }
   const storyRoles = new Set(includedStories.flatMap(story => [...getSegmentRoles(story)]));
   const selected = [introduction, ...includedStories, closing];
-  const script = linkStoryUpdates(selected.map(segment => published.get(segment.id) ?? segment));
+  const templates = selected.map(segment => published.get(segment.id) ?? segment);
+  const script = linkStoryUpdates(templates);
 
   const usedRoles = new Set(selected.flatMap(segment => [...getSegmentRoles(segment)]));
   const players = [...usedRoles].map(role => ({
@@ -128,7 +129,7 @@ export function createScriptReview(topic: unknown, ids?: string[], catalog = cur
     ...samples.responses,
   };
   const responses: Record<string, string> = Object.fromEntries(script.flatMap(segment =>
-    getLeafPrompts(segment).flatMap(({ id }) => id && answers[id] ? [[id, answers[id]]] : []),
+    getLeafPrompts(segment).flatMap(({ id }) => id ? [[id, answers[id] ?? "Sample answer"]] : []),
   ));
   if (responses["whose-mom"] && !players.some(player => player.id === responses["whose-mom"])) {
     responses["whose-mom"] = "host";
@@ -141,6 +142,7 @@ export function createScriptReview(topic: unknown, ids?: string[], catalog = cur
     responses,
     segments: script.map(({ id, name, lines, prompts, continuity }, index) => ({
       id, name, lines, prompts, continuity,
+      partsRevision: getPartsRevision(templates[index]),
       speakers: [...new Set(selected[index].lines.map(({ speaker }) => speaker))],
     })),
     options: {

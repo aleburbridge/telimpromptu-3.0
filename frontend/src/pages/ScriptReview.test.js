@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { webcrypto } from "crypto";
 import axios from "../config/axios";
 import ScriptReview from "./ScriptReview";
 
@@ -76,6 +77,73 @@ test("clicking white dialogue opens its inline editor and saves the script templ
     });
   } finally {
     global.fetch = previousFetch;
+  }
+});
+
+test("saves added, removed, and renamed parts of an unlocked segment", async () => {
+  const intro = {
+    id: "intro", name: "News opening", speakers: ["Host"], partsRevision: "opening-revision",
+    lines: [{ speaker: "Host", content: "Good evening." }, { speaker: "Host", content: "{!old}" }],
+    prompts: [{ id: "old", description: "Share the news." }, { id: "detail", description: "Add a detail." }],
+  };
+  const closing = { id: "closing", name: "News closing", lines: [], prompts: [] };
+  const responses = { old: "Old answer", detail: "A detail" };
+  axios.get.mockResolvedValue({ data: {
+    topic: "other", players: [{ id: "host", role: "host", playerName: "Morgan" }], responses,
+    segments: [intro, closing], options: { introductions: [intro], stories: [], nextStory: [], closings: [closing] },
+  } });
+  const previousFetch = global.fetch;
+  const previousCrypto = global.crypto;
+  global.crypto = webcrypto;
+  global.fetch = jest.fn(async (url, { method, body }) => {
+    if (method === "POST") {
+      const [editParts] = JSON.parse(body).edits;
+      Object.assign(intro, editParts.value);
+      responses[intro.prompts.at(-1).id] = "Sample answer";
+    }
+    return { ok: true };
+  });
+
+  try {
+    render(<ScriptReview />);
+    await screen.findByRole("heading", { name: "Opening News opening" });
+    expect(screen.queryByRole("button", { name: "Edit parts for News opening" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Unlock editing" }));
+    fireEvent.change(screen.getByLabelText("Script editor key"), { target: { value: "test-key" } });
+    fireEvent.click(screen.getByRole("button", { name: "Unlock", exact: true }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit parts for News opening" }));
+
+    const form = within(screen.getByRole("form", { name: "Edit parts for News opening" }));
+    fireEvent.change(within(form.getByRole("group", { name: "Line 1" })).getByLabelText("Name (optional)"), {
+      target: { value: "Greeting" },
+    });
+    fireEvent.change(within(form.getByRole("group", { name: "Prompt 2" })).getByLabelText("Name (optional)"), {
+      target: { value: "Extra detail" },
+    });
+    fireEvent.click(within(form.getByRole("group", { name: "Line 2" })).getByRole("button", { name: "Delete line" }));
+    fireEvent.click(within(form.getByRole("group", { name: "Prompt 1" })).getByRole("button", { name: "Delete prompt" }));
+    fireEvent.click(form.getByRole("button", { name: "Add prompt" }));
+    const prompt = within(form.getByRole("group", { name: "Prompt 2" }));
+    const token = prompt.getByText(/^\{!intro-part-/).textContent;
+    fireEvent.change(prompt.getByLabelText("Prompt for players"), { target: { value: "What just happened?" } });
+    fireEvent.click(form.getByRole("button", { name: "Add line" }));
+    fireEvent.change(within(form.getByRole("group", { name: "Line 2" })).getByLabelText("Dialogue"), {
+      target: { value: `Breaking news: ${token}` },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Save changes" }));
+
+    await screen.findByRole("button", { name: "Sample answer" });
+    expect(screen.queryByText("Old answer")).toBeNull();
+    expect(JSON.parse(global.fetch.mock.calls[1][1].body).edits).toEqual([
+      { field: "parts", segmentId: "intro", before: "opening-revision", value: {
+        lines: [{ speaker: "Host", content: "Good evening.", name: "Greeting" }, { speaker: "Host", content: `Breaking news: ${token}` }],
+        prompts: [{ id: "detail", description: "Add a detail.", name: "Extra detail" },
+          { id: token.slice(2, -1), description: "What just happened?" }],
+      } },
+    ]);
+  } finally {
+    global.fetch = previousFetch;
+    global.crypto = previousCrypto;
   }
 });
 

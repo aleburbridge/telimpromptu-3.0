@@ -3,7 +3,8 @@ const { test } = require("node:test");
 const { awardsShowTopic } = require("../lib/awards-show");
 const { currentSegments } = require("../lib/segments");
 const { createScriptReview } = require("../lib/script-review");
-const { applySegmentEdits, getTemplateError, hasPromptDependencyCycle } = require("../lib/script-catalog");
+const { applySegmentEdits, getPartsRevision, getTemplateError, hasPromptDependencyCycle, SCRIPT_EDITS_COLLECTION } = require("../lib/script-catalog");
+const { saveScriptEdits } = require("../lib/script-review-editing");
 
 const opening = "intro-2-v3";
 const closing = "closing-1-v3";
@@ -147,4 +148,52 @@ test("published overrides preserve casting and remain valid script templates", (
   assert.equal(hasPromptDependencyCycle([applySegmentEdits(original, {
     hints: { "broadcast-opening-report": "Follow up on {!broadcast-opening-question}." },
   })]), true);
+});
+
+test("publishes structural edits alongside existing overrides and rejects broken dependencies", async () => {
+  const original = currentSegments.find(({ id }) => id === opening);
+  const path = `${SCRIPT_EDITS_COLLECTION}/${opening}`;
+  const docs = new Map([[path, { name: "The Late Edition", lines: { "1": "A previously edited headline: {#headline}." } }]]);
+  const db = {
+    collection: name => ({ doc: id => `${name}/${id}` }),
+    runTransaction: callback => callback({
+      getAll: async (...refs) => refs.map(ref => ({ id: ref.split("/")[1], data: () => docs.get(ref) })),
+      set: (ref, value) => docs.set(ref, value),
+    }),
+  };
+  const published = applySegmentEdits(original, docs.get(path));
+  const before = getPartsRevision(published);
+  const id = `${opening}-part-${"a".repeat(32)}`;
+  const parts = {
+    lines: [...published.lines.slice(1), { speaker: "Host", content: `{!${id}}`, name: "New sign-on" }],
+    prompts: [...published.prompts, { id, description: "Add one detail.", name: "Extra detail" }],
+  };
+  const save = (...edits) => saveScriptEdits(db, { topic: "other", segmentIds: [opening, closing], edits });
+  const editParts = { field: "parts", segmentId: opening, before, value: parts };
+  await save(editParts);
+  await save(editParts);
+
+  let revised = applySegmentEdits(original, docs.get(path));
+  assert.equal(revised.name, published.name);
+  assert.deepEqual(revised.lines, parts.lines);
+  assert.deepEqual(revised.prompts, parts.prompts);
+  assert.equal(createScriptReview("other", [opening, closing], [revised]).responses[id], "Sample answer");
+  assert.equal(docs.get(path).lines, undefined);
+
+  await assert.rejects(save({
+    field: "line", segmentId: opening, key: "0", before: revised.lines[0].content, value: "Stale edit", partsRevision: before,
+  }), { status: 409 });
+  await assert.rejects(save({ ...editParts, before: getPartsRevision(revised), value: { ...parts, prompts: published.prompts } }),
+    /Remove references/);
+  await assert.rejects(save({ ...editParts, before: getPartsRevision(revised), value: {
+    ...parts, lines: parts.lines.filter(line => !line.content.includes("broadcast-opening-question")),
+    prompts: parts.prompts.filter(prompt => prompt.id !== "broadcast-opening-question"),
+  } }), /Remove references/);
+
+  await save({ ...editParts, before: getPartsRevision(revised), value: {
+    lines: parts.lines.slice(0, -1), prompts: published.prompts,
+  } });
+  revised = applySegmentEdits(original, docs.get(path));
+  assert.deepEqual(revised.lines, published.lines.slice(1));
+  assert.deepEqual(revised.prompts, published.prompts);
 });

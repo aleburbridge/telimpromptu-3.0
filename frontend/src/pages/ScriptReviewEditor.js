@@ -101,8 +101,8 @@ export function EditText({ label, value, onChange, multiline, autoFocus = false 
 export function InlineScriptEdit({ label, target, value, onSave, saving, multiline, speaker, children }) {
   const [draft, setDraft] = useState(null);
   if (draft !== null) {
-    const changes = [{ ...target, before: draft.before, value: draft.value }];
-    if (speaker) changes.push({ ...target, field: "speaker", before: draft.originalSpeaker, value: draft.speaker });
+    const changes = [{ ...draft.target, before: draft.before, value: draft.value }];
+    if (speaker) changes.push({ ...draft.target, field: "speaker", before: draft.originalSpeaker, value: draft.speaker });
     return (
       <EditForm changes={changes} onSave={onSave} saving={saving} onCancel={() => setDraft(null)}>
         {speaker && (
@@ -125,18 +125,18 @@ export function InlineScriptEdit({ label, target, value, onSave, saving, multili
   }
 
   function beginEdit() {
-    if (!saving) setDraft({ before: value, value, originalSpeaker: speaker?.value, speaker: speaker?.value });
+    if (!saving) setDraft({ target, before: value, value, originalSpeaker: speaker?.value, speaker: speaker?.value });
   }
 
   return children(saving ? undefined : beginEdit);
 }
 
 export function PromptEdits({ preview, onSave, onCancel, saving }) {
-  const { filled, definition, segmentId, players, placeholders, answer } = preview;
+  const { filled, definition, segmentId, players, placeholders, partsRevision, answer } = preview;
   const [hint, setHint] = useState(definition.description);
   const [sample, setSample] = useState(answer);
   const changes = [
-    { field: "hint", segmentId, key: definition.id, before: definition.description, value: hint },
+    { field: "hint", segmentId, key: definition.id, before: definition.description, value: hint, partsRevision },
     { field: "response", key: definition.id, before: answer, value: sample },
   ];
   return (

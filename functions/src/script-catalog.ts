@@ -1,11 +1,13 @@
+import { createHash } from "node:crypto";
 import { currentSegments } from "./segments";
-import { PromptObject, Segment } from "./types";
+import { PromptObject, ScriptLine, Segment } from "./types";
 
 export const SCRIPT_EDITS_COLLECTION = "scriptSegmentEdits";
 export const SCRIPT_SAMPLES_COLLECTION = "scriptReviewSamples";
 
 export interface SegmentEdits {
   name?: string;
+  parts?: Pick<Segment, "lines" | "prompts">;
   lines?: Record<string, string>;
   speakers?: Record<string, string>;
   hints?: Record<string, string>;
@@ -22,6 +24,12 @@ export function getLeafPrompts(segment: Pick<Segment, "prompts">) {
   return segment.prompts.flatMap(prompt => prompt.subPrompts ?? [prompt]);
 }
 
+export function getPartsRevision(segment: Pick<Segment, "lines" | "prompts">) {
+  const lines = segment.lines.map(({ speaker, content, name }) => [speaker, content, name]);
+  const prompts = getLeafPrompts(segment).map(({ id, description, name }) => [id, description, name]);
+  return createHash("sha256").update(JSON.stringify([lines, prompts])).digest("hex");
+}
+
 export function applySegmentEdits(segment: Segment, edits?: SegmentEdits): Segment {
   if (!edits) return segment;
 
@@ -33,11 +41,12 @@ export function applySegmentEdits(segment: Segment, edits?: SegmentEdits): Segme
   return {
     ...segment,
     name: edits.name ?? segment.name,
-    lines: segment.lines.map((line, index) => ({
+    lines: (edits.parts?.lines ?? segment.lines).map((line, index) => ({
+      ...line,
       speaker: edits.speakers?.[index] ?? line.speaker,
       content: edits.lines?.[index] ?? line.content,
     })),
-    prompts: segment.prompts.map(prompt => prompt.subPrompts
+    prompts: (edits.parts?.prompts ?? segment.prompts).map(prompt => prompt.subPrompts
       ? { ...prompt, subPrompts: prompt.subPrompts.map(applyHint) }
       : applyHint(prompt)),
   };
@@ -61,12 +70,14 @@ export async function loadPublishedSegments(
   return mergeSegmentEdits(segments, await transaction.getAll(...refs));
 }
 
-export function getTemplateError(segment: Segment, text: string, context: PromptObject["context"] = []) {
+export function getTemplateError(segment: Segment, text: string, context: PromptObject["context"] = [],
+  cast: ScriptLine[] = segment.lines,
+) {
   const promptIds = new Set([
     ...getLeafPrompts(segment).map(({ id }) => id),
     ...context.map(({ promptId }) => promptId),
   ]);
-  const roles = new Set(segment.lines.map(({ speaker }) => speaker.toLowerCase()));
+  const roles = new Set(cast.map(({ speaker }) => speaker.toLowerCase()));
   roles.delete("mother-child");
   for (const [, kind, id] of text.matchAll(/\{([!@#])([^{}]*)\}/g)) {
     if (kind === "!" && promptIds.has(id)) continue;

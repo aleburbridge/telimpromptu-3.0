@@ -63,6 +63,7 @@ export interface RoomData {
   
   export interface PromptObject {
     id?: string;
+    name?: string;
     description?: string;
     type?: 'player';
     subPrompts?: PromptObject[];
@@ -73,4 +74,5 @@ export interface RoomData {
   export interface ScriptLine {
     speaker: string;
     content: string;
+    name?: string;
   }

@@ -174,6 +174,19 @@
   font-size: 0.875rem;
 }
 
+.script-review-parts-button,
+.script-review-parts-editor {
+  margin-top: 0.75rem;
+}
+
+.script-review-parts-editor .text-link {
+  justify-self: start;
+}
+
+.script-review-part-token {
+  overflow-wrap: anywhere;
+}
+
 .script-review-dialogue {
   max-width: 44ch;
   margin-top: 1.25rem;

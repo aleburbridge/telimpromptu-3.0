@@ -7,6 +7,7 @@ import {
 } from "../utils/scripts-utils";
 import { EditorAccess, InlineScriptEdit, PromptEdits, SampleEdit } from "./ScriptReviewEditor";
 import SegmentCreator, { previewDraft } from "./SegmentCreator";
+import SegmentPartsEditor from "./SegmentPartsEditor";
 import "./Teleprompter.css";
 import "./ScriptReview.css";
 
@@ -82,7 +83,7 @@ export default function ScriptReview({ preview }) {
       try {
         const updatedReview = await getScriptReview(review.topic, segmentIds);
         setResult({ request, review: updatedReview });
-        const affectsBroadcasts = edits.some(({ field }) => ["name", "line", "speaker", "hint"].includes(field));
+        const affectsBroadcasts = edits.some(({ field }) => ["name", "line", "speaker", "hint", "parts"].includes(field));
         setSaveStatus(affectsBroadcasts ? "Saved for future broadcasts" : "Sample saved");
       } catch {
         setSaveStatus("Saved. Reload the page to see the latest script");
@@ -96,7 +97,8 @@ export default function ScriptReview({ preview }) {
     const { players, responses } = displayedReview;
     const [filled] = fillPromptPlaceholders([prompt], displayedReview, players);
     const placeholders = canEditPreview ? getPromptPlaceholders(displayedReview, segmentId, prompt) : [];
-    setPromptPreview({ filled, definition: prompt, segmentId, players, placeholders, answer: responses[prompt.id] });
+    const partsRevision = displayedReview.segments.find(({ id }) => id === segmentId)?.partsRevision;
+    setPromptPreview({ filled, definition: prompt, segmentId, players, placeholders, partsRevision, answer: responses[prompt.id] });
     promptDialogRef.current.showModal();
   }
 
@@ -255,6 +257,9 @@ function ReviewDialogue({ review, onInspect, editor }) {
             {heading}
           </InlineScriptEdit>
         ) : heading()}
+        {editor && segment.partsRevision && (
+          <SegmentPartsEditor segment={segment} onSave={editor.publish} saving={editor.saving} />
+        )}
         <div className="teleprompter-type script-review-dialogue">
           {dialogue.map(({ speaker, speakerRole, parts }, line) => {
             const continues = speaker === dialogue[line - 1]?.speaker;
@@ -298,7 +303,7 @@ function ReviewDialogue({ review, onInspect, editor }) {
               <div className={continues ? "script-review-turn script-review-continuation" : "script-review-turn"} key={line}>
                 {editor ? (
                   <InlineScriptEdit label="Script line" value={segment.lines[line].content}
-                    target={{ field: "line", segmentId: segment.id, key: String(line) }}
+                    target={{ field: "line", segmentId: segment.id, key: String(line), partsRevision: segment.partsRevision }}
                     speaker={speakerOptions?.length ? { options: speakerOptions, value: segment.lines[line].speaker } : undefined}
                     onSave={editor.publish} saving={editor.saving} multiline>
                     {content}
