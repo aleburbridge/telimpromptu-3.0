@@ -29,8 +29,12 @@ const ideas = [
     { topic: 'weather', ideas: [
         'Meteorologists issue the first-ever warning for falling ___.',
         'The same rain cloud has been following ___ since Tuesday.'
-    ]
-    }
+    ] },
+    { topic: 'awards show', ideas: [
+        'The Golden Spatula Awards',
+        'The Annual Competitive Napping Awards',
+        'The International ___ Awards'
+    ] }
 ];
 
 export function getRandomIdea(topic) {

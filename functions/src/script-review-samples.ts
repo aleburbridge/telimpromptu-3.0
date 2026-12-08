@@ -1,3 +1,5 @@
+import { awardsShowTopic } from "./awards-show";
+
 export const reviewTopics = {
   other: {
     headline: "Library Book Returns After 63 Years",
@@ -32,6 +34,13 @@ export const reviewTopics = {
     storyInfo: [
       "The cloud stops raining whenever the bus stops to pick up passengers.",
       "The transit authority is considering making the cloud pay a fare.",
+    ],
+  },
+  [awardsShowTopic]: {
+    headline: "the Golden Spatula Awards",
+    storyInfo: [
+      "The judges are scoring the final pancake flip.",
+      "An official is on a stepladder checking the ceiling tiles.",
     ],
   },
 };
@@ -190,6 +199,16 @@ export const reviewSampleResponses: Readonly<Record<string, string>> = {
   "weather-chase-sighting": "a line of umbrellas boarding without paying",
   "weather-chase-equipment": "a shower curtain clipped to a selfie stick",
   "weather-chase-signoff": "Send somebody with a day pass. This cloud is going to outlast me.",
+  "awards-bronze-name": "Marty Flapjack",
+  "awards-bronze-setback": "I lost my spatula in the first round and had to finish with a library card.",
+  "awards-bronze-comment": "That card is now overdue and lightly buttered.",
+  "awards-silver-name": "Dottie Griddle",
+  "awards-silver-reaction": "If the pancake had come down before the bell, I'd be standing one step higher.",
+  "awards-silver-replay": "If you look closely, you can see it's still stuck to the ceiling.",
+  "awards-gold-name": "Patty Stack",
+  "awards-gold-highlight": "She flipped a short stack and every pancake landed in the same order.",
+  "awards-gold-speech": "I'd like to thank the smoke alarm for giving me a standing ovation every morning this week.",
+  "awards-after-party": "the usher in a tuxedo holding a family-size bottle of syrup",
   "cohost-statistic": "four out of five people we surveyed agreed the news had happened sometime today",
   "musical-artist": "The Midnight Toasters",
   "cohost-lyric": "Leave the porch light on, I've got crumbs to bring home.",

@@ -3,6 +3,7 @@ import * as functions from "firebase-functions";
 import { FieldValue, GrpcStatus } from "firebase-admin/firestore";
 import { createHash, timingSafeEqual } from "node:crypto";
 import cors from "cors";
+import { awardsGuestRoles, awardsShowTopic, castAwardsShow } from "./awards-show";
 import { currentSegments, segments, segmentTags } from "./segments";
 import {
   getRandomElement, prioritizeWeatherGuests, segmentContainsOnlyTheseRoles, segmentHasTopic, selectSegments, weatherGuestRoles,
@@ -669,8 +670,10 @@ export const onTopicAssigned = functions.firestore
       }) as Player));
       if (!players.length) throw new Error(`No players in room ${roomId}`);
 
-      const selected = selectSegments(topic, players.map(({ role }) => role));
-      const scriptSegments = await loadPublishedSegments(firestore, selected, transaction);
+      const roles = players.map(({ role }) => role);
+      const selected = selectSegments(topic, roles);
+      const published = await loadPublishedSegments(firestore, selected, transaction);
+      const scriptSegments = topic.toLowerCase() === awardsShowTopic ? castAwardsShow(published, roles) : published;
       const prompts = assignPrompts(
         scriptSegments.flatMap(({ lines }) => lines),
         scriptSegments.flatMap(({ prompts }) => prompts),
@@ -696,8 +699,11 @@ export const onTopicAssigned = functions.firestore
     });
   });
 
-function assignRoles(topic: string, players: Player[]) {
-  const specificRoles = topicToRolesMap.get(topic.toLowerCase()) || [];
+function getGuestRoles(topic: string) {
+  const normalizedTopic = topic.toLowerCase();
+  if (normalizedTopic === awardsShowTopic) return awardsGuestRoles;
+
+  const specificRoles = topicToRolesMap.get(normalizedTopic) || [];
   const anyRoles = topicToRolesMap.get(Topics.Any.toLowerCase()) || [];
   const roles = [...new Set([...specificRoles, ...anyRoles])].filter((role) =>
     currentSegments.some((segment) =>
@@ -713,9 +719,12 @@ function assignRoles(topic: string, players: Player[]) {
     [roles[i], roles[randomIndex]] = [roles[randomIndex], roles[i]];
   }
 
-  const anchors = ["host", "cohost"];
-  const guests = prioritizeWeatherGuests(topic, roles.length ? roles : ["guestexpert"]);
-  const initialRoles = [...anchors, ...guests];
+  return prioritizeWeatherGuests(topic, roles.length ? roles : ["guestexpert"]);
+}
+
+function assignRoles(topic: string, players: Player[]) {
+  const guests = getGuestRoles(topic);
+  const initialRoles = ["host", "cohost", ...guests];
   const repeatableGuests = guests.filter(role => role !== "mother");
   return players.map((player, index) => ({
     ...player,

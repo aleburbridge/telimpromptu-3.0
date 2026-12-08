@@ -3,6 +3,7 @@ const topicToEmojiList = [
     { topic: 'politics', emojis: ['🏛️'] },
     { topic: 'crime', emojis: ['🔪', '🕵️'] },
     { topic: 'weather', emojis: ['🌦️', '⛈️', '🌬️'] },
+    { topic: 'awards show', emojis: ['🏆'] },
     { topic: 'other', emojis: ['🗣️', '📰'] }
   ];
   

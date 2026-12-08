@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+const { awardsShowTopic } = require("../lib/awards-show");
 const { currentSegments } = require("../lib/segments");
 const { createScriptReview } = require("../lib/script-review");
 const { applySegmentEdits, getTemplateError, hasPromptDependencyCycle } = require("../lib/script-catalog");
@@ -14,11 +15,14 @@ const optionIds = options => options.map(({ id }) => id);
 test("every active segment includes its player prompts and sample responses", () => {
   const names = new Set();
   for (const segment of currentSegments) {
-    const ids = [opening, closing];
-    if (segment.tag === "introduction") ids[0] = segment.id;
-    else if (segment.tag === "closing") ids[1] = segment.id;
-    else ids.splice(1, 0, segment.id);
     const topic = segment.topic === "any" ? "other" : segment.topic;
+    let ids;
+    if (topic !== awardsShowTopic) {
+      ids = [opening, closing];
+      if (segment.tag === "introduction") ids[0] = segment.id;
+      else if (segment.tag === "closing") ids[1] = segment.id;
+      else ids.splice(1, 0, segment.id);
+    }
     const review = createScriptReview(topic, ids);
 
     const entry = review.segments.find(({ id }) => id === segment.id);
@@ -47,6 +51,15 @@ test("every active segment includes its player prompts and sample responses", ()
       }
     }
   }
+});
+
+test("reviews the full awards show in podium order", () => {
+  const review = createScriptReview(awardsShowTopic);
+  const ids = ["awards-opening", "awards-third-place", "awards-second-place", "awards-first-place", "awards-closing"];
+  assert.deepEqual(optionIds(review.segments), ids);
+  assert.deepEqual(optionIds(createScriptReview(awardsShowTopic, ids).segments), ids);
+  assert.deepEqual(optionIds(review.options.introductions), [ids[0]]);
+  assert.deepEqual(optionIds(review.options.closings), [ids.at(-1)]);
 });
 
 test("review options obey the live Mom rule in either direction", () => {

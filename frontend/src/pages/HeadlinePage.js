@@ -8,6 +8,7 @@ import { getRandomIdea } from '../utils/headline-ideas';
 import { getRandomEmoji } from '../utils/topic-to-emoji';
 import PlayersAndRoles from '../components/PlayersAndRoles';
 import TypingIndicator from '../components/TypingIndicator';
+import { awardsShowTopic } from '../constants/broadcastTopics';
 
 export default function HeadlinePage({ preview }) {
     const navigate = useNavigate();
@@ -20,6 +21,7 @@ export default function HeadlinePage({ preview }) {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
     const topic = room?.topic;
+    const isAwardsShow = topic === awardsShowTopic;
     const topicEmoji = useMemo(() => getRandomEmoji(topic), [topic]);
     const headlineWriter = players?.find(player => player.id === room?.headlineWriterId);
     const isHeadlineWriter = Boolean(playerId && room?.headlineWriterId === playerId);
@@ -98,7 +100,7 @@ export default function HeadlinePage({ preview }) {
             {isHeadlineWriter && (
                 <form className="panel space-y-4" onSubmit={handleSubmit}>
                     <label className="field">
-                        <span className="field-label">Write the headline for a {topic} story</span>
+                        <span className="field-label">{isAwardsShow ? 'Name the awards show' : `Write the headline for a ${topic} story`}</span>
                         <textarea
                             className="input input--highlight"
                             value={headline}
@@ -121,7 +123,7 @@ export default function HeadlinePage({ preview }) {
             <div className="space-y-2">
                 {!isHeadlineWriter && (
                     <p className="text-muted break-words" role="status">
-                        {headlineWriter?.playerName || 'A player'} is writing the headline
+                        {headlineWriter?.playerName || 'A player'} {isAwardsShow ? 'is naming the awards show' : 'is writing the headline'}
                         <TypingIndicator />
                     </p>
                 )}

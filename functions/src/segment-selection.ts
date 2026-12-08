@@ -1,5 +1,6 @@
 import { currentSegments, segmentTags } from "./segments";
 import { Segment } from "./types";
+import { awardsShowSegments, awardsShowTopic } from "./awards-show";
 
 export const getRandomElement = <T>(items: T[]): T =>
   items[Math.floor(Math.random() * items.length)];
@@ -16,7 +17,8 @@ export function prioritizeWeatherGuests(topic: string, guests: string[]) {
 }
 
 export function segmentHasTopic(segment: Segment, topic: string) {
-  return segment.topic === "any" || segment.topic.toLowerCase() === topic.toLowerCase();
+  const normalizedTopic = topic.toLowerCase();
+  return segment.topic.toLowerCase() === normalizedTopic || (segment.topic === "any" && normalizedTopic !== awardsShowTopic);
 }
 
 export function getSegmentRoles(segment: Segment) {
@@ -52,6 +54,8 @@ export function getStoryChoices(stories: Segment[], rolesCovered: ReadonlySet<st
 }
 
 export function selectSegments(topic: string, roles: string[]) {
+  if (topic.toLowerCase() === awardsShowTopic) return awardsShowSegments;
+
   const eligible = getEligibleSegments(topic, roles);
   const intro = getRandomElement(eligible.filter(segment => segment.tag === segmentTags.introduction));
   const closing = getRandomElement(eligible.filter(segment => segment.tag === segmentTags.closing));

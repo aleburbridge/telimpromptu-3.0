@@ -1,4 +1,5 @@
-export const broadcastTopics = ["Sports", "Politics", "Crime", "Weather", "Other"];
+export const awardsShowTopic = "Awards Show";
+export const broadcastTopics = ["Sports", "Politics", "Crime", "Weather", awardsShowTopic, "Other"];
 
 export const scriptReviewTopics = Object.fromEntries([
   ["other", "General"],

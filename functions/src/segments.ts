@@ -1,4 +1,5 @@
 import { PromptObject, Segment } from "./types";
+import { awardsShowSegments } from "./awards-show";
 
 export const segmentTags = {
   introduction: "introduction",
@@ -1065,6 +1066,6 @@ const weatherSegments: Segment[] = [
   },
 ];
 
-export const currentSegments: Segment[] = [...expandedSegments, hostOpinionOpening, ...weatherSegments];
+export const currentSegments: Segment[] = [...expandedSegments, hostOpinionOpening, ...weatherSegments, ...awardsShowSegments];
 
 export const segments: Segment[] = [...drafts.map(({ additionalDialogue, ...segment }) => segment), ...currentSegments];

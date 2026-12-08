@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import PromptField from "../components/PromptField";
-import { scriptReviewTopics } from "../constants/broadcastTopics";
+import { awardsShowTopic, scriptReviewTopics } from "../constants/broadcastTopics";
 import {
   fillPromptPlaceholders, getScriptPromptsById, getScriptReview, renderTeleprompterDialogue, sendScriptReviewEdit,
 } from "../utils/scripts-utils";
@@ -124,13 +124,15 @@ export default function ScriptReview({ preview }) {
                 {Object.entries(scriptReviewTopics).map(([value, name]) => <option value={value} key={value}>{name}</option>)}
               </select>
             </label>
-            <button type="button" className="btn btn-primary"
-              onClick={() => {
-                setDraft(null);
-                setRequest({ topic: review?.topic ?? request.topic });
-              }}>
-              Randomize script
-            </button>
+            {activeTopic !== awardsShowTopic.toLowerCase() && (
+              <button type="button" className="btn btn-primary"
+                onClick={() => {
+                  setDraft(null);
+                  setRequest({ topic: review?.topic ?? request.topic });
+                }}>
+                Randomize script
+              </button>
+            )}
             {review && (
               <>
                 <SegmentSelect label="Opening" value={review.segments[0].id}

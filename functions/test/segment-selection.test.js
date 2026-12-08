@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { currentSegments, segments } = require("../lib/segments");
 const { selectSegments } = require("../lib/segment-selection");
+const { awardsGuestRoles, castAwardsShow } = require("../lib/awards-show");
 
 const isMomScene = ({ lines }) => lines.some(({ speaker }) => speaker === "mother");
 
@@ -53,4 +54,22 @@ test("puts a weather story on air for either weather guest", () => {
   }
   const weather = selectSegments("Weather", [...anchors, ...scenes.map(([role]) => role)]);
   assert.deepEqual(weather.slice(1, -1).map(segment => segment.id), scenes.map(([, id]) => id));
+});
+
+test("casts every awards show placement and gives all players a turn for three to eight players", () => {
+  const cast = ["host", "cohost", ...awardsGuestRoles];
+  const podium = ["bronze", "silver", "gold"];
+  for (let size = 3; size <= cast.length; size++) {
+    const roles = cast.slice(0, size);
+    const script = castAwardsShow(selectSegments("Awards Show", roles), roles);
+    assert.deepEqual(script.map(({ id }) => id), [
+      "awards-opening", "awards-third-place", "awards-second-place", "awards-first-place", "awards-closing",
+    ]);
+    assert.deepEqual(new Set(script.flatMap(({ lines }) => lines.map(({ speaker }) => speaker.toLowerCase()))), new Set(roles));
+    for (const [index, segment] of script.slice(1, -1).entries()) {
+      const finisher = segment.lines.find(({ content }) => content.startsWith("[As the "));
+      assert.equal(finisher?.speaker, podium[index % Math.min(size - 2, podium.length)]);
+    }
+  }
+  assert.ok(!selectSegments("Other", cast).some(({ id }) => id.startsWith("awards-")));
 });

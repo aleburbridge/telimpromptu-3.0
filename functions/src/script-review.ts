@@ -1,4 +1,5 @@
 import { roleToLastNameList } from "./role-to-lastname";
+import { awardsShowTopic } from "./awards-show";
 import { getLeafPrompts, SampleEdits } from "./script-catalog";
 import { reviewSampleResponses, reviewTopics } from "./script-review-samples";
 import {
@@ -44,6 +45,9 @@ const castNames: Readonly<Record<string, string>> = {
   defense: "Linden",
   meteorologist: "Sky",
   stormchaser: "Lee",
+  bronze: "Jo",
+  silver: "Max",
+  gold: "Sasha",
 };
 
 function randomizeRoles(roles: string[]) {
@@ -57,6 +61,8 @@ function randomizeRoles(roles: string[]) {
 
 function createRandomScript(topic: string, stories: Segment[]) {
   const anchors = ["host", "cohost"];
+  if (topic === awardsShowTopic) return selectSegments(topic, anchors);
+
   const guestRoles = new Set(stories.flatMap(segment => [...getSegmentRoles(segment)]));
   anchors.forEach(role => guestRoles.delete(role));
   // A normal broadcast seats up to eight players, including both anchors.

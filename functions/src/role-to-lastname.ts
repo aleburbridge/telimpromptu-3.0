@@ -31,4 +31,7 @@ export const roleToLastNameList = [
   { role: 'victim', lastNames: ['Harmed', 'Wronged'] },
   { role: 'meteorologist', lastNames: ['Fairweather', 'Isobar'] },
   { role: 'stormchaser', lastNames: ['Gust', 'Raincheck'] },
+  { role: 'bronze', lastNames: ['Podium'] },
+  { role: 'silver', lastNames: ['Runnerup'] },
+  { role: 'gold', lastNames: ['Champion'] },
 ];
