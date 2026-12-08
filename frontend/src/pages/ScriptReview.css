@@ -221,6 +221,42 @@
   border: 0;
 }
 
+.script-review-placeholder-list {
+  max-height: 12rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--canvas);
+}
+
+.script-review-placeholder-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+
+.script-review-placeholder-list li[aria-selected="true"],
+.script-review-placeholder-list li:hover {
+  background: var(--surface);
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+.script-review-placeholder-list code {
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.script-review-placeholder-list span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .script-review-variable {
   color: var(--accent);
 }

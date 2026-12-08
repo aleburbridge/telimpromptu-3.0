@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import PromptField, { PromptContext } from "../components/PromptField";
 import { sendScriptReviewEdit } from "../utils/scripts-utils";
+import PlaceholderTextarea from "./PlaceholderTextarea";
 
 export function EditorAccess({ editorKey, onUnlock, onLock, saving, disabled }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -131,7 +132,7 @@ export function InlineScriptEdit({ label, target, value, onSave, saving, multili
 }
 
 export function PromptEdits({ preview, onSave, onCancel, saving }) {
-  const { filled, definition, segmentId, players, answer } = preview;
+  const { filled, definition, segmentId, players, placeholders, answer } = preview;
   const [hint, setHint] = useState(definition.description);
   const [sample, setSample] = useState(answer);
   const changes = [
@@ -140,7 +141,7 @@ export function PromptEdits({ preview, onSave, onCancel, saving }) {
   ];
   return (
     <EditForm changes={changes} onSave={onSave} onCancel={onCancel} saving={saving}>
-      <EditText label="Prompt hint" value={hint} onChange={setHint} multiline />
+      <PlaceholderTextarea label="Prompt hint" value={hint} onChange={setHint} placeholders={placeholders} />
       {filled.description !== definition.description && <p className="text-sm text-muted">{filled.description}</p>}
       <PromptContext entries={filled.context} />
       <PromptField prompt={{ type: filled.type, description: "Sample response" }} players={players}

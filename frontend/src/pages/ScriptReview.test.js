@@ -79,6 +79,95 @@ test("clicking white dialogue opens its inline editor and saves the script templ
   }
 });
 
+test("completes names and usable prompt placeholders in the hint editor", async () => {
+  const setup = { id: "setup", description: "Give the opening fact." };
+  const previous = { id: "previous-update", description: "Give an update." };
+  const target = {
+    id: "target", description: "Write the closing line.",
+    context: [{ label: "Opening fact", promptId: setup.id }, { label: "Latest update", promptId: previous.id }],
+  };
+  const opening = { id: "intro", name: "Opening", lines: [], prompts: [setup] };
+  const story = { id: "story", name: "Story", lines: [], prompts: [previous], continuity: { updateId: previous.id } };
+  const closing = {
+    id: "closing", name: "Closing", speakers: ["Host", "Cohost"],
+    lines: [{ speaker: "Host", content: "{!target}" }],
+    prompts: [
+      target,
+      { id: "local-detail", description: "A local detail." },
+      { id: "reaction", description: "React to {!target}." },
+      { id: "follow-up", description: "Follow up.", context: [{ label: "Reaction", promptId: "reaction" }] },
+    ],
+  };
+  const review = {
+    topic: "other",
+    players: [
+      { id: "host", role: "host", playerName: "Morgan", lastName: "Chen" },
+      { id: "cohost", role: "cohost", playerName: "Riley" },
+      { id: "reporter", role: "reporter", playerName: "Ellis" },
+    ],
+    responses: { target: "That's the latest.", setup: "The bell is missing.", "previous-update": "There's a clue." },
+    segments: [opening, story, closing],
+    options: { introductions: [opening], stories: [[story]], nextStory: [], closings: [closing] },
+  };
+  axios.get.mockResolvedValue({ data: review });
+  const previousFetch = global.fetch;
+  global.fetch = jest.fn(async () => ({ ok: true }));
+
+  try {
+    render(<ScriptReview />);
+    await screen.findByRole("button", { name: "That's the latest." });
+    fireEvent.click(screen.getByRole("button", { name: "Unlock editing" }));
+    fireEvent.change(screen.getByLabelText("Script editor key"), { target: { value: "test-key" } });
+    fireEvent.click(screen.getByRole("button", { name: "Unlock", exact: true }));
+    await screen.findByText("Editing enabled");
+
+    const dialog = document.getElementById("script-review-prompt");
+    dialog.showModal = () => dialog.setAttribute("open", "");
+    dialog.close = jest.fn();
+    fireEvent.click(screen.getByRole("button", { name: "That's the latest." }));
+
+    const hint = screen.getByRole("textbox", { name: "Prompt hint" });
+    const type = (value, caret = value.length) => fireEvent.change(hint, {
+      target: { value, selectionStart: caret, selectionEnd: caret },
+    });
+    const list = () => within(screen.getByRole("listbox", { name: "Placeholders" }));
+    type("Ask {");
+    expect(list().getByRole("option", { name: /\{@host\}/ })).toBeTruthy();
+    expect(list().getByRole("option", { name: /\{!setup\}/ })).toBeTruthy();
+
+    type("Ask {@");
+    expect(list().getByRole("option", { name: /\{@cohost\}/ })).toBeTruthy();
+    expect(list().queryByRole("option", { name: /reporter|\{!setup\}/ })).toBeNull();
+    fireEvent.keyDown(hint, { key: "ArrowDown" });
+    expect(list().getByRole("option", { selected: true }).textContent).toBe("{@host-lastname}Chen");
+    fireEvent.keyDown(hint, { key: "Enter" });
+    expect(hint.value).toBe("Ask {@host-lastname}");
+    expect(document.activeElement).toBe(hint);
+    expect(hint.selectionStart).toBe(hint.value.length);
+
+    type("Ask {@host-lastname} about {#");
+    expect(list().getByRole("option", { name: /\{!local-detail\}/ })).toBeTruthy();
+    expect(list().getByRole("option", { name: /\{#headline\}/ })).toBeTruthy();
+    expect(list().queryByRole("option", { name: /\{[!@](target|reaction|follow-up|previous-update|host)\}/ })).toBeNull();
+    expect(fireEvent.keyDown(hint, { key: "Escape" })).toBe(false);
+    expect(screen.queryByRole("listbox")).toBeNull();
+
+    const before = "Ask {@host-lastname} about {#set";
+    type(`${before}up} on air.`, before.length);
+    fireEvent.click(list().getByRole("option", { name: /\{!setup\}/ }));
+    const value = "Ask {@host-lastname} about {!setup} on air.";
+    expect(hint.value).toBe(value);
+    expect(hint.selectionStart).toBe(value.indexOf(" on air"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await screen.findByText("Saved for future broadcasts");
+    expect(JSON.parse(global.fetch.mock.calls[1][1].body).edits).toEqual([
+      { field: "hint", key: target.id, segmentId: closing.id, before: target.description, value },
+    ]);
+  } finally {
+    global.fetch = previousFetch;
+  }
+});
+
 test("creates and restores a segment draft without the editor key or a working review API", async () => {
   axios.get.mockRejectedValue(new Error("Offline"));
   localStorage.clear();

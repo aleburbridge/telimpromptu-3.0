@@ -18,9 +18,15 @@ export function hasPromptAnswer(responses, id) {
   return typeof responses?.[id] === "string" && responses[id].trim() !== "";
 }
 
-export function isPromptReady({ description = "", context = [] }, responses) {
-  return context.every(({ promptId }) => hasPromptAnswer(responses, promptId)) &&
-    [...description.matchAll(/\{!([\w-]+)\}/g)].every(([, id]) => hasPromptAnswer(responses, id));
+function getPromptDependencies({ description = "", context = [] }) {
+  return [
+    ...context.map(({ promptId }) => promptId),
+    ...Array.from(description.matchAll(/\{!([\w-]+)\}/g), ([, id]) => id),
+  ];
+}
+
+export function isPromptReady(prompt, responses) {
+  return getPromptDependencies(prompt).every(id => hasPromptAnswer(responses, id));
 }
 
 export function savePromptAnswer(roomRef, id, answer) {
@@ -238,6 +244,38 @@ export function getScriptPromptsById(segments) {
   return new Map(segments.flatMap(({ prompts = [] }) =>
     prompts.flatMap(prompt => (prompt.subPrompts ?? [prompt]).map(entry => [entry.id, entry])),
   ));
+}
+
+export function getPromptPlaceholders({ segments, players }, segmentId, prompt) {
+  const segment = segments.find(({ id }) => id === segmentId);
+  const roles = new Set((segment.speakers ?? segment.lines.map(({ speaker }) => speaker))
+    .map(role => role.toLowerCase()).filter(role => role !== "mother-child"));
+  const nameOptions = players.filter(({ role }) => roles.has(role?.toLowerCase())).flatMap(player => {
+    const role = player.role.toLowerCase();
+    return [
+      { token: `{@${role}}`, label: player.playerName },
+      { token: `{@${role}-lastname}`, label: player.lastName },
+    ];
+  });
+
+  const promptsById = getScriptPromptsById(segments);
+  const dependents = new Set([prompt.id]);
+  for (const dependent of dependents) {
+    for (const [id, definition] of promptsById) {
+      if (getPromptDependencies(definition).includes(dependent)) dependents.add(id);
+    }
+  }
+
+  // An update from a different guest can appear in the next broadcast.
+  const rotatingUpdates = new Set(segments.map(({ continuity }) => continuity?.updateId));
+  const localIds = getScriptPromptsById([segment]).keys();
+  const contextIds = (prompt.context ?? []).map(({ promptId }) => promptId).filter(id => !rotatingUpdates.has(id));
+  const answerOptions = [...new Set([...localIds, ...contextIds])].flatMap(id => {
+    const definition = promptsById.get(id);
+    return definition && !dependents.has(id) ? [{ token: `{!${id}}`, label: definition.description }] : [];
+  });
+
+  return [...nameOptions, ...answerOptions, { token: "{#headline}", label: "Headline" }];
 }
 
 export function getRoomScriptSegments(room, catalog) {

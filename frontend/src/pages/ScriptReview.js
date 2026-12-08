@@ -2,7 +2,8 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import PromptField from "../components/PromptField";
 import { awardsShowTopic, scriptReviewTopics } from "../constants/broadcastTopics";
 import {
-  fillPromptPlaceholders, getScriptPromptsById, getScriptReview, renderTeleprompterDialogue, sendScriptReviewEdit,
+  fillPromptPlaceholders, getPromptPlaceholders, getScriptPromptsById, getScriptReview, renderTeleprompterDialogue,
+  sendScriptReviewEdit,
 } from "../utils/scripts-utils";
 import { EditorAccess, InlineScriptEdit, PromptEdits, SampleEdit } from "./ScriptReviewEditor";
 import SegmentCreator, { previewDraft } from "./SegmentCreator";
@@ -94,7 +95,8 @@ export default function ScriptReview({ preview }) {
   function inspectPrompt({ prompt, segmentId }) {
     const { players, responses } = displayedReview;
     const [filled] = fillPromptPlaceholders([prompt], displayedReview, players);
-    setPromptPreview({ filled, definition: prompt, segmentId, players, answer: responses[prompt.id] });
+    const placeholders = canEditPreview ? getPromptPlaceholders(displayedReview, segmentId, prompt) : [];
+    setPromptPreview({ filled, definition: prompt, segmentId, players, placeholders, answer: responses[prompt.id] });
     promptDialogRef.current.showModal();
   }
 
